@@ -5,7 +5,11 @@ test('boots the 2.5D sprite arena and exposes working round controls', async ({ 
   const pageErrors: string[] = [];
   const criticalConsole: string[] = [];
   const assetWarnings: string[] = [];
+  const spriteAssetResponses: number[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('response', response => {
+    if (/\\/assets\\/sprites\\/(?:giovanni|big-antonio)\\/(?:idle|walk|punch|kick|special|hit|knockdown|victory)\\.svg$/.test(response.url())) spriteAssetResponses.push(response.status());
+  });
   page.on('console', message => {
     const text = message.text();
     if (message.type() === 'error' && /webgl|gltf|glb|context lost|shader|failed to load/i.test(text)) criticalConsole.push(text);
@@ -16,6 +20,8 @@ test('boots the 2.5D sprite arena and exposes working round controls', async ({ 
   await page.goto('/');
   await expect(page.locator('#main-menu')).toBeVisible();
   await expect(page.locator('#asset-status')).toHaveText('HD SPRITE: OK · 2/2');
+  await expect.poll(() => spriteAssetResponses.length).toBe(16);
+  expect(spriteAssetResponses.every(status => status === 200)).toBe(true);
   await page.screenshot({path:'test-results/screenshots/main-menu.png',fullPage:true});
   await page.getByRole('button',{name:'PERSONAGGI / COSTUMI'}).click();await expect(page.locator('#roster-name')).toContainText('GIOVANNI');await page.locator('[data-fighter="big-antonio"]').click();await expect(page.locator('#roster-description')).toContainText('1,80 m');await page.locator('#costume-select').selectOption('chef');
   await expect(page.locator('#costume-select')).toHaveValue('chef');
