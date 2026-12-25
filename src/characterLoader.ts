@@ -117,7 +117,46 @@ export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, cost
   ];
 }
 
+const GIOVANNI_ATLAS_INDEX: Record<SpritePose, number> = {
+  idle: 0, walk: 1, punch: 2, kick: 3, special: 4, hit: 5, knockdown: 6, victory: 7
+};
+let giovanniAtlasPromise: Promise<ImageBitmap | null> | null = null;
+
+async function loadGiovanniAtlas(): Promise<ImageBitmap | null> {
+  if (!giovanniAtlasPromise) {
+    giovanniAtlasPromise = (async () => {
+      try {
+        const response = await fetch('/assets/sprites/giovanni/atlas.webp');
+        if (!response.ok || !response.headers.get('content-type')?.includes('image/')) return null;
+        return await createImageBitmap(await response.blob());
+      } catch { return null; }
+    })();
+  }
+  return giovanniAtlasPromise;
+}
+
 async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: string): Promise<THREE.Texture> {
+  if (id === 'giovanni') {
+    const atlasBitmap = await loadGiovanniAtlas();
+    if (atlasBitmap) {
+      const index = GIOVANNI_ATLAS_INDEX[pose];
+      const cellWidth = atlasBitmap.width / 4;
+      const cellHeight = atlasBitmap.height / 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = cellWidth;
+      canvas.height = cellHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(atlasBitmap, (index % 4) * cellWidth, Math.floor(index / 4) * cellHeight, cellWidth, cellHeight, 0, 0, cellWidth, cellHeight);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.magFilter = THREE.LinearFilter;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.generateMipmaps = true;
+        return texture;
+      }
+    }
+  }
   for (const path of getSpriteAssetCandidates(id, pose, costume)) {
     try {
       // Fetch first: missing optional art must not emit browser console errors in CI or production.
@@ -172,6 +211,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
     },
     dispose() {
       for (const texture of textures.values()) texture.dispose();
+      if (id === 'giovanni' && giovanniAtlasPromise) void giovanniAtlasPromise.then(bitmap => bitmap?.close());
       material.dispose();
     }
   };
