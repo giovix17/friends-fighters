@@ -25,6 +25,9 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
+ const piazzaBackground = await page.request.get('/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
+ expect(piazzaBackground.status()).toBe(200);
+ expect(piazzaBackground.headers()['content-type']).toContain('image/webp');
  await expect(page.locator('.player-status .fighter-name')).toContainText('ALBI-SANI');
  await expect(page.locator('.cpu-status .fighter-name')).toContainText('GIOVANNI');
  await expect(page.locator('.player-status .fighter-name')).toContainText('ALBI-SANI');
