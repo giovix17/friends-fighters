@@ -1,91 +1,169 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export type CharacterId = 'big-antonio' | 'giovanni';
-export interface CharacterAssetStats {
-  id: CharacterId; targetHeight: number; sourceHeight: number; meshCount: number;
-  triangles: number; clips: string[]; missingClips: string[];
-}
+export type SpritePose = 'idle' | 'walk' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
+
 export interface LoadedCharacter {
-  id: CharacterId; root: THREE.Group; mixer: THREE.AnimationMixer;
-  actions: Map<string, THREE.AnimationAction>; stats: CharacterAssetStats;
-  setCostume(name: string): boolean; setExpression(name: string, weight: number): void;
+  id: CharacterId;
+  root: THREE.Group;
+  sprite: THREE.Sprite;
+  setPose(pose: SpritePose): void;
+  setCostume(name: string): boolean;
+  dispose(): void;
 }
-const DEFINITIONS: Record<CharacterId, { url: string; targetHeight: number }> = {
-  'big-antonio': { url: '/assets/big-antonio.glb', targetHeight: 1.8 },
-  giovanni: { url: '/assets/giovanni.glb', targetHeight: 1.72 }
+
+const POSES: SpritePose[] = ['idle', 'walk', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
+const loader = new THREE.TextureLoader();
+const COSTUMES: Record<CharacterId, string[]> = {
+  giovanni: ['chef', 'classico', 'casual', 'vacanza'],
+  'big-antonio': ['classico', 'chef', 'vacanza', 'casual']
 };
-const REQUIRED_CLIPS = ['Idle', 'Walk', 'Punch', 'Kick', 'Hit', 'Super'];
-const loader = new GLTFLoader();
+
+function palette(id: CharacterId, costume: string) {
+  if (id === 'giovanni') {
+    if (costume === 'casual') return { shirt: '#293d61', trim: '#d8b77c', pants: '#202a3b', skin: '#d6a17d', beard: '#30231f' };
+    if (costume === 'vacanza') return { shirt: '#e5b64f', trim: '#fff0c8', pants: '#3c6b70', skin: '#d6a17d', beard: '#30231f' };
+    return { shirt: '#f0eee8', trim: '#b8c2ce', pants: '#20232b', skin: '#d6a17d', beard: '#30231f' };
+  }
+  if (costume === 'chef') return { shirt: '#eeeae1', trim: '#d0a04b', pants: '#292b32', skin: '#d6a17d', beard: '#e5e2dc' };
+  if (costume === 'vacanza') return { shirt: '#e0b84d', trim: '#fff0c8', pants: '#355e75', skin: '#d6a17d', beard: '#e5e2dc' };
+  if (costume === 'casual') return { shirt: '#4a5e77', trim: '#c4a46d', pants: '#343943', skin: '#d6a17d', beard: '#e5e2dc' };
+  return { shirt: '#792d3b', trim: '#b89b69', pants: '#202a3b', skin: '#d6a17d', beard: '#e5e2dc' };
+}
+
+/** A deterministic high-resolution fallback keeps the game playable while optional PNG art is being added. */
+function createFallbackTexture(id: CharacterId, pose: SpritePose, costume: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 768;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D non disponibile per lo sprite fallback');
+  const p = palette(id, costume);
+  const heavy = id === 'big-antonio';
+  const actionLean = ['punch', 'kick', 'special'].includes(pose) ? (pose === 'kick' ? -0.12 : 0.1) : pose === 'hit' ? -0.13 : 0;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(256, 710);
+  ctx.scale(1, pose === 'knockdown' ? 0.58 : 1);
+  ctx.rotate(actionLean);
+  const width = heavy ? 174 : 132;
+  const torsoTop = heavy ? -500 : -486;
+  const torsoBottom = -208;
+
+  // Shoes and legs.
+  ctx.fillStyle = '#171a22';
+  ctx.beginPath(); ctx.ellipse(-48, -22, 57, 22, -0.08, 0, Math.PI * 2); ctx.ellipse(52, -22, 57, 22, 0.08, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = p.pants;
+  ctx.beginPath(); ctx.moveTo(-width * 0.52, torsoBottom); ctx.lineTo(-8, torsoBottom); ctx.lineTo(-22, -40); ctx.lineTo(-92, -40); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(8, torsoBottom); ctx.lineTo(width * 0.52, torsoBottom); ctx.lineTo(92, -40); ctx.lineTo(22, -40); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#ffffff22'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-45, -260); ctx.lineTo(-55, -75); ctx.moveTo(45, -260); ctx.lineTo(55, -75); ctx.stroke();
+
+  // Arms are posed as a silhouette; action-specific extensions create readable anticipation.
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = p.skin; ctx.lineWidth = heavy ? 48 : 38;
+  ctx.beginPath();
+  const armReach = pose === 'punch' || pose === 'special' ? 180 : 90;
+  ctx.moveTo(-width * 0.43, -455); ctx.lineTo(-width * 0.72, -340); ctx.lineTo(-armReach, -320);
+  ctx.moveTo(width * 0.43, -455); ctx.lineTo(width * 0.72, -340); ctx.lineTo(pose === 'kick' ? 145 : armReach * 0.55, -315);
+  ctx.stroke();
+
+  // Jacket / polo, with controlled highlights and seams.
+  const gradient = ctx.createLinearGradient(-width, torsoTop, width, torsoBottom);
+  gradient.addColorStop(0, p.trim); gradient.addColorStop(0.18, p.shirt); gradient.addColorStop(1, p.shirt);
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.moveTo(-width * 0.56, torsoTop + 40);
+  ctx.quadraticCurveTo(-width * 0.68, torsoTop + 12, -width * 0.72, torsoTop + 95);
+  ctx.lineTo(-width * 0.62, torsoBottom + 18);
+  ctx.quadraticCurveTo(0, torsoBottom + 45, width * 0.62, torsoBottom + 18);
+  ctx.lineTo(width * 0.72, torsoTop + 95);
+  ctx.quadraticCurveTo(width * 0.68, torsoTop + 12, width * 0.56, torsoTop + 40);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#ffffff55'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-width * 0.45, torsoTop + 80); ctx.lineTo(-width * 0.35, torsoBottom); ctx.moveTo(width * 0.45, torsoTop + 80); ctx.lineTo(width * 0.35, torsoBottom); ctx.stroke();
+  if (id === 'giovanni') {
+    ctx.fillStyle = '#252932'; ctx.fillRect(-width * 0.45, -390, width * 0.9, 155);
+    ctx.strokeStyle = '#c4ced8'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(-35, -480); ctx.lineTo(-8, -390); ctx.moveTo(35, -480); ctx.lineTo(8, -390); ctx.stroke();
+  } else {
+    ctx.strokeStyle = p.trim; ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(-width * 0.38, -490); ctx.lineTo(-width * 0.23, -220); ctx.moveTo(width * 0.38, -490); ctx.lineTo(width * 0.23, -220); ctx.stroke();
+    ctx.fillStyle = '#20232b'; ctx.fillRect(-width * 0.58, -232, width * 1.16, 22);
+  }
+
+  // Head, hairline, beard and signature glasses.
+  ctx.fillStyle = p.skin; ctx.beginPath(); ctx.ellipse(0, -565, heavy ? 83 : 75, 96, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = p.beard; ctx.beginPath(); ctx.moveTo(-72, -565); ctx.quadraticCurveTo(-90, -480, 0, -470); ctx.quadraticCurveTo(90, -480, 72, -565); ctx.quadraticCurveTo(42, -520, 0, -530); ctx.quadraticCurveTo(-42, -520, -72, -565); ctx.fill();
+  if (heavy) { ctx.fillStyle = '#dedbd3'; ctx.beginPath(); ctx.ellipse(0, -645, 78, 28, 0, Math.PI, Math.PI * 2); ctx.fill(); }
+  ctx.strokeStyle = '#1b2028'; ctx.lineWidth = 12; ctx.strokeRect(-58, -590, 48, 34); ctx.strokeRect(10, -590, 48, 34);
+  ctx.beginPath(); ctx.moveTo(-10, -574); ctx.lineTo(10, -574); ctx.stroke();
+  ctx.fillStyle = '#211c1a'; ctx.beginPath(); ctx.ellipse(0, -535, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+  if (pose === 'victory') { ctx.strokeStyle = p.skin; ctx.lineWidth = 35; ctx.beginPath(); ctx.moveTo(-width * 0.5, -455); ctx.lineTo(-145, -620); ctx.stroke(); }
+  if (pose === 'special' && id === 'giovanni') {
+    ctx.save(); ctx.translate(150, -360); ctx.rotate(-0.65); ctx.fillStyle = '#b8c2ce'; ctx.fillRect(-65, -12, 130, 24); ctx.fillStyle = '#d1d8e0'; ctx.beginPath(); ctx.ellipse(-15, 0, 57, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  if (pose === 'knockdown') { ctx.fillStyle = '#ffbf55'; ctx.font = 'bold 42px sans-serif'; ctx.fillText('✦', 120, -500); }
+  ctx.restore();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: string): Promise<THREE.Texture> {
+  const paths = [
+    `/assets/sprites/${id}/${costume}/${pose}.png`,
+    `/assets/sprites/${id}/${pose}.png`
+  ];
+  for (const path of paths) {
+    try {
+      const texture = await loader.loadAsync(path);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.generateMipmaps = true;
+      return texture;
+    } catch { /* use the deterministic canvas fallback below */ }
+  }
+  return createFallbackTexture(id, pose, costume);
+}
 
 export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
-  const definition = DEFINITIONS[id];
-  let gltf;
-  try {
-    gltf = await loader.loadAsync(definition.url);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`Impossibile caricare ${id} (${definition.url}): ${reason}`, { cause: error });
-  }
+  const defaultCostume = id === 'giovanni' ? 'chef' : 'classico';
+  let costume = defaultCostume;
+  const textures = new Map<SpritePose, THREE.Texture>();
+  await Promise.all(POSES.map(async (pose) => textures.set(pose, await loadPoseTexture(id, pose, costume))));
   const root = new THREE.Group();
-  root.name = `asset_${id}`;
-  root.add(gltf.scene);
-  root.updateMatrixWorld(true);
-  const initialBounds = new THREE.Box3().setFromObject(gltf.scene);
-  const sourceHeight = initialBounds.getSize(new THREE.Vector3()).y;
-  if (!Number.isFinite(sourceHeight) || sourceHeight <= 0) {
-    throw new Error(`Asset ${id}: bounding box non valido (altezza ${sourceHeight})`);
-  }
-  gltf.scene.scale.multiplyScalar(definition.targetHeight / sourceHeight);
-  root.updateMatrixWorld(true);
-  const normalizedBounds = new THREE.Box3().setFromObject(gltf.scene);
-  gltf.scene.position.y -= normalizedBounds.min.y;
-  root.updateMatrixWorld(true);
+  root.name = `sprite_fighter_${id}`;
+  const material = new THREE.SpriteMaterial({ map: textures.get('idle')!, transparent: true, depthWrite: false, alphaTest: 0.04 });
+  const sprite = new THREE.Sprite(material);
+  sprite.name = `hd_sprite_${id}`;
+  sprite.center.set(0.5, 0);
+  const height = id === 'giovanni' ? 3.05 : 3.15;
+  sprite.scale.set(height * (id === 'giovanni' ? 0.69 : 0.78), height, 1);
+  sprite.position.y = 0;
+  root.add(sprite);
+  let currentPose: SpritePose = 'idle';
 
-  let sceneMeshCount = 0;
-  let triangles = 0;
-  const costumeMeshes = new Map<string, THREE.Object3D[]>();
-  gltf.scene.traverse((object) => {
-    if (object.name.startsWith('costume_')) {
-      const key = object.name.slice('costume_'.length).trim().toLowerCase();
-      object.visible = false;
-      costumeMeshes.set(key, [...(costumeMeshes.get(key) ?? []), object]);
-    }
-    if (object instanceof THREE.Mesh) {
-      sceneMeshCount++;
-      object.castShadow = true;
-      object.receiveShadow = true;
-      const geometry = object.geometry;
-      for (const group of geometry.groups.length ? geometry.groups : [{ start: 0, count: geometry.index?.count ?? geometry.getAttribute('position')?.count ?? 0, materialIndex: 0 }]) {
-        const count = group.count;
-        triangles += Math.floor(count / 3);
-      }
-    }
-  });
-  const meshCount = gltf.parser.json.meshes?.length ?? sceneMeshCount;
-  if (triangles > 30_000 || meshCount > 30) console.warn(`[Friends Fighters] BUDGET POLIGONALE SUPERATO · ${id}: ${meshCount} mesh / ${triangles.toLocaleString('it-IT')} triangoli (budget: 30 mesh / 30.000 triangoli). Ottimizzare le mesh e unire le parti statiche.`);
-  const clips = gltf.animations.map((clip) => clip.name);
-  const missingClips = REQUIRED_CLIPS.filter((name) => !clips.includes(name));
-  if (missingClips.length) console.warn(`[Friends Fighters] ${id}: clip obbligatorie mancanti: ${missingClips.join(', ')}. Clip presenti: ${clips.join(', ') || 'nessuna'}`);
-  const mixer = new THREE.AnimationMixer(gltf.scene);
-  const actions = new Map(gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)]));
-  const stats: CharacterAssetStats = { id, targetHeight: definition.targetHeight, sourceHeight, meshCount, triangles, clips, missingClips };
-  console.info('[Friends Fighters] Asset caricato', stats);
   return {
-    id, root, mixer, actions, stats,
-    setCostume(name: string) {
-      const normalizedName = name.trim().toLowerCase();
-      if (!costumeMeshes.has(normalizedName)) { console.warn(`[Friends Fighters] ${id}: costume "${name}" non disponibile; il GLB deve contenere mesh con prefisso costume_${normalizedName}.`); return false; }
-      for (const [costume, objects] of costumeMeshes) for (const object of objects) object.visible = costume === normalizedName;
+    id, root, sprite,
+    setPose(pose) {
+      if (!textures.has(pose) || currentPose === pose) return;
+      currentPose = pose;
+      material.map = textures.get(pose)!;
+      material.needsUpdate = true;
+    },
+    setCostume(name) {
+      const normalized = name.trim().toLowerCase();
+      if (!COSTUMES[id].includes(normalized)) return false;
+      costume = normalized;
+      // Preserve custom PNG art when available; the material tint differentiates selectable fallback costumes.
+      const tint = normalized === 'vacanza' ? '#fff0c8' : normalized === 'casual' ? '#d5e0ff' : '#ffffff';
+      material.color.set(tint);
       return true;
     },
-    setExpression(name: string, weight: number) {
-      const value = THREE.MathUtils.clamp(weight, 0, 1);
-      gltf.scene.traverse((object) => {
-        if (!(object instanceof THREE.Mesh) || !object.morphTargetDictionary || !object.morphTargetInfluences) return;
-        const index = object.morphTargetDictionary[name];
-        if (index !== undefined) object.morphTargetInfluences[index] = value;
-      });
+    dispose() {
+      for (const texture of textures.values()) texture.dispose();
+      material.dispose();
     }
   };
 }
