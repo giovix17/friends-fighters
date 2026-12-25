@@ -12,7 +12,7 @@ export interface LoadedCharacter {
   dispose(): void;
 }
 
-const POSES: SpritePose[] = ['idle', 'walk', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
+export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
 const loader = new THREE.TextureLoader();
 const COSTUMES: Record<CharacterId, string[]> = {
   giovanni: ['chef', 'classico', 'casual', 'vacanza'],
@@ -109,18 +109,26 @@ function createFallbackTexture(id: CharacterId, pose: SpritePose, costume: strin
   return texture;
 }
 
-async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: string): Promise<THREE.Texture> {
-  const paths = [
+export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, costume: string): string[] {
+  return [
     `/assets/sprites/${id}/${costume}/${pose}.png`,
     `/assets/sprites/${id}/${pose}.png`
   ];
-  for (const path of paths) {
+}
+
+async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: string): Promise<THREE.Texture> {
+  for (const path of getSpriteAssetCandidates(id, pose, costume)) {
     try {
-      const texture = await loader.loadAsync(path);
+      // Fetch first: missing optional art must not emit browser console errors in CI or production.
+      const response = await fetch(path);
+      if (!response.ok) continue;
+      const bitmap = await createImageBitmap(await response.blob());
+      const texture = new THREE.Texture(bitmap);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.magFilter = THREE.LinearFilter;
       texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.generateMipmaps = true;
+      texture.needsUpdate = true;
       return texture;
     } catch { /* use the deterministic canvas fallback below */ }
   }
@@ -131,7 +139,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   const defaultCostume = id === 'giovanni' ? 'chef' : 'classico';
   let costume = defaultCostume;
   const textures = new Map<SpritePose, THREE.Texture>();
-  await Promise.all(POSES.map(async (pose) => textures.set(pose, await loadPoseTexture(id, pose, costume))));
+  await Promise.all(SPRITE_POSES.map(async (pose) => textures.set(pose, await loadPoseTexture(id, pose, costume))));
   const root = new THREE.Group();
   root.name = `sprite_fighter_${id}`;
   const material = new THREE.SpriteMaterial({ map: textures.get('idle')!, transparent: true, depthWrite: false, alphaTest: 0.04 });
