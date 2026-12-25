@@ -1,0 +1,222 @@
+import bpy, math, os
+from mathutils import Vector
+from math import radians
+
+OUT=os.path.join(os.path.dirname(__file__),'..','public','assets')
+os.makedirs(OUT,exist_ok=True)
+
+def clear():
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.object.delete(use_global=False)
+    for datablocks in (bpy.data.meshes,bpy.data.curves,bpy.data.materials,bpy.data.armatures,bpy.data.actions):
+        for block in list(datablocks):
+            if block.users==0: datablocks.remove(block)
+
+def mat(name,color,rough=.72,metal=0):
+    m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
+    p=m.node_tree.nodes.get('Principled BSDF'); p.inputs['Base Color'].default_value=(*color,1); p.inputs['Roughness'].default_value=rough; p.inputs['Metallic'].default_value=metal
+    return m
+
+def finish(obj,name,material,bevel=0):
+    obj.name=name; obj.data.materials.append(material)
+    if bevel and obj.type=='MESH':
+        mod=obj.modifiers.new('Soft tailored edges','BEVEL'); mod.width=bevel; mod.segments=3
+        obj.modifiers.new('Weighted corner normals','WEIGHTED_NORMAL')
+    return obj
+
+def ellipsoid(name,loc,scale,material):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=16,radius=1,location=loc)
+    o=bpy.context.object; o.scale=scale; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    return finish(o,name,material)
+
+def cube(name,loc,scale,material,bevel=.035):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=loc); o=bpy.context.object; o.dimensions=scale
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    return finish(o,name,material,bevel)
+
+def rod(name,a,b,r,material,r2=None):
+    a=Vector(a); b=Vector(b); d=b-a
+    bpy.ops.mesh.primitive_cone_add(vertices=20,radius1=r if r2 is None else r2,radius2=r,depth=d.length,location=(a+b)/2)
+    o=bpy.context.object; o.rotation_mode='QUATERNION'; o.rotation_quaternion=d.to_track_quat('Z','Y')
+    return finish(o,name,material,.015)
+
+def torus(name,loc,major,minor,material,rot=(0,0,0)):
+    bpy.ops.mesh.primitive_torus_add(major_radius=major,minor_radius=minor,major_segments=24,minor_segments=8,location=loc,rotation=rot)
+    return finish(bpy.context.object,name,material)
+
+def build(kind):
+    clear(); g=kind=='giovanni'
+    skin=mat('Skin warm peach',(.62,.36,.25),.88); skinlight=mat('Skin highlights',(.75,.49,.36),.88)
+    shirt=mat('Chef jacket ivory' if g else 'Polo burgundy',(.91,.89,.83) if g else (.34,.045,.085),.78)
+    dark=mat('Apron charcoal' if g else 'Trouser navy',(.055,.06,.075) if g else (.075,.10,.16),.88)
+    trouser=mat('Chef trousers',(.08,.085,.10),.9); white=mat('Sneaker ivory',(.86,.84,.79),.7)
+    beard=mat('Dark beard' if g else 'White beard',(.12,.075,.055) if g else (.78,.76,.70),.96)
+    hair=mat('Shaved scalp' if g else 'Silver hair',(.25,.16,.12) if g else (.82,.81,.77),.9)
+    glasses=mat('Black frames' if g else 'Blue frames',(.025,.03,.04) if g else (.025,.19,.52),.28,.25)
+    gold=mat('Brass details',(.68,.48,.22),.34,.6); metal=mat('Steel',(.58,.64,.68),.3,.7)
+    beige=mat('Suspender leather',(.58,.44,.25),.8)
+    # Torso and silhouette: the sheet's robust Antonio and compact athletic chef.
+    ellipsoid('Torso', (0,0,1.43),(.52,.34,.52) if g else (.69,.43,.57),shirt)
+    if not g: ellipsoid('Prominent belly',(0,.08,1.22),(.68,.40,.39),shirt)
+    # Legs, cuff hems, white sneakers
+    for side in (-1,1):
+        x=side*(.20 if g else .29)
+        rod('Trousers',(x,0,.24),(x,0,.99),.15 if g else .21,trouser,.19 if g else .25)
+        ellipsoid('Sneaker',(x,.11,.13),(.19,.29,.12),white)
+        cube('Shoe sole',(x,.12,.055),(.34,.48,.055),metal,.018)
+        for n in range(3): cube('Shoe lace',(x,.28-n*.07,.205),(.13,.018,.012),metal,.004)
+    # Jacket sleeves / polo sleeves and articulated arms
+    for side in (-1,1):
+        shoulder=(side*(.43 if g else .57),0,1.66); elbow=(side*(.62 if g else .83),.015,1.36); wrist=(side*(.68 if g else .94),.09,1.10)
+        rod('Short sleeve',shoulder,elbow,.145 if g else .19,shirt,.16 if g else .21)
+        rod('Forearm',elbow,wrist,.105 if g else .145,skin,.13 if g else .17)
+        ellipsoid('Fist',(wrist[0],wrist[1]+.015,1.04),(.13,.12,.13),skinlight)
+    # Neck, head, ears, scalp, facial hair
+    rod('Neck',(0,0,1.78),(0,0,2.0),.14,skin)
+    ellipsoid('Head',(0,.005,2.19),(.335,.30,.39),skin)
+    for side in (-1,1): ellipsoid('Ear',(side*.33,0,2.19),(.075,.105,.12),skinlight)
+    if g:
+        ellipsoid('Shaved crown',(0,-.015,2.43),(.33,.29,.12),skin)
+        ellipsoid('Full dark beard',(0,.16,2.00),(.285,.20,.25),beard)
+        for side in (-1,1):
+            ellipsoid('Beard cheek',(side*.19,.12,2.10),(.12,.14,.17),beard)
+        ellipsoid('Moustache',(0,.29,2.17),(.20,.075,.065),beard)
+        for side in (-1,1): torus('Silver hoop earring',(side*.37,.02,2.05),.055,.012,metal,(radians(90),0,0))
+    else:
+        ellipsoid('Silver crown',(0,-.02,2.46),(.34,.30,.13),hair)
+        for side in (-1,1):
+            ellipsoid('White side hair',(side*.29,-.01,2.25),(.10,.22,.21),hair)
+            for i in range(3): ellipsoid('Hair tuft',(side*(.27+i*.018),-.015,2.34-i*.055),(.055,.10,.09),hair)
+        ellipsoid('Full white beard',(0,.16,2.02),(.31,.20,.28),beard)
+        for side in (-1,1): ellipsoid('Beard cheek',(side*.20,.12,2.13),(.13,.14,.18),beard)
+        ellipsoid('White moustache',(0,.29,2.17),(.22,.075,.07),beard)
+    # Facial planes, eyes, brows, rectangular prescription glasses
+    ellipsoid('Nose',(0,.29,2.19),(.06,.075,.085),skinlight)
+    for side in (-1,1):
+        ellipsoid('Eye',(side*.13,.282,2.25),(.035,.025,.025),mat('Eye dark',(.025,.02,.018),.3))
+        cube('Eyebrow',(side*.13,.30,2.315),(.14,.035,.035),beard,.01)
+        cube('Glasses rim',(side*.135,.315,2.245),(.205,.045,.145),glasses,.025)
+        cube('Lens',(side*.135,.341,2.245),(.16,.012,.105),mat('Lens tint',(.18,.28,.36),.18,.08),.01)
+        cube('Glasses temple',(side*.29,.12,2.25),(.20,.025,.03),glasses,.01)
+    cube('Glasses bridge',(0,.34,2.245),(.075,.035,.035),glasses,.01)
+    # Outfit details
+    if g:
+        cube('Apron bib',(0,.255,1.39),(.60,.075,.66),dark,.025)
+        cube('Apron skirt',(0,.23,1.02),(.66,.09,.22),dark,.025)
+        for side in (-1,1): rod('Apron strap',(side*.22,.20,1.75),(side*.24,.25,1.10),.045,dark)
+        rod('Crossed utensil left',(-.08,.305,1.42),(.04,.305,1.57),.014,metal)
+        rod('Crossed utensil right',(.08,.307,1.42),(-.04,.307,1.57),.014,metal)
+        for z in (1.51,1.64,1.77):
+            for x in (-.11,.11): ellipsoid('Jacket button',(x,.35,z),(.022,.014,.022),gold)
+        cube('Apron pocket',(0,.31,1.20),(.27,.025,.16),dark,.012)
+    else:
+        # Distinct tan suspenders and visible back strap.
+        for side in (-1,1): rod('Leather suspender',(side*.27,.29,1.86),(side*.31,.29,1.00),.055,beige)
+        rod('Rear suspender',(0,-.30,1.86),(0,-.30,1.02),.05,beige)
+        cube('Belt',(0,.02,.98),(1.05,.10,.12),dark,.018)
+        cube('Brass buckle',(0,.085,.98),(.16,.025,.12),gold,.012)
+        cube('Polo placket',(0,.36,1.61),(.05,.025,.26),beige,.008)
+        for z in (1.53,1.62,1.71): ellipsoid('Polo button',(.025,.38,z),(.018,.012,.018),gold)
+        cube('Trouser pocket left',(-.34,.23,.78),(.20,.025,.16),dark,.015)
+        cube('Trouser pocket right',(.34,.23,.78),(.20,.025,.16),dark,.015)
+    # Armature and vertex groups
+    bpy.ops.object.select_all(action='DESELECT')
+    meshes=[o for o in bpy.context.scene.objects if o.type=='MESH']
+    bpy.ops.object.armature_add(enter_editmode=True, location=(0,0,0))
+    rig=bpy.context.object; rig.name='Giovanni_Rig' if g else 'Big_Antonio_Rig'; arm=rig.data; arm.name=rig.name
+    eb=arm.edit_bones; root=eb[0]; root.name='Root'; root.head=(0,0,0); root.tail=(0,0,.35)
+    specs=[
+      ('Hips','Root',(0,0,.90),(0,0,1.15)),('Spine','Hips',(0,0,1.10),(0,0,1.48)),
+      ('Chest','Spine',(0,0,1.48),(0,0,1.78)),('Neck','Chest',(0,0,1.78),(0,0,2.02)),
+      ('Head','Neck',(0,0,2.02),(0,0,2.48)),
+      ('UpperArm.L','Chest',(-.42,0,1.65),(-.66,0,1.38)),('Forearm.L','UpperArm.L',(-.66,0,1.38),(-.72,.08,1.08)),
+      ('UpperArm.R','Chest',(.42,0,1.65),(.66,0,1.38)),('Forearm.R','UpperArm.R',(.66,0,1.38),(.72,.08,1.08)),
+      ('Thigh.L','Hips',(-.20,0,.92),(-.20,0,.48)),('Shin.L','Thigh.L',(-.20,0,.48),(-.20,0,.12)),
+      ('Thigh.R','Hips',(.20,0,.92),(.20,0,.48)),('Shin.R','Thigh.R',(.20,0,.48),(.20,0,.12))]
+    bones={'Root':root}
+    for name,parent,head,tail in specs:
+        b=eb.new(name); b.head=head; b.tail=tail; b.parent=eb.get(parent); bones[name]=b
+        if parent not in ('Root','Hips'): b.use_connect=False
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # Bind every separate mesh part to the rig with smooth height/side-aware weights.
+    for obj in meshes:
+        obj.parent=rig
+        arm_mod=obj.modifiers.new('Character skin','ARMATURE'); arm_mod.object=rig
+        names=['Root','Hips','Spine','Chest','Neck','Head','UpperArm.L','Forearm.L','UpperArm.R','Forearm.R','Thigh.L','Shin.L','Thigh.R','Shin.R']
+        for n in names: obj.vertex_groups.new(name=n)
+        for v in obj.data.vertices:
+            z=(obj.matrix_world @ v.co).z; x=(obj.matrix_world @ v.co).x
+            if z>2.0: n='Head'
+            elif z>1.78: n='Neck'
+            elif z<.16: n='Shin.L' if x<0 else 'Shin.R'
+            elif z<.48: n='Shin.L' if x<0 else 'Shin.R'
+            elif z<.96: n='Thigh.L' if x<0 else 'Thigh.R'
+            elif abs(x)>(.48 if g else .63) and z>1.08: n='Forearm.L' if x<0 else 'Forearm.R'
+            elif abs(x)>(.38 if g else .52) and z>1.28: n='UpperArm.L' if x<0 else 'UpperArm.R'
+            elif z>1.46: n='Chest'
+            else: n='Spine'
+            obj.vertex_groups[n].add([v.index],1.0,'REPLACE')
+    # Actions: readable looping clips and attacks with keyed body language.
+    def action(name,frames,pose_fn):
+        bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=max(frames)
+        bpy.ops.object.mode_set(mode='POSE') if rig.mode!='POSE' else None
+        for pb in rig.pose.bones: pb.rotation_mode='XYZ'
+        for frame in frames:
+            bpy.context.scene.frame_set(frame)
+            pose_fn(frame)
+            for pb in rig.pose.bones:
+                pb.keyframe_insert(data_path='rotation_euler',frame=frame,group=pb.name)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        act=rig.animation_data.action; act.name=name
+        for fc in act.fcurves:
+            for kp in fc.keyframe_points: kp.interpolation='BEZIER'
+        return act
+    actions=[]
+    def idle(f):
+        t=f/12*math.tau
+        rig.pose.bones['Chest'].rotation_euler.x=.025*math.sin(t)
+        rig.pose.bones['Head'].rotation_euler.z=.025*math.sin(t*.5)
+    actions.append(action('Idle',[1,7,13],idle))
+    def walk(f):
+        t=(f-1)/8*math.tau
+        for n,sgn in [('Thigh.L',1),('Thigh.R',-1),('UpperArm.L',-1),('UpperArm.R',1)]:
+            rig.pose.bones[n].rotation_euler.x=.34*math.sin(t)*sgn
+    actions.append(action('Walk',[1,3,5,7,9],walk))
+    def punch(f):
+        a={1:0,3:-.25,5:.95,7:-.2,9:0}.get(f,0)
+        rig.pose.bones['Chest'].rotation_euler.z=-a*.25
+        rig.pose.bones['UpperArm.R'].rotation_euler.x=-a
+        rig.pose.bones['Forearm.R'].rotation_euler.x=-a*.35
+    actions.append(action('Punch',[1,3,5,7,9],punch))
+    def kick(f):
+        a={1:0,3:-.2,5:.85,7:-.15,9:0}.get(f,0)
+        rig.pose.bones['Thigh.R'].rotation_euler.x=-a
+        rig.pose.bones['Shin.R'].rotation_euler.x=a*.35
+        rig.pose.bones['Chest'].rotation_euler.x=a*.12
+    actions.append(action('Kick',[1,3,5,7,9],kick))
+    def special(f):
+        a={1:0,3:-.35,5:1.0,7:.2,9:0}.get(f,0)
+        rig.pose.bones['Chest'].rotation_euler.x=-a*.35
+        rig.pose.bones['UpperArm.L'].rotation_euler.x=-a*.65
+        rig.pose.bones['UpperArm.R'].rotation_euler.x=-a
+        rig.pose.bones['Head'].rotation_euler.x=a*.12
+    actions.append(action('Special',[1,3,5,7,9],special))
+    def hit(f):
+        a={1:0,3:.45,5:-.2,7:0}.get(f,0)
+        rig.pose.bones['Chest'].rotation_euler.x=a
+        rig.pose.bones['Head'].rotation_euler.x=-a*.5
+    actions.append(action('Hit',[1,3,5,7],hit))
+    def victory(f):
+        a={1:0,4:-.65,8:-.65,12:0}.get(f,0)
+        rig.pose.bones['UpperArm.L'].rotation_euler.x=a
+        rig.pose.bones['UpperArm.R'].rotation_euler.x=a
+        rig.pose.bones['Chest'].rotation_euler.x=-.12 if f in (4,8) else 0
+    actions.append(action('Victory',[1,4,8,12],victory))
+    # Export one GLB with mesh, armature and named actions; each action becomes a glTF animation.
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in meshes+[rig]: o.select_set(True)
+    bpy.context.view_layer.objects.active=rig
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,kind+'.glb'),export_format='GLB',use_selection=True,export_animations=True,export_nla_strips=True,export_skins=True,export_morph=False)
+    print('EXPORTED',kind)
+
+for character in ('giovanni','big-antonio'): build(character)
