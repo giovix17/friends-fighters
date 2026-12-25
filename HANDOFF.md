@@ -1,18 +1,21 @@
 # HANDOFF
 
 ## 1. Modifiche
-- Pipeline Blender `build-characters.yml` run **51822406070 SUCCESS**: generati, ispezionati e committati i due GLB e `manifest.json` su `main`. Commit asset: [30ce195](https://github.com/giovix17/friends-fighters/commit/30ce195f202eb189dc5e8320806df5d80a86d76c).
-- Render headless completato con Blender 5.0.1. Artifact `friends-fighters-character-renders` (ID `17863251780`) caricato con **6 PNG**: `giovanni-front.png`, `giovanni-three-quarter.png`, `giovanni-profile.png`, `big-antonio-front.png`, `big-antonio-three-quarter.png`, `big-antonio-profile.png`. [Artifact e run](https://github.com/giovix17/friends-fighters/actions/runs/51822406070).
-- `public/assets/giovanni.glb` verificato su `main`: **23 mesh, 23.214 triangoli**, clip `Super`, morph `Smirk`, costumi `barba_lunga`, `casual`, `chef`, `streetwear`.
-- `public/assets/big-antonio.glb` verificato su `main`: **24 mesh, 25.020 triangoli**, clip `Super`, morph `Laugh`, costumi `chef`, `classico`, `vacanza`. Entrambi i GLB sono validi glTF 2.0, con skin e otto clip: `Hit`, `Idle`, `Kick`, `Punch`, `Special`, `Super`, `Victory`, `Walk`.
-- `manifest.json` su `main` riporta le statistiche misurate, i morph e i costumi dei due modelli.
-- CI pre-asset `51822406019` SUCCESS, ma riferita al commit precedente agli asset. Il push automatico del bot non ha attivato la CI successiva; questo aggiornamento di HANDOFF su `main` la attiva sui GLB nuovi. Esito da verificare.
-- Vercel ha un progetto Git collegato al repository `giovix17/friends-fighters` (progetto `friends-fighters`, team `giovix`). Il deployment più recente trovato prima del commit asset non include ancora i nuovi GLB; deploy sul commit aggiornato da verificare.
+- Pipeline Blender `build-characters.yml` run **51824386716 SUCCESS**: rigenerati e validati i GLB, rendering completato e asset/manifest committati su `main` nel commit `51f82d1418c639e0e5e00c327b7a32938b15f013`. [Run](https://github.com/giovix17/friends-fighters/actions/runs/51824386716) · [Commit](https://github.com/giovix17/friends-fighters/commit/51f82d1418c639e0e5e00c327b7a32938b15f013).
+- Artifact Blender `friends-fighters-character-renders` ID `17864100623`: **6 PNG** caricati — Giovanni front/three-quarter/profile e Big Antonio front/three-quarter/profile. [Artifact](https://github.com/giovix17/friends-fighters/actions/runs/51824386716/artifacts/17864100623).
+- `public/assets/giovanni.glb` su `main`: **23 mesh, 23.214 triangoli**, animazioni `Hit`, `Idle`, `Kick`, `Punch`, `Special`, `Super`, `Victory`, `Walk`; morph `Neutral`, `Angry`, `Hit`, `Smirk`; costumi `costume_barba_lunga`, `costume_casual`, `costume_chef`, `costume_streetwear`.
+- `public/assets/big-antonio.glb` su `main`: **24 mesh, 25.020 triangoli**, stesse otto animazioni; morph `Neutral`, `Angry`, `Hit`, `Laugh`; costumi `costume_chef`, `costume_classico`, `costume_vacanza`.
+- `manifest.json` aggiornato con le statistiche misurate. Budget GLB rispettato: entrambi sotto 30 mesh e 30.000 triangoli.
+- Corretto il problema rilevato dal nuovo controllo E2E: le risorse mesh dei costumi avevano nomi diversi dai nodi `costume_*`, perciò Three.js non le riconosceva; inoltre il loader contava le primitive Mesh duplicate invece delle risorse GLB. Ora il builder nomina le risorse `costume_*` e il loader conta i nomi mesh univoci.
+- Aggiunta al CI la pubblicazione dell'artifact Playwright `friends-fighters-playwright-screenshots` e al test E2E il controllo esplicito di warning budget, fallback `Super -> Special` e costumi/clip mancanti.
+- Run CI `51824062737` sul commit pre-correzione ha fallito correttamente il nuovo controllo: ha rilevato 36/35 primitive Mesh, costumi non riconosciuti e warning budget. Questo ha guidato la correzione sopra. [Run](https://github.com/giovix17/friends-fighters/actions/runs/51824062737).
+- CI sul commit finale con GLB rigenerati deve essere verificata: questo aggiornamento di HANDOFF su `main` attiva un nuovo run `ci.yml`. La CI precedente `51823785108` era SUCCESS ma non includeva ancora l'asserzione sui warning asset. [CI precedente](https://github.com/giovix17/friends-fighters/actions/runs/51823785108).
+- Vercel: progetto `friends-fighters` collegato al repository Git `giovix17/friends-fighters`; deployment sul commit asset `51f82d1` da verificare dopo il push documentale.
 
 ## 2. Problemi aperti
-- CI post-asset: attendere e verificare `npm test`, `npm run build` e `npm run test:e2e` sul commit che include i GLB. Verificare dai log warning di budget, fallback `Super -> Special` e costumi mancanti.
-- Il workflow Blender ha confermato il budget tecnico (<30 mesh e <30.000 triangoli per personaggio), ma i sei render sono solo viste statiche: vestibilità, clipping, skinning in movimento, qualità delle varianti e visibilità della padella durante tutta la clip richiedono QA nel browser.
-- Il workflow CI attuale non carica esplicitamente gli screenshot Playwright come artifact; i tre screenshot `main-menu.png`, `fight-start.png` e `combat-vfx-hud.png` non sono ancora confermati come artifact scaricabili.
+- Verificare che la CI attivata da questo commit termini SUCCESS con `npm test`, `npm run build` e `npm run test:e2e`. Il test ora fallisce se compaiono warning di budget, fallback `Super -> Special` o costumi/clip mancanti.
+- Verificare l'artifact Playwright con i tre screenshot `main-menu.png`, `fight-start.png` e `combat-vfx-hud.png`.
+- QA visiva manuale ancora necessaria nel browser: qualità/vestibilità dei costumi, clipping e skinning durante il movimento, espressioni facciali e visibilità della padella durante tutta la Super. I sei render Blender sono viste statiche e non sostituiscono il controllo in-game.
 
 ## 3. Prossimo passo
-- Verificare la CI attivata da questo commit e il deployment Vercel associato a `main`. Se entrambi sono READY/SUCCESS e i log E2E non segnalano regressioni, completare il QA visivo browser sui modelli e sulle animazioni prima di dichiarare il rilascio pronto.
+- Confermare la CI finale e il relativo artifact Playwright, poi verificare che Vercel abbia pubblicato il commit aggiornato in stato READY. Eseguire il QA visivo interattivo sui due personaggi prima del rilascio definitivo.
