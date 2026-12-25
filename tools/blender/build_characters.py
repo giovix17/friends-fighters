@@ -300,7 +300,7 @@ def build(kind):
             elif abs(x)>(.38 if g else .52) and z>1.28: n='UpperArm.L' if x<0 else 'UpperArm.R'
             elif z>1.46: n='Chest'
             else: n='Spine'
-            obj.vertex_groups[n].add([v.index],1.0,'REPLACE')
+            # Keep normalized multi-bone weights; do not overwrite the smooth blend.
     # Actions: readable looping clips and attacks with keyed body language.
     bpy.ops.object.select_all(action='DESELECT')
     rig.select_set(True)
@@ -386,7 +386,7 @@ def build(kind):
         if obj.type!='MESH': continue
         for poly in obj.data.polygons: poly.use_smooth=True
         dec=obj.modifiers.new('Web budget decimation','DECIMATE')
-        dec.ratio=0.30
+        dec.ratio=0.22
         bpy.context.view_layer.objects.active=obj
         try: bpy.ops.object.modifier_apply(modifier=dec.name)
         except Exception: obj.modifiers.remove(dec)
@@ -394,9 +394,13 @@ def build(kind):
         material=obj.data.materials[0] if obj.data.materials else None
         if material and material.use_nodes and material.node_tree:
             shader=material.node_tree.nodes.get('Principled BSDF')
-            color=tuple(round(float(c),2) for c in shader.inputs['Base Color'].default_value[:3]) if shader else tuple(round(float(c),2) for c in material.diffuse_color[:3])
-        else: color=tuple(round(float(c),2) for c in material.diffuse_color[:3]) if material else (0,0,0)
-        key=color
+            color=tuple(round(float(c),3) for c in shader.inputs['Base Color'].default_value[:3]) if shader else tuple(round(float(c),3) for c in material.diffuse_color[:3])
+            rough=round(float(shader.inputs['Roughness'].default_value),3) if shader else 0.7
+            metallic=round(float(shader.inputs['Metallic'].default_value),3) if shader else 0.0
+        else:
+            color=tuple(round(float(c),3) for c in material.diffuse_color[:3]) if material else (0,0,0)
+            rough=0.7; metallic=0.0
+        key=(color,rough,metallic)
         merge_groups.setdefault(key,[]).append(obj)
     optimized=[]
     for key,objects in merge_groups.items():
@@ -409,7 +413,9 @@ def build(kind):
         joined.name='Merged material slot '+str(len(optimized))
         for poly in joined.data.polygons: poly.use_smooth=True
         optimized.append(joined)
-    meshes=[o for o in meshes if o.name=='Sculpted head']+optimized+[pan,pan_handle]
+    # Joining removes original Blender objects; never dereference stale RNA handles.
+    head=bpy.data.objects.get('Sculpted head')
+    meshes=([head] if head is not None else [])+optimized+[pan,pan_handle]
     # Export one GLB with mesh, armature and named actions; each action becomes a glTF animation.
     bpy.ops.object.select_all(action='DESELECT')
     for o in meshes+[rig]: o.select_set(True)
