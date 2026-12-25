@@ -56,3 +56,7 @@ button{font:inherit}
 .combo-status{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);color:#ffd27f;font:900 13px 'Barlow Condensed',sans-serif;letter-spacing:2px;text-shadow:0 2px 10px #000;pointer-events:none}
 .mobile-controls button:focus-visible,.controls button:focus-visible{outline:2px solid #f5b75f;outline-offset:3px}
 @media(max-width:720px){.match-tools{right:10px;bottom:10px}.match-tools button{width:34px;height:34px}.combo-status{bottom:52px;font-size:11px}.round-mark .round-label{font-size:8px}.round-mark .round-label b{font-size:16px}.round-mark #score-line{font-size:9px}}
+
+.difficulty-button{position:absolute;left:18px;bottom:14px;z-index:3;padding:9px 12px;border:1px solid #ffffff35;border-radius:7px;background:#11141dcc;color:#f4c27a;font:800 10px 'DM Sans',sans-serif;letter-spacing:1px;cursor:pointer;backdrop-filter:blur(8px)}
+.difficulty-button:hover,.difficulty-button:focus-visible{border-color:#f5b75f;outline:none}
+@media(max-width:720px){.difficulty-button{left:10px;bottom:10px;padding:8px 9px;font-size:9px}}
