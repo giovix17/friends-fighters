@@ -17,10 +17,10 @@ This document is the acceptance checklist for the two currently locked content i
 - [ ] `public/assets/sprites/albi-sani/victory.svg`
 - [ ] Ninth pose: **to be agreed and named before delivery**. It is intentionally not guessed here. Once named, add it to `SpritePose`, `SPRITE_POSES`, atlas indexing (if used), animation transitions, and tests before considering the nine-pose package integrated.
 
-**Optional atlas:** `public/assets/sprites/albi-sani/atlas.webp`. If supplied, use the same explicit atlas contract as the loader: 4 columns × 2 rows for the currently supported eight poses. A nine-pose atlas requires a documented grid/index update; do not silently assume a layout.
+**Optional atlas:** `public/assets/sprites/albi-sani/atlas.webp`. If supplied for all nine poses, use a documented 3 columns × 3 rows grid with one unused cell (or another explicitly agreed layout), and update the loader's index mapping and tests. The current loader only understands Giovanni's 4 × 2 atlas; do not assume Albi-Sani atlas support before implementation.
 
 **Integration gate**
-- [ ] Add/confirm the ninth pose contract in code and tests.
+- [ ] Implement the ninth `run` pose in code and tests (Sprint 4 backlog).
 - [ ] Validate transparent backgrounds, consistent framing, readable silhouette, and pose naming.
 - [ ] Add all nine files; no placeholder or generated substitute is accepted as final art.
 - [ ] Add optional atlas only if it matches the documented grid and pose order.
