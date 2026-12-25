@@ -5,19 +5,29 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dev:server": "tsx watch server/index.ts",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:setup": "docker compose exec -T db psql -U friends -d friends_fighters < database/schema.sql"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.18.0",
-    "three": "^0.182.0"
+    "three": "^0.182.0",
+    "express": "^5.1.0",
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@types/three": "^0.182.0",
     "typescript": "~5.9.3",
     "vite": "^7.2.2",
-    "vitest": "^4.0.8"
+    "vitest": "^4.0.8",
+    "@types/express": "^5.0.5",
+    "@types/pg": "^8.15.5",
+    "@types/node": "^24.10.1",
+    "tsx": "^4.20.6"
   }
 }
