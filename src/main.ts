@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { applyAttack, createFighter, jumpFighter, moveFighter, tickFighter, type AttackKind, type FighterState } from './combat';
+import { applyAttack, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
 const mount = document.querySelector<HTMLDivElement>('#game-canvas');
@@ -138,7 +138,7 @@ let elapsed = 0;
 let remaining = 60;
 let ended = false;
 let messageUntil = 2.2;
-let lastCpuAttack = 0;
+let lastCpuAttack = 0;\nlet cpuAttackCount = 0;\nlet playerPose = 0;\nlet cpuPose = 0;\nconst combo = createComboState();
 const message = document.querySelector<HTMLDivElement>('#round-message')!;
 const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
 const restart = document.querySelector<HTMLButtonElement>('#restart')!;
@@ -169,7 +169,7 @@ function attack(kind: AttackKind) {
 function reset() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
-  remaining = 60; elapsed = 0; ended = false; lastCpuAttack = 0;
+  remaining = 60; elapsed = 0; ended = false; lastCpuAttack = 0; cpuAttackCount = 0; playerPose = 0; cpuPose = 0; Object.assign(combo, createComboState());
   playerVisual.root.position.set(player.x, 0, 0);
   cpuVisual.root.position.set(cpu.x, 0, 0);
   announce('FIGHT', 'Che vinca il migliore', 2);
@@ -211,7 +211,7 @@ function animate() {
       if (distance > 1.55) moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * 0.62);
       else if (elapsed - lastCpuAttack > 1.15 && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
-        if (applyAttack(cpu, player, 'punch')) lastCpuAttack = elapsed;
+        const cpuMove: AttackKind = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';\n        if (applyAttack(cpu, player, cpuMove)) { lastCpuAttack = elapsed; cpuAttackCount++; cpuPose = cpuMove === 'kick' ? -0.48 : cpuMove === 'special' ? 0.7 : 0.3; playerVisual.body.rotation.z = 0.2 * cpu.facing; }
       }
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
@@ -228,7 +228,7 @@ function animate() {
     if (remaining <= 0 || player.health <= 0 || cpu.health <= 0) {
       ended = true;
       const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? 'GIOVANNI VINCE!' : 'BIG ANTONIO VINCE!';
-      announce(winner, 'Premi RICOMICIA per un nuovo round', 999);
+      announce(winner, 'Premi R per un nuovo round', 999);
     }
     if (elapsed > messageUntil && !ended) message.classList.remove('visible');
   }
