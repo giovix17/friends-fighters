@@ -168,7 +168,7 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
       addMesh(new THREE.BoxGeometry(0.14, 0.11, 0.035), metal, side * 0.29, 1.2, 0.49);
     }
     addMesh(new THREE.BoxGeometry(0.11, 0.82, 0.07), material('#b89b69'), 0, 1.65, -0.42);
-    const belt = addMesh(new THREE.BoxGeometry(1.02, 0.13, 0.64), dark, 0, 0.88, 0.02);
+    addMesh(new THREE.BoxGeometry(1.02, 0.13, 0.64), dark, 0, 0.88, 0.02);
     addMesh(new THREE.BoxGeometry(0.17, 0.15, 0.04), gold, 0, 0.88, 0.36);
   }
 
@@ -248,7 +248,7 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
 
   // Signature rectangular glasses, built from rims, bridge and temples.
   for (const side of [-1, 1]) {
-    const frame = addMesh(new THREE.BoxGeometry(0.22, 0.145, 0.045), glasses, side * 0.145, 2.535, 0.36);
+    addMesh(new THREE.BoxGeometry(0.22, 0.145, 0.045), glasses, side * 0.145, 2.535, 0.36);
     const lens = addMesh(new THREE.BoxGeometry(0.17, 0.105, 0.012), material('#8db6d2', 0.18, 0.08), side * 0.145, 2.535, 0.389);
     (lens.material as THREE.MeshStandardMaterial).transparent = true;
     (lens.material as THREE.MeshStandardMaterial).opacity = 0.22;
@@ -287,7 +287,7 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
   for (const side of [-1, 1]) {
     const leg = addMesh(new THREE.CapsuleGeometry(chef ? 0.16 : 0.21, chef ? 0.53 : 0.58, 6, 14), trousers, side * (chef ? 0.21 : 0.27), 0.47, 0);
     legs.push(leg);
-    const cuff = addMesh(new THREE.CylinderGeometry(chef ? 0.16 : 0.21, chef ? 0.16 : 0.21, 0.1, 16), trousers, side * (chef ? 0.21 : 0.27), 0.16, 0);
+    addMesh(new THREE.CylinderGeometry(chef ? 0.16 : 0.21, chef ? 0.16 : 0.21, 0.1, 16), trousers, side * (chef ? 0.21 : 0.27), 0.16, 0);
     const shoe = ellipsoid(white, side * (chef ? 0.21 : 0.27), 0.12, 0.13, chef ? 0.2 : 0.23, 0.12, 0.34);
     shoe.rotation.y = 0;
     addMesh(new THREE.BoxGeometry(chef ? 0.3 : 0.34, 0.025, 0.42), material('#c6c6c4'), side * (chef ? 0.21 : 0.27), 0.045, 0.14);
