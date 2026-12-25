@@ -9,7 +9,12 @@ button{font:inherit}
 .brand b{color:#f4a84e}
 .brand-mark{display:grid;place-items:center;width:34px;height:34px;background:#f0a449;color:#171719;border-radius:8px;font:900 16px 'Barlow Condensed',sans-serif;transform:skew(-7deg)}
 .build-tag{font:700 10px 'Barlow Condensed',sans-serif;letter-spacing:2px;color:#858995}
-.build-tag span{color:#e7a24a;margin-left:5px}\n.topbar-meta{display:flex;align-items:center;gap:18px}\n.database-status{display:flex;align-items:center;gap:7px;font:700 9px 'DM Sans',sans-serif;letter-spacing:1px;color:#9296a2}\n.database-status i{width:7px;height:7px;border-radius:50%;background:#c16b57;box-shadow:0 0 9px #c16b5744}\n.database-status.online{color:#8acb9a}\n.database-status.online i{background:#62c77c;box-shadow:0 0 9px #62c77c88}
+.build-tag span{color:#e7a24a;margin-left:5px}
+.topbar-meta{display:flex;align-items:center;gap:18px}
+.database-status{display:flex;align-items:center;gap:7px;font:700 9px 'DM Sans',sans-serif;letter-spacing:1px;color:#9296a2}
+.database-status i{width:7px;height:7px;border-radius:50%;background:#c16b57;box-shadow:0 0 9px #c16b5744}
+.database-status.online{color:#8acb9a}
+.database-status.online i{background:#62c77c;box-shadow:0 0 9px #62c77c88}
 .arena-frame{height:min(69vw,690px);min-height:430px;max-height:690px;position:relative;overflow:hidden;border:1px solid #343743;border-radius:13px;background:#171a22;box-shadow:0 28px 80px #0008,inset 0 1px #ffffff12}
 #game-canvas{position:absolute;inset:0}
 #game-canvas canvas{display:block;width:100%;height:100%}
