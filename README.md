@@ -66,7 +66,8 @@ Implemented in source:
 - 3D kitchen scene with lights, shadows, props and camera tracking.
 - Two provisional fighter meshes, HUD, health bars, timer and round end/restart.
 - Keyboard and touch movement/attacks, jump, CPU approach/attack behavior.
-- Punch, kick and special profiles, range/facing/vertical hit checks, hit stun, invulnerability window, knockback, body separation and a signature combo chain.\n- Procedural impact sound effects and hit-ring visual effects.
+- Punch, kick and special profiles, range/facing/vertical hit checks, hit stun, invulnerability window, knockback, body separation and a signature combo chain.
+- Procedural impact sound effects and hit-ring visual effects.
 - PostgreSQL schema, local Docker Compose database and read-only roster/health API.
 - Unit and browser test suites.
 
