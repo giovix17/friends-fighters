@@ -24,9 +24,9 @@ export interface AttackProfile {
 }
 
 export const ATTACKS: Record<AttackKind, AttackProfile> = {
-  punch: { damage: 8, range: 1.55, height: 1.7, startup: 0.08, active: 0.12, recovery: 0.22, knockback: 1.1 },
-  kick: { damage: 13, range: 1.95, height: 1.35, startup: 0.14, active: 0.15, recovery: 0.38, knockback: 2.0 },
-  special: { damage: 25, range: 2.65, height: 2.1, startup: 0.24, active: 0.2, recovery: 1.8, knockback: 4.2 }
+  punch: { damage: 8, range: 1.55, height: 0.78, startup: 0.08, active: 0.12, recovery: 0.22, knockback: 1.1 },
+  kick: { damage: 13, range: 1.95, height: 0.52, startup: 0.14, active: 0.15, recovery: 0.38, knockback: 2.0 },
+  special: { damage: 25, range: 2.65, height: 1.15, startup: 0.24, active: 0.2, recovery: 1.8, knockback: 4.2 }
 };
 
 export interface ComboState {
