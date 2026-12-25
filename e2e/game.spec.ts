@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
 test('arcade flow: menu → mode → fighters → stage → VS → fight', async ({ page }) => {
- const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  await mkdir('test-results/screenshots',{recursive:true});
  await page.goto('/');
  await expect(page.locator('#arcade-flow')).toBeVisible();
@@ -13,20 +13,21 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await page.getByRole('button',{name:'CPU',exact:true}).click();
  await page.locator('[data-choice="giovanni"]').click();
  await page.getByRole('button',{name:/PLAYER/}).click();
- await page.locator('[data-choice="big-antonio"]').click();
+ await page.locator('[data-choice="albi-sani"]').click();
  await page.getByRole('button',{name:/CONFERMA COMBATTENTI/}).click();
  await expect(page.getByRole('heading',{name:/SELEZIONA L’ARENA/})).toBeVisible();
  await page.locator('[data-choice="piazza-delle-ancore"]').click();
  await expect(page.locator('.vs-panel')).toBeVisible();
  await expect(page.locator('.vs-duel')).toContainText('GIOVANNI');
  await expect(page.locator('.vs-stage')).toContainText('PIAZZA DELLE ANCORE');
- await expect(page.locator('.vs-duel')).toContainText('BIG ANTONIO');
+ await expect(page.locator('.vs-duel')).toContainText('ALBI-SANI');
  await page.getByRole('button',{name:/FIGHT!/}).click();
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
  await expect(page.locator('.player-status .fighter-name')).toContainText('BIG ANTONIO');
  await expect(page.locator('.cpu-status .fighter-name')).toContainText('GIOVANNI');
+ await expect(page.locator('.player-status .fighter-name')).toContainText('ALBI-SANI');
  await page.screenshot({path:'test-results/screenshots/arcade-fight.png',fullPage:true});
  expect(errors).toEqual([]);
 });
