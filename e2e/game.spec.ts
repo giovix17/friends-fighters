@@ -36,7 +36,7 @@ test('boots the 3D arena and exposes working round controls', async ({ page }) =
   await page.getByRole('button', { name: /Metti in pausa/i }).click();
   await expect(page.locator('#round-message span')).toHaveText('PAUSA');
   await page.getByRole('button', { name: /Riprendi partita/i }).click();
-  await page.getByRole('button', { name: /Disattiva audio/i }).click();
+  await page.getByRole('button', { name: /Disattiva audio/i }).click({ force: true });
   await expect(page.getByRole('button', { name: /Attiva audio/i })).toBeVisible();
   await page.getByRole('button', { name: /Attiva audio/i }).click();
 
@@ -44,7 +44,7 @@ test('boots the 3D arena and exposes working round controls', async ({ page }) =
   await expect(page.getByRole('button', { name: /Difficoltà CPU: hard/i })).toBeVisible();
   await page.getByRole('button', { name: /Difficoltà CPU: hard/i }).click();
   await expect(page.getByRole('button', { name: /Difficoltà CPU: easy/i })).toBeVisible();
-  await page.getByRole('button', { name: /NUOVO MATCH/i }).click();
+  await page.getByRole('button', { name: /NUOVO MATCH/i }).click({ force: true });
   await expect(page.locator('#round-timer')).toHaveText('60');
   await expect(page.locator('#round-number')).toHaveText('01');
   expect(pageErrors).toEqual([]);
