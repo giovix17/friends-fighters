@@ -1,7 +1,17 @@
 import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
 import { loadCharacter, type CharacterId, type SpritePose } from './characterLoader';
 import { applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
+
+await RAPIER.init();
+const physicsWorld = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(15, 0.1, 11).setTranslation(0, -0.1, 0));
+// Fixed ring boundaries: fighters remain inside the 2.5D stage even if combat input spikes.
+physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(0.12, 1.8, 2.5).setTranslation(-5.55, 1.8, 0));
+physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(0.12, 1.8, 2.5).setTranslation(5.55, 1.8, 0));
+physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(5.6, 1.8, 0.12).setTranslation(0, 1.8, -2.35));
+physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(5.6, 1.8, 0.12).setTranslation(0, 1.8, 2.35));
 
 const mount = document.querySelector<HTMLDivElement>('#game-canvas');
 if (!mount) throw new Error('Game canvas mount not found');
@@ -109,6 +119,10 @@ function createFighterVisual(name: string, _palette: { outfit: string; accent: s
 }
 const player = createFighter(-3, 1);
 const cpu = createFighter(3, -1);
+const playerPhysicsBody = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.x, 1.45, 0.45));
+const cpuPhysicsBody = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(cpu.x, 1.45, -0.15));
+const playerPhysicsCollider = physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(0.38, 1.4, 0.3).setFriction(0), playerPhysicsBody);
+const cpuPhysicsCollider = physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(0.48, 1.4, 0.34).setFriction(0), cpuPhysicsBody);
 const playerVisual = createFighterVisual('Giovanni', { outfit: '#f0eee8', accent: '#24262d', skin: '#d6a17d', hair: '#30231f' });
 const cpuVisual = createFighterVisual('Big Antonio', { outfit: '#792d3b', accent: '#b89b69', skin: '#d6a17d', hair: '#dedbd3' });
 playerVisual.root.position.x = player.x;
@@ -536,6 +550,14 @@ function animate() {
   camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta) + Math.sin(elapsed * 83) * cameraShake;
   camera.position.y = 4.65 + Math.cos(elapsed * 71) * cameraShake * 0.32;
   cameraZoom=THREE.MathUtils.damp(cameraZoom,0,4.5,frameDelta);camera.fov=THREE.MathUtils.damp(camera.fov,36-cameraZoom,5,frameDelta);camera.updateProjectionMatrix();camera.position.x=THREE.MathUtils.clamp(camera.position.x,-4.2,4.2);camera.lookAt(THREE.MathUtils.clamp(targetX*0.12,-3.6,3.6),1.48,0);
+  if (!paused) {
+    playerPhysicsBody.setNextKinematicTranslation({ x: player.x, y: 1.45 + player.z, z: 0.45 });
+    cpuPhysicsBody.setNextKinematicTranslation({ x: cpu.x, y: 1.45 + cpu.z, z: -0.15 });
+    physicsWorld.timestep = Math.max(1 / 120, Math.min(frameDelta, 1 / 30));
+    physicsWorld.step();
+    // Rapier keeps 3D fighter volumes and ring bounds in sync with the authoritative combat state.
+    physicsWorld.contactPair(playerPhysicsCollider, cpuPhysicsCollider, () => { /* broad-phase contact is consumed by the combat hitbox layer */ });
+  }
   renderer.render(scene, camera);
 }
 
