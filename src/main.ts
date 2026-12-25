@@ -425,10 +425,16 @@ function animate() {
         if (cpuWindup <= 0) {
           const cpuMove = cpuPendingAttack;
           cpuPendingAttack = null;
-          if (applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1)) {
-            lastCpuAttack = elapsed; cpuAttackCount++; playerVisual.body.rotation.z = 0.2 * cpu.facing;
+          lastCpuAttack = elapsed;
+          cpuAttackCount++;
+          const cpuHit = applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1);
+          if (cpuHit) {
+            playerVisual.body.rotation.z = 0.2 * cpu.facing;
             playerVisual.arms[0].rotation.x = -0.45; cameraShake = cpuMove === 'special' ? 0.3 : 0.14;
             playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
+          } else {
+            // A whiff still has recovery, so jumping away cannot bait an endless attack loop.
+            cpu.cooldown = cpuMove === 'special' ? 1.35 : 0.48;
           }
         }
       } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
