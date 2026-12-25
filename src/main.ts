@@ -515,7 +515,10 @@ function animate() {
       }
     }
     if (cpu.health > 0 && player.health > 0) {
-      if (distance > 1.55) {
+      if (cpu.stun > 0) {
+        cpuPendingAttack = null;
+        cpuWindup = 0;
+      } else if (distance > 1.55) {
         moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * (cpuDifficulty === 'easy' ? 0.48 : cpuDifficulty === 'hard' ? 0.78 : 0.62));
         cpuPendingAttack = null;
         cpuWindup = 0;
