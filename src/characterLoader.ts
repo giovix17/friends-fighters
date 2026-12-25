@@ -56,7 +56,8 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
         triangles += Math.floor(count / 3);
       }
       if (object.name.startsWith('costume_')) {
-        const key = object.name.slice('costume_'.length).split(/[_:]/)[0];
+        const key = object.name.slice('costume_'.length);
+        object.visible = false;
         costumeMeshes.set(key, [...(costumeMeshes.get(key) ?? []), object]);
       }
     }
