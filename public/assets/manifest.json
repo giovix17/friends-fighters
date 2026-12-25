@@ -15,8 +15,8 @@
         "Hit",
         "Victory"
       ],
-      "status": "generated-rigged-glb-pending-ci-validation",
-      "notes": "Modello 3D procedurale aggiornato sul model sheet approvato: testa rasata, barba scura, occhiali neri, orecchini, giacca da chef e grembiule nero. GLB riggato non ancora incluso. Pipeline Blender automatizzata nel repository: GLB con armatura, pesi vertex group e clip di combattimento; in attesa di validazione CI."
+      "status": "integrated-rigged-glb",
+      "notes": "Modello 3D stilizzato riggato, con animazioni di combattimento, outfit da chef, barba scura, occhiali ed elementi distintivi. La somiglianza facciale fotografica richiede riferimenti visivi dedicati."
     },
     {
       "id": "big-antonio",
@@ -32,8 +32,8 @@
         "Hit",
         "Victory"
       ],
-      "status": "generated-rigged-glb-pending-ci-validation",
-      "notes": "Modello 3D procedurale aggiornato sul model sheet approvato: corporatura robusta, polo bordeaux, bretelle beige, barba bianca e occhiali blu. GLB riggato non ancora incluso. Pipeline Blender automatizzata nel repository: GLB con armatura, pesi vertex group e clip di combattimento; in attesa di validazione CI."
+      "status": "integrated-rigged-glb",
+      "notes": "Modello 3D stilizzato riggato, con animazioni di combattimento, corporatura robusta, polo bordeaux, bretelle, barba bianca e occhiali blu. La somiglianza facciale fotografica richiede riferimenti visivi dedicati."
     }
   ]
 }
