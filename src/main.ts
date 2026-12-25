@@ -253,6 +253,9 @@ function attack(kind: AttackKind) {
   if (applyAttack(player, cpu, kind, multiplier)) {
     announce(kind === 'special' ? 'CHEF’S KISS!' : kind === 'kick' ? 'CALCIO!' : 'COLPO!', 'Attacco a segno', 0.55);
     cpuVisual.body.rotation.z = -0.22 * player.facing;
+    playerVisual.body.rotation.z = kind === 'kick' ? -0.42 * player.facing : kind === 'special' ? -0.3 * player.facing : -0.18 * player.facing;
+    playImpact(kind);
+    spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
   } else if (player.cooldown <= 0) {
     announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
     player.cooldown = 0.18;
