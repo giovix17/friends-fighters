@@ -171,9 +171,12 @@ export function resolveFighterOverlap(a: FighterState, b: FighterState, minimumD
   b.facing = (-direction) as 1 | -1;
 }
 
+/** Super meter gain: standard punch +22, standard kick +34. */
+export const SUPER_METER_GAIN = { punch: 22, kick: 34 } as const;
+
 export function chargeSuperMeter(current: number, kind: AttackKind): number {
   const safe = Number.isFinite(current) ? Math.max(0, Math.min(100, current)) : 0;
-  const gain = ['punch', 'campanian_punch'].includes(kind) ? 22 : ['kick', 'pan_spin'].includes(kind) ? 34 : 0;
+  const gain = ['punch', 'campanian_punch'].includes(kind) ? SUPER_METER_GAIN.punch : ['kick', 'pan_spin'].includes(kind) ? SUPER_METER_GAIN.kick : 0;
   return Math.min(100, safe + gain);
 }
 
