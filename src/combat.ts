@@ -84,7 +84,9 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
   const facingAttacker = defender.facing === (attacker.x > defender.x ? 1 : -1);
   const guarded = defender.guarding && defender.guardMeter > 0 && facingAttacker;
   const damageScale = guarded ? 0.22 : 1;
-  defender.health = Math.max(0, Math.min(100, defender.health - Math.max(1, Math.round(profile.damage * safeMultiplier * damageScale))));
+  const rawDamage = Math.round(profile.damage * safeMultiplier * damageScale);
+  const appliedDamage = guarded ? Math.max(1, rawDamage) : rawDamage;
+  defender.health = Math.max(0, Math.min(100, defender.health - appliedDamage));
   defender.stun = guarded ? 0.06 : kind === 'special' ? 0.7 : kind === 'kick' ? 0.32 : 0.2;
   defender.knockback = profile.knockback * attacker.facing * (guarded ? 0.16 : 1);
   if (guarded) defender.guardMeter = Math.max(0, defender.guardMeter - (kind === 'special' ? 42 : kind === 'kick' ? 24 : 14));
