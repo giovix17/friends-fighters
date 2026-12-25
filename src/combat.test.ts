@@ -245,3 +245,104 @@ describe('defensive and simulation edge cases', () => {
     expect(b.health).toBe(92);
   });
 });
+
+
+describe('combat regression matrix', () => {
+  it('rejects attacks during defender invulnerability', () => {
+    const a = createFighter(0, 1), b = createFighter(1, -1); b.invulnerable = 0.01;
+    expect(applyAttack(a, b, 'punch')).toBe(false); expect(b.health).toBe(100);
+  });
+  it('allows attacks immediately after invulnerability expires', () => {
+    const a = createFighter(0, 1), b = createFighter(1, -1); b.invulnerable = 0.01;
+    tickFighter(b, 0.02); expect(applyAttack(a, b, 'punch')).toBe(true);
+  });
+  it('clamps movement at both arena boundaries', () => {
+    const a = createFighter(-5.3, -1), b = createFighter(5.3, 1);
+    moveFighter(a, -1, 10); moveFighter(b, 1, 10);
+    expect(a.x).toBe(-5.4); expect(b.x).toBe(5.4);
+  });
+  it('does not move a stunned fighter', () => {
+    const a = createFighter(0, 1); a.stun = 1; moveFighter(a, 1, 1); expect(a.x).toBe(0);
+  });
+  it('normalizes zero movement without changing facing', () => {
+    const a = createFighter(0, -1); moveFighter(a, 0, 0.5); expect(a.facing).toBe(-1);
+  });
+  it('prevents a second jump before landing', () => {
+    const a = createFighter(0, 1); jumpFighter(a); const velocity = a.jumpVelocity;
+    jumpFighter(a); expect(a.jumpVelocity).toBe(velocity);
+  });
+  it('restores jump availability after landing', () => {
+    const a = createFighter(0, 1); jumpFighter(a);
+    for (let i = 0; i < 100; i++) tickFighter(a, 0.02);
+    expect(a.grounded).toBe(true); jumpFighter(a); expect(a.grounded).toBe(false);
+  });
+  it('reduces guard meter while guarding and stops at zero', () => {
+    const a = createFighter(0, 1); a.guarding = true; a.guardMeter = 1;
+    tickFighter(a, 0.1); expect(a.guardMeter).toBe(0); expect(a.guarding).toBe(false);
+  });
+  it('regenerates guard meter without exceeding its cap', () => {
+    const a = createFighter(0, 1); a.guardMeter = 99; tickFighter(a, 1);
+    expect(a.guardMeter).toBe(100);
+  });
+  it('never applies negative guard meter', () => {
+    const a = createFighter(0, 1); a.guardMeter = -50; tickFighter(a, 0);
+    expect(a.guardMeter).toBe(0);
+  });
+  it('caps super meter input and sanitizes invalid values', () => {
+    expect(chargeSuperMeter(999, 'punch')).toBe(100);
+    expect(chargeSuperMeter(-10, 'punch')).toBe(22);
+    expect(chargeSuperMeter(Number.NaN, 'kick')).toBe(34);
+  });
+  it('keeps super meter unchanged for non-charging signature moves', () => {
+    expect(chargeSuperMeter(40, 'chef_grab')).toBe(40);
+    expect(chargeSuperMeter(40, 'forced_impact')).toBe(40);
+    expect(chargeSuperMeter(40, 'belly_burst')).toBe(40);
+  });
+  it('rejects super spending for invalid and partial meter values', () => {
+    expect(spendSuperMeter(Number.NaN)).toBeNull();
+    expect(spendSuperMeter(-20)).toBeNull();
+    expect(spendSuperMeter(99.99)).toBeNull();
+  });
+  it('resets combo chain after the input window expires', () => {
+    const combo = createComboState();
+    registerComboInput(combo, 'punch', 0); registerComboInput(combo, 'kick', 0.2);
+    expect(registerComboInput(combo, 'special', 2)).toBe(1);
+    expect(combo.chain).toBe(1);
+  });
+  it('caps combo memory to the latest three inputs', () => {
+    const combo = createComboState();
+    registerComboInput(combo, 'punch', 0); registerComboInput(combo, 'kick', 0.1);
+    registerComboInput(combo, 'punch', 0.2); registerComboInput(combo, 'kick', 0.3);
+    expect(combo.sequence).toHaveLength(3);
+  });
+  it('does not trigger the named combo for a wrong order', () => {
+    const combo = createComboState();
+    registerComboInput(combo, 'kick', 0); registerComboInput(combo, 'punch', 0.2);
+    expect(registerComboInput(combo, 'special', 0.4)).not.toBe(1.5);
+  });
+  it('resolves overlap symmetrically for reversed fighter ordering', () => {
+    const a = createFighter(0.2, 1), b = createFighter(0, -1);
+    resolveFighterOverlap(a, b);
+    expect(Math.abs(a.x - b.x)).toBeCloseTo(0.92);
+  });
+  it('does not move fighters when they already have sufficient separation', () => {
+    const a = createFighter(-2, 1), b = createFighter(2, -1);
+    resolveFighterOverlap(a, b);
+    expect(a.x).toBe(-2); expect(b.x).toBe(2);
+  });
+  it('has a valid positive profile for every attack kind', () => {
+    for (const profile of Object.values(ATTACKS)) {
+      expect(profile.damage).toBeGreaterThan(0); expect(profile.range).toBeGreaterThan(0);
+      expect(profile.startup).toBeGreaterThanOrEqual(0); expect(profile.active).toBeGreaterThan(0);
+      expect(profile.recovery).toBeGreaterThan(0); expect(profile.knockback).toBeGreaterThan(0);
+    }
+  });
+  it('does not allow a defeated defender to receive further hits', () => {
+    const a = createFighter(0, 1), b = createFighter(1, -1); b.health = 0;
+    expect(canHit(a, b, 'punch')).toBe(false); expect(applyAttack(a, b, 'punch')).toBe(false);
+  });
+  it('allows guard meter to regenerate after guard release', () => {
+    const a = createFighter(0, 1); a.guarding = false; a.guardMeter = 40;
+    tickFighter(a, 0.5); expect(a.guardMeter).toBeGreaterThan(40);
+  });
+});
