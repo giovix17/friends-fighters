@@ -36,3 +36,13 @@ test('boots the 3D arena and exposes working round controls', async ({ page }) =
   await expect(page.locator('#round-number')).toHaveText('01');
   expect(pageErrors).toEqual([]);
 });
+
+test('keeps touch controls usable on a narrow phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/');
+  await expect(page.locator('#game-canvas canvas')).toBeVisible();
+  for (const key of ['a', 'd', 'w', 'j', 'k', 'l']) {
+    await expect(page.locator(`[data-key="${key}"]`)).toBeVisible();
+  }
+  await expect(page.locator('.mobile-controls')).toHaveCSS('display', 'grid');
+});
