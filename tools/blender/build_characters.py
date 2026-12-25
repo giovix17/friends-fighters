@@ -36,11 +36,31 @@ def cube(name,loc,scale,material,bevel=.035):
     return finish(o,name,material,bevel)
 
 def rod(name,a,b,r,material,r2=None):
-    a=Vector(a); b=Vector(b); d=b-a
-    bpy.ops.mesh.primitive_cone_add(vertices=20,radius1=r if r2 is None else r2,radius2=r,depth=d.length,location=(a+b)/2)
-    o=bpy.context.object; o.rotation_mode='QUATERNION'; o.rotation_quaternion=d.to_track_quat('Z','Y')
-    for face in o.data.polygons: face.use_smooth=True
-    return finish(o,name,material,.015)
+    # Smooth, rounded swept tube: replaces the old faceted cone limbs and straps.
+    a=Vector(a); b=Vector(b); axis=(b-a).normalized()
+    helper=Vector((0,1,0)) if abs(axis.dot(Vector((0,1,0))))<.92 else Vector((1,0,0))
+    u=axis.cross(helper).normalized(); v=axis.cross(u).normalized()
+    start=r if r2 is None else r2
+    profile=[(.015,.10),(.055,.72),(.16,1.0),(.84,1.0),(.945,.72),(.985,.10)]
+    segments=24; verts=[]; faces=[]
+    for t,factor in profile:
+        center=a.lerp(b,t); radius=start+(r-start)*t
+        for i in range(segments):
+            angle=2*math.pi*i/segments
+            p=center+u*(math.cos(angle)*radius*factor)+v*(math.sin(angle)*radius*factor)
+            verts.append(tuple(p))
+    for ring in range(len(profile)-1):
+        for i in range(segments):
+            x=ring*segments+i; y=ring*segments+(i+1)%segments
+            faces.append((x,y,y+segments,x+segments))
+    faces.append(tuple(range(segments-1,-1,-1)))
+    base=(len(profile)-1)*segments
+    faces.append(tuple(base+i for i in range(segments)))
+    mesh=bpy.data.meshes.new(name+' smooth swept mesh'); mesh.from_pydata(verts,[],faces); mesh.materials.append(material)
+    obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
+    for poly in mesh.polygons: poly.use_smooth=True
+    sub=obj.modifiers.new('Rounded tube surface','SUBSURF'); sub.levels=1
+    return obj
 
 def torus(name,loc,major,minor,material,rot=(0,0,0)):
     bpy.ops.mesh.primitive_torus_add(major_radius=major,minor_radius=minor,major_segments=24,minor_segments=8,location=loc,rotation=rot)
