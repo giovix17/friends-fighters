@@ -41,6 +41,11 @@ keyLight.shadow.mapSize.set(2048, 2048);
 scene.add(keyLight);
 const rimLight=new THREE.PointLight(0x397dff,38,22);rimLight.position.set(5,5,-4);scene.add(rimLight);
 const warmFill=new THREE.PointLight(0xff6a3d,18,18);warmFill.position.set(-7,3.2,-2.5);scene.add(warmFill);
+const smokeCanvas=document.createElement('canvas');smokeCanvas.width=smokeCanvas.height=128;const smokeContext=smokeCanvas.getContext('2d');
+if(smokeContext){const gradient=smokeContext.createRadialGradient(64,64,3,64,64,62);gradient.addColorStop(0,'rgba(220,225,232,.28)');gradient.addColorStop(.42,'rgba(170,180,192,.14)');gradient.addColorStop(1,'rgba(130,140,155,0)');smokeContext.fillStyle=gradient;smokeContext.fillRect(0,0,128,128);}
+const smokeTexture=new THREE.CanvasTexture(smokeCanvas);smokeTexture.colorSpace=THREE.SRGBColorSpace;
+const stoveSmoke:Array<{sprite:THREE.Sprite;originX:number;phase:number}> = [];
+for(const [index,x] of [-7.9,-6.55,-5.2].entries()){const material=new THREE.SpriteMaterial({map:smokeTexture,color:'#cbd2dc',transparent:true,opacity:.12,depthWrite:false});const sprite=new THREE.Sprite(material);sprite.position.set(x,1.8,-4.55);sprite.scale.set(.82,1.2,1);scene.add(sprite);stoveSmoke.push({sprite,originX:x,phase:index*1.7});}
 const coolRim=new THREE.DirectionalLight(0x4c79ff,1.7);coolRim.position.set(7,5,-7);scene.add(coolRim);
 
 const mat = (color: string, roughness = 0.72, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -63,16 +68,16 @@ function box(w: number, h: number, d: number, material: THREE.Material, x: numbe
 const tileCanvas=document.createElement('canvas');tileCanvas.width=512;tileCanvas.height=512;const tileContext=tileCanvas.getContext('2d');
 if(tileContext){tileContext.fillStyle='#343b47';tileContext.fillRect(0,0,512,512);for(let y=0;y<512;y+=64)for(let x=0;x<512;x+=64){const shade=48+Math.floor(Math.random()*18);tileContext.fillStyle=`rgb(${shade},${shade+5},${shade+12})`;tileContext.fillRect(x+2,y+2,60,60);tileContext.strokeStyle='#171d27';tileContext.lineWidth=3;tileContext.strokeRect(x+1,y+1,62,62);tileContext.strokeStyle='#68717d55';tileContext.lineWidth=1;tileContext.strokeRect(x+5,y+5,54,54);}}
 const tileTexture=new THREE.CanvasTexture(tileCanvas);tileTexture.colorSpace=THREE.SRGBColorSpace;tileTexture.wrapS=tileTexture.wrapT=THREE.RepeatWrapping;tileTexture.repeat.set(3,2);box(24,8,0.5,new THREE.MeshStandardMaterial({map:tileTexture,roughness:0.7}),0,4,-7);for(let x=-10;x<=10;x+=2)box(0.035,7.5,0.025,mat('#737b88'),x,4,-6.72);
-const counter = mat('#5c4638');
+const counter = mat('#5c4638', 0.36, 0.16);
 box(7.5, 1.25, 1.2, counter, -6.5, 0.62, -4.7);
-box(7.5, 0.12, 1.35, mat('#a58a69'), -6.5, 1.3, -4.7);
+box(7.5, 0.12, 1.35, mat('#a58a69', 0.22, 0.25), -6.5, 1.3, -4.7);
 const hood = mat('#6e7785', 0.35);
 box(4.5, 0.7, 1.1, hood, -6.5, 4.5, -5.8);
 const neon = new THREE.MeshStandardMaterial({ color: '#ffb84d', emissive: '#b94d0a', emissiveIntensity: 1.8 });
 box(4.1, 0.07, 0.08, neon, 0, 6.1, -6.65);
 const island = mat('#282e39');
 box(3.2, 0.9, 1.1, island, 6.6, 0.45, -4.6);
-box(3.3, 0.12, 1.2, mat('#a4a8ad'), 6.6, 0.96, -4.6);
+box(3.3, 0.12, 1.2, mat('#a4a8ad', 0.25, 0.3), 6.6, 0.96, -4.6);
 // Cucina attrezzata: mensola, padelle, utensili e fornelli.
 box(8.5,0.12,0.32,mat('#747d8a',0.35),1.2,3.35,-6.1);
 for(let i=0;i<4;i++){const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.32,0.055,24),mat('#3c4654',0.28,0.75));pan.position.set(-1.6+i*0.85,2.92,-6.12);pan.castShadow=true;scene.add(pan);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.045,0.07),mat('#aeb6c1',0.3,0.8));handle.position.set(-1.15+i*0.85,2.92,-6.12);scene.add(handle);}
@@ -599,6 +604,12 @@ function animate() {
       smearEffects.splice(i, 1);
     }
   }
+  for (const puff of stoveSmoke) {
+    const phase = elapsed * 0.72 + puff.phase;
+    puff.sprite.position.y = 1.72 + ((elapsed * 0.24 + puff.phase) % 1.1);
+    puff.sprite.position.x = puff.originX + Math.sin(phase) * 0.11;
+    (puff.sprite.material as THREE.SpriteMaterial).opacity = 0.075 + (Math.sin(phase * 1.3) + 1) * 0.035;
+  }
   timer.textContent = String(Math.ceil(remaining)).padStart(2, '0');
   updateHealth('#player-health', '#player-health-text', player);
   updateHealth('#cpu-health', '#cpu-health-text', cpu);
@@ -620,7 +631,7 @@ function animate() {
     physicsWorld.timestep = Math.max(1 / 120, Math.min(frameDelta, 1 / 30));
     physicsWorld.step();
     // Rapier keeps 3D fighter volumes and ring bounds in sync with the authoritative combat state.
-    physicsWorld.contactPair(playerPhysicsCollider, cpuPhysicsCollider, () => { /* broad-phase contact is consumed by the combat hitbox layer */ });
+    physicsWorld.contactPair(playerPhysicsCollider, cpuPhysicsCollider, () => { /* reserved for frame-synchronized hit/hurtbox diagnostics */ });
   }
   renderer.render(scene, camera);
 }
@@ -635,6 +646,6 @@ function resize() {
 }
 const resizeObserver = new ResizeObserver(resize);
 resizeObserver.observe(mount);
-window.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of smearEffects) (effect.sprite.material as THREE.Material).dispose(); impactFlashTexture.dispose(); for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
+window.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of smearEffects) (effect.sprite.material as THREE.Material).dispose(); impactFlashTexture.dispose(); smokeTexture.dispose(); for (const puff of stoveSmoke) (puff.sprite.material as THREE.Material).dispose(); for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
 resize();
 animate();
