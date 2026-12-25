@@ -133,7 +133,7 @@ playerVisual.root.position.x = player.x;
 cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1.12);
 
-const characterMixers: THREE.AnimationMixer[] = [];
+const characterMixers: THREE.AnimationMixer[] = [];\nconst loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group }> = [];
 const gltfLoader = new GLTFLoader();
 
 async function loadFinalCharacter(url: string, placeholder: THREE.Group): Promise<void> {
@@ -270,7 +270,7 @@ function animate() {
   const now = performance.now() / 1000;
   const delta = Math.min(0.04, Math.max(0, now - (animate as unknown as { last?: number }).last! || 0.016));
   (animate as unknown as { last: number }).last = now;
-  elapsed += delta;\n  for (const mixer of characterMixers) mixer.update(delta);
+  elapsed += delta;\n  for (const mixer of characterMixers) mixer.update(delta);\n  for (const character of loadedCharacters) {\n    character.model.position.copy(character.source.position);\n    character.model.rotation.copy(character.source.rotation);\n    character.model.scale.copy(character.source.scale);\n  }
   if (!ended) {
     remaining = Math.max(0, remaining - delta);
     moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta);
