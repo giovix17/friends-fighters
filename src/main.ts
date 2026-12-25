@@ -265,6 +265,9 @@ let messageUntil = 2.2;
 let lastFrameTime = performance.now() / 1000;
 let lastCpuAttack = 0;
 let cpuAttackCount = 0;
+let cpuWindup = 0;
+let cpuPendingAttack: AttackKind | null = null;
+let cameraShake = 0;
 let cpuDifficulty: 'easy' | 'normal' | 'hard' = 'normal';
 let comboStatusUntil = 0;
 const combo = createComboState();
@@ -315,6 +318,9 @@ function attack(kind: AttackKind) {
   if (applyAttack(player, cpu, kind, multiplier)) {
     comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
     comboStatusUntil = elapsed + 1.25;
+    cameraShake = kind === 'special' ? 0.28 : kind === 'kick' ? 0.18 : 0.1;
+    playerVisual.arms[1].rotation.x = kind === 'special' ? -1.05 : kind === 'kick' ? -0.65 : -0.85;
+    playerVisual.arms[0].rotation.x = 0.18;
     announce(kind === 'special' ? 'CHEF’S KISS!' : kind === 'kick' ? 'CALCIO!' : 'COLPO!', 'Attacco a segno', 0.55);
     cpuVisual.body.rotation.z = -0.22 * player.facing;
     playerVisual.body.rotation.z = kind === 'kick' ? -0.42 * player.facing : kind === 'special' ? -0.3 * player.facing : -0.18 * player.facing;
@@ -328,7 +334,7 @@ function attack(kind: AttackKind) {
 function resetRound() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
-  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; Object.assign(combo, createComboState());
+  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
   roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
   scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
   comboStatus.textContent = '';
@@ -428,11 +434,27 @@ function animate() {
     resolveFighterOverlap(player, cpu);
     const distance = Math.abs(cpu.x - player.x);
     if (cpu.health > 0 && player.health > 0) {
-      if (distance > 1.55) moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * (cpuDifficulty === 'easy' ? 0.48 : cpuDifficulty === 'hard' ? 0.78 : 0.62));
-      else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
+      if (distance > 1.55) {
+        moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * (cpuDifficulty === 'easy' ? 0.48 : cpuDifficulty === 'hard' ? 0.78 : 0.62));
+        cpuPendingAttack = null;
+        cpuWindup = 0;
+      } else if (cpuPendingAttack) {
+        cpuWindup -= delta;
+        if (cpuWindup <= 0) {
+          const cpuMove = cpuPendingAttack;
+          cpuPendingAttack = null;
+          if (applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1)) {
+            lastCpuAttack = elapsed; cpuAttackCount++; playerVisual.body.rotation.z = 0.2 * cpu.facing;
+            playerVisual.arms[0].rotation.x = -0.45; cameraShake = cpuMove === 'special' ? 0.3 : 0.14;
+            playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
+          }
+        }
+      } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
-        const cpuMove: AttackKind = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';
-        if (applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1)) { lastCpuAttack = elapsed; cpuAttackCount++; playerVisual.body.rotation.z = 0.2 * cpu.facing; playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove); }
+        cpuPendingAttack = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';
+        cpuWindup = cpuPendingAttack === 'special' ? 0.48 : 0.28;
+        cpuVisual.arms[0].rotation.x = -0.55;
+        announce('ATTENZIONE!', 'Big Antonio prepara un attacco', 0.55);
       }
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
@@ -441,6 +463,8 @@ function animate() {
     cpuVisual.root.rotation.y = cpu.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
     playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);
     cpuVisual.body.rotation.z = THREE.MathUtils.damp(cpuVisual.body.rotation.z, 0, 10, delta);
+    for (const arm of playerVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
+    for (const arm of cpuVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
     const walk = Math.sin(elapsed * 10) * 0.08;
     playerVisual.legs[0].rotation.x = keys.size ? walk : 0;
     playerVisual.legs[1].rotation.x = keys.size ? -walk : 0;
@@ -476,7 +500,9 @@ function animate() {
   updateHealth('#player-health', '#player-health-text', player);
   updateHealth('#cpu-health', '#cpu-health-text', cpu);
   const targetX = (player.x + cpu.x) / 2;
-  camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta);
+  cameraShake = Math.max(0, cameraShake - delta * 1.8);
+  camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta) + Math.sin(elapsed * 83) * cameraShake;
+  camera.position.y = 7.2 + Math.cos(elapsed * 71) * cameraShake * 0.32;
   camera.lookAt(targetX * 0.12, 1.85, 0);
   renderer.render(scene, camera);
 }
