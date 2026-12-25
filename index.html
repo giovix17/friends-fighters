@@ -12,7 +12,7 @@
       <main class="game-shell">
         <header class="topbar">
           <a class="brand" href="/" aria-label="Friends Fighters home"><span class="brand-mark">FF</span><span>FRIENDS <b>FIGHTERS</b></span></a>
-          <div class="topbar-meta"><div id="database-status" class="database-status offline"><i></i><span>DATABASE OFFLINE</span></div><div class="build-tag">PRE-ALPHA <span>●</span></div></div>
+          <div class="topbar-meta"><div id="database-status" class="database-status offline"><i></i><span>DATABASE OFFLINE</span></div><div class="build-tag">ARCADE EDITION <span>●</span></div></div>
         </header>
         <section class="arena-frame" aria-label="Arena di combattimento 3D">
           <div id="game-canvas"></div>
@@ -22,14 +22,14 @@
               <div class="health-track"><div id="player-health" class="health-fill"></div></div>
               <div class="hud-meta"><span>PLAYER 1</span><span id="player-health-text">100 / 100</span></div>
             </div>
-            <div class="round-mark">ROUND <b>01</b><span id="round-timer">60</span></div>
+            <div class="round-mark"><span class="round-label">ROUND <b id="round-number">01</b></span><span id="round-timer">60</span><small id="score-line">0 — 0</small></div>
             <div class="fighter-status cpu-status">
               <div class="fighter-name">BIG ANTONIO <small>IL MATTATORE</small></div>
               <div class="health-track"><div id="cpu-health" class="health-fill"></div></div>
               <div class="hud-meta"><span>CPU</span><span id="cpu-health-text">100 / 100</span></div>
             </div>
           </div>
-          <div id="round-message" class="round-message"><span>FIGHT</span><small>Preparati allo scontro</small></div>
+          <div id="round-message" class="round-message" role="status" aria-live="polite"><span>FIGHT</span><small>Preparati allo scontro</small></div><div class="match-tools"><button id="pause" type="button" aria-label="Metti in pausa" title="Pausa (P)">Ⅱ</button><button id="sound" type="button" aria-label="Disattiva audio" title="Audio (M)">♫</button></div><div id="combo-status" class="combo-status" aria-live="polite"></div>
           <div class="arena-label">STAGE 01 <b>LA CUCINA</b></div>
         </section>
         <footer class="controls">
@@ -38,10 +38,10 @@
           <div><strong>PUGNO</strong><span>J</span></div>
           <div><strong>CALCIO</strong><span>K</span></div>
           <div><strong>SUPER</strong><span>L</span></div>
-          <button id="restart" type="button">RICOMINCIA <span>↻</span></button>
+          <button id="restart" type="button">NUOVO MATCH <span>↻</span></button>
         </footer>
         <div class="mobile-controls" aria-label="Controlli touch">
-          <button data-key="a">◀</button><button data-key="d">▶</button>
+          <button data-key="a" aria-label="Muovi a sinistra">◀</button><button data-key="d" aria-label="Muovi a destra">▶</button><button data-key="w" aria-label="Salta">SALTO</button>
           <button data-key="j">PUGNO</button><button data-key="k">CALCIO</button><button data-key="l">SUPER</button>
         </div>
       </main>
