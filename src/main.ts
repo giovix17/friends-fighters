@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three';\nimport { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { applyAttack, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
@@ -133,6 +133,37 @@ playerVisual.root.position.x = player.x;
 cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1.12);
 
+const characterMixers: THREE.AnimationMixer[] = [];
+const gltfLoader = new GLTFLoader();
+
+async function loadFinalCharacter(url: string, placeholder: THREE.Group): Promise<void> {
+  try {
+    const gltf = await gltfLoader.loadAsync(url);
+    gltf.scene.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    gltf.scene.position.copy(placeholder.position);
+    gltf.scene.rotation.copy(placeholder.rotation);
+    gltf.scene.scale.copy(placeholder.scale);
+    scene.add(gltf.scene);
+    placeholder.visible = false;
+    if (gltf.animations.length > 0) {
+      const mixer = new THREE.AnimationMixer(gltf.scene);
+      const idle = gltf.animations.find((clip) => /idle|stand/i.test(clip.name)) ?? gltf.animations[0];
+      mixer.clipAction(idle).play();
+      characterMixers.push(mixer);
+    }
+  } catch {
+    // Missing GLB is expected until the final authored character asset is added.
+  }
+}
+
+void loadFinalCharacter('/assets/giovanni.glb', playerVisual.root);
+void loadFinalCharacter('/assets/big-antonio.glb', cpuVisual.root);
+
 const keys = new Set<string>();
 const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
 let audioContext: AudioContext | null = null;
@@ -239,7 +270,7 @@ function animate() {
   const now = performance.now() / 1000;
   const delta = Math.min(0.04, Math.max(0, now - (animate as unknown as { last?: number }).last! || 0.016));
   (animate as unknown as { last: number }).last = now;
-  elapsed += delta;
+  elapsed += delta;\n  for (const mixer of characterMixers) mixer.update(delta);
   if (!ended) {
     remaining = Math.max(0, remaining - delta);
     moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta);
