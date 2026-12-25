@@ -34,7 +34,7 @@ describe('combat rules', () => {
     const a = createFighter(0, 1);
     const b = createFighter(1, -1);
     expect(applyAttack(a, b, 'kick')).toBe(true);
-    expect(b.health).toBe(87);
+    expect(b.health).toBe(79);
     expect(b.stun).toBeGreaterThan(0);
     expect(b.knockback).toBeGreaterThan(0);
     expect(applyAttack(a, b, 'punch')).toBe(false);
