@@ -27,6 +27,10 @@ test('boots the 3D arena and exposes working round controls', async ({ page }) =
   await expect(page.getByRole('button', { name: /Attiva audio/i })).toBeVisible();
   await page.getByRole('button', { name: /Attiva audio/i }).click();
 
+  await page.getByRole('button', { name: /Cambia difficoltà CPU/i }).click();
+  await expect(page.getByRole('button', { name: /Difficoltà CPU: hard/i })).toBeVisible();
+  await page.getByRole('button', { name: /Difficoltà CPU: hard/i }).click();
+  await expect(page.getByRole('button', { name: /Difficoltà CPU: easy/i })).toBeVisible();
   await page.getByRole('button', { name: /NUOVO MATCH/i }).click();
   await expect(page.locator('#round-timer')).toHaveText('60');
   await expect(page.locator('#round-number')).toHaveText('01');
