@@ -351,7 +351,7 @@ async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Pr
     const modelRoot = asset.root;
     modelRoot.position.copy(placeholder.position);
     modelRoot.rotation.copy(placeholder.rotation);
-    modelRoot.scale.copy(placeholder.scale);
+    modelRoot.scale.set(1, 1, 1);
     scene.add(modelRoot);
     const mixer = asset.mixer;
     const actions = asset.actions;
@@ -648,7 +648,7 @@ function animate() {
   for (const character of loadedCharacters) {
     character.model.position.copy(character.source.position);
     character.model.rotation.copy(character.source.rotation);
-    character.model.scale.copy(character.source.scale);
+    character.model.scale.set(1, 1, 1);
   }
   if (!ended && !paused) {
     remaining = Math.max(0, remaining - delta);
