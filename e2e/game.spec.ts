@@ -16,9 +16,10 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await page.locator('[data-choice="big-antonio"]').click();
  await page.getByRole('button',{name:/CONFERMA COMBATTENTI/}).click();
  await expect(page.getByRole('heading',{name:/SELEZIONA L’ARENA/})).toBeVisible();
- await page.locator('[data-choice="la-cucina"]').click();
+ await page.locator('[data-choice="piazza-delle-ancore"]').click();
  await expect(page.locator('.vs-panel')).toBeVisible();
  await expect(page.locator('.vs-duel')).toContainText('GIOVANNI');
+ await expect(page.locator('.vs-stage')).toContainText('PIAZZA DELLE ANCORE');
  await expect(page.locator('.vs-duel')).toContainText('BIG ANTONIO');
  await page.getByRole('button',{name:/FIGHT!/}).click();
  await expect(page.locator('#arcade-flow')).toBeHidden();
