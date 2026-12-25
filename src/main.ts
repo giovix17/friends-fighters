@@ -21,7 +21,7 @@ scene.background = new THREE.Color('#171a22');
 scene.fog = new THREE.Fog('#171a22', 18, 38);
 
 const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-camera.position.set(0, 4.65, 13.2);
+camera.position.set(0, 4.2, 10.8);
 camera.lookAt(0, 1.48, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -199,6 +199,26 @@ void Promise.all([
 
 const keys = new Set<string>();
 const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
+const smearEffects: Array<{ sprite: THREE.Sprite; life: number; duration: number; direction: number }> = [];
+const impactFlashCanvas = document.createElement('canvas');
+impactFlashCanvas.width = impactFlashCanvas.height = 128;
+const impactFlashContext = impactFlashCanvas.getContext('2d');
+if (impactFlashContext) {
+  const gradient = impactFlashContext.createRadialGradient(64, 64, 2, 64, 64, 62);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(0.22, 'rgba(255,245,210,.95)');
+  gradient.addColorStop(0.58, 'rgba(255,180,90,.5)');
+  gradient.addColorStop(1, 'rgba(255,120,40,0)');
+  impactFlashContext.fillStyle = gradient;
+  impactFlashContext.fillRect(0, 0, 128, 128);
+  impactFlashContext.fillStyle = 'rgba(255,255,255,.9)';
+  for (let i = 0; i < 12; i++) {
+    impactFlashContext.save(); impactFlashContext.translate(64, 64); impactFlashContext.rotate(i * Math.PI / 6);
+    impactFlashContext.fillRect(-2, -60, 4, 28); impactFlashContext.restore();
+  }
+}
+const impactFlashTexture = new THREE.CanvasTexture(impactFlashCanvas);
+impactFlashTexture.colorSpace = THREE.SRGBColorSpace;
 const signatureEffects: Array<{ group: THREE.Group; life: number; duration: number; kind: 'chef' | 'belly' | 'pan' | 'impact' }> = [];
 let audioContext: AudioContext | null = null;
 
@@ -226,7 +246,27 @@ function playImpact(kind: AttackKind) {
   }
 }
 
-function spawnImpact(x:number,y:number,z:number,kind:AttackKind){const colors:Record<AttackKind,string>={punch:'#ffd17a',kick:'#9edcff',special:'#ff612f',chef_grab:'#fff0c2',pan_spin:'#c7e7ff',forced_impact:'#ff4b32',belly_burst:'#ff8b38',campanian_punch:'#ff5a2e',grandpa_push:'#ffd17a'};const heavy=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);const material=new THREE.MeshBasicMaterial({color:colors[kind],transparent:true,opacity:0.94,depthWrite:false});const mesh=new THREE.Mesh(new THREE.TorusGeometry(heavy?0.66:0.34,kind==='campanian_punch'||kind==='forced_impact'?0.07:0.035,8,32),material);mesh.position.set(x,y,z);mesh.rotation.y=Math.PI/2;scene.add(mesh);impactEffects.push({mesh,life:heavy?0.52:0.25});if(kind==='pan_spin')spawnSignatureEffect(x,z,'pan');}
+function spawnSmear(visual: FighterVisual, direction: number) {
+  visual.root.updateMatrixWorld(true);
+  const source = visual.body.children.find((child): child is THREE.Sprite => child instanceof THREE.Sprite);
+  if (!source) return;
+  const material = (source.material as THREE.SpriteMaterial).clone();
+  material.color.set('#d8efff');
+  material.opacity = 0.28;
+  material.transparent = true;
+  material.depthWrite = false;
+  material.blending = THREE.AdditiveBlending;
+  const ghost = new THREE.Sprite(material);
+  ghost.center.copy(source.center);
+  ghost.position.copy(source.getWorldPosition(new THREE.Vector3()));
+  ghost.position.x -= direction * 0.22;
+  ghost.position.z += 0.025;
+  ghost.scale.copy(source.scale);
+  ghost.renderOrder = 8;
+  scene.add(ghost);
+  smearEffects.push({ sprite: ghost, life: 0.14, duration: 0.14, direction });
+}
+function spawnImpact(x:number,y:number,z:number,kind:AttackKind){const colors:Record<AttackKind,string>={punch:'#ffd17a',kick:'#9edcff',special:'#ff612f',chef_grab:'#fff0c2',pan_spin:'#c7e7ff',forced_impact:'#ff4b32',belly_burst:'#ff8b38',campanian_punch:'#ff5a2e',grandpa_push:'#ffd17a'};const heavy=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);const material=new THREE.MeshBasicMaterial({color:colors[kind],transparent:true,opacity:0.94,depthWrite:false});const mesh=new THREE.Mesh(new THREE.TorusGeometry(heavy?0.66:0.34,kind==='campanian_punch'||kind==='forced_impact'?0.07:0.035,8,32),material);mesh.position.set(x,y,z);mesh.rotation.y=Math.PI/2;scene.add(mesh);impactEffects.push({mesh,life:heavy?0.52:0.25});const flashMaterial=new THREE.MeshBasicMaterial({map:impactFlashTexture,color:colors[kind],transparent:true,opacity:0.92,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});const flash=new THREE.Mesh(new THREE.PlaneGeometry(heavy?1.9:1.2,heavy?1.9:1.2),flashMaterial);flash.position.set(x,y,z+0.035);flash.renderOrder=9;scene.add(flash);impactEffects.push({mesh:flash,life:heavy?0.28:0.17});if(kind==='pan_spin')spawnSignatureEffect(x,z,'pan');}
 function spawnSignatureEffect(x:number,z:number,kind:'chef'|'belly'|'pan'|'impact'){const group=new THREE.Group();group.position.set(x,kind==='belly'?0.12:0.95,z);
 if(kind==='chef'){const steel=new THREE.MeshStandardMaterial({color:'#c4ced8',metalness:0.9,roughness:0.18,emissive:'#8b260c',emissiveIntensity:0.9});const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.58,0.1,32),steel);pan.castShadow=true;group.add(pan);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.78,0.075,0.12),steel);handle.position.set(0.62,0,0);group.add(handle);const sauce=new THREE.Mesh(new THREE.TorusGeometry(0.38,0.075,8,28),new THREE.MeshBasicMaterial({color:'#ff5a20',transparent:true,opacity:0.98}));sauce.position.y=0.12;group.add(sauce);for(let i=0;i<18;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(0.045+(i%3)*0.018,8,8),new THREE.MeshBasicMaterial({color:i%2?'#ffd36a':'#ff5529'}));const a=i/18*Math.PI*2;spark.position.set(Math.cos(a)*(0.55+(i%3)*0.12),0.15+(i%4)*0.12,Math.sin(a)*(0.55+(i%3)*0.12));group.add(spark);}for(let i=0;i<5;i++){const flame=new THREE.Mesh(new THREE.ConeGeometry(0.12+(i%2)*0.03,0.55+(i%2)*0.22,8),new THREE.MeshBasicMaterial({color:i%2?'#ff542b':'#ffb13f',transparent:true,opacity:0.88}));const a=i/5*Math.PI*2;flame.position.set(Math.cos(a)*0.48,0.5,Math.sin(a)*0.48);group.add(flame);}}
 else if(kind==='pan'){const steel=new THREE.MeshStandardMaterial({color:'#cbd5df',metalness:0.92,roughness:0.16,emissive:'#28506c',emissiveIntensity:0.6});const disc=new THREE.Mesh(new THREE.TorusGeometry(0.48,0.075,10,36),steel);disc.rotation.x=Math.PI/2;group.add(disc);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.065,0.09),steel);handle.position.x=0.68;group.add(handle);for(let i=0;i<3;i++){const trail=new THREE.Mesh(new THREE.TorusGeometry(0.72+i*0.16,0.018,6,36),new THREE.MeshBasicMaterial({color:'#a8ddff',transparent:true,opacity:0.72-i*0.16}));trail.rotation.set(0.35,i*0.35,0.15);group.add(trail);}}
@@ -296,6 +336,7 @@ function attack(kind: AttackKind) {
     comboStatusUntil = elapsed + 1.25;
     const heavyHit=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);cameraShake=heavyHit?0.38:['kick','grandpa_push'].includes(kind)?0.22:0.12;if(heavyHit)hitstopRemaining=Math.max(hitstopRemaining,kind==='special'||kind==='belly_burst'?0.068:0.052);if(kind==='special')cameraZoom=3.5;
     playCharacterAnimation('giovanni', ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
+    spawnSmear(playerVisual, player.facing);
     playerVisual.arms[1].rotation.x = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -1.05 : ['kick', 'grandpa_push'].includes(kind) ? -0.65 : -0.85;
     playerVisual.arms[0].rotation.x = 0.18;
     const moveNames: Record<AttackKind, string> = { punch: 'PUGNO!', kick: 'CALCIO!', special: 'SUPER CHEF!', chef_grab: 'PRESA DELLO CHEF!', pan_spin: 'PADELLA ROTANTE!', forced_impact: 'IMPATTAMENTO FORZATO!', belly_burst: 'PANCIA D’URTO!', campanian_punch: 'PUGNO CAMPANO!', grandpa_push: 'SPINTA DEL NONNO!' };
@@ -446,6 +487,7 @@ function animate() {
         if (cpuWindup <= 0) {
           const cpuMove = cpuPendingAttack;
           playCharacterAnimation('big-antonio', cpuMove === 'belly_burst' ? 'Special' : cpuMove === 'grandpa_push' ? 'Kick' : 'Punch');
+          spawnSmear(cpuVisual, cpu.facing);
           cpuPendingAttack = null;
           lastCpuAttack = elapsed;
           cpuAttackCount++;
@@ -543,6 +585,20 @@ function animate() {
       impactEffects.splice(i, 1);
     }
   }
+  for (let i = smearEffects.length - 1; i >= 0; i--) {
+    const effect = smearEffects[i];
+    effect.life -= delta;
+    const progress = Math.max(0, effect.life / effect.duration);
+    const material = effect.sprite.material as THREE.SpriteMaterial;
+    material.opacity = 0.28 * progress;
+    effect.sprite.position.x -= effect.direction * delta * 1.5;
+    effect.sprite.scale.multiplyScalar(1 + delta * 1.1);
+    if (effect.life <= 0) {
+      scene.remove(effect.sprite);
+      material.dispose();
+      smearEffects.splice(i, 1);
+    }
+  }
   timer.textContent = String(Math.ceil(remaining)).padStart(2, '0');
   updateHealth('#player-health', '#player-health-text', player);
   updateHealth('#cpu-health', '#cpu-health-text', cpu);
@@ -556,7 +612,7 @@ function animate() {
   const targetX = (player.x + cpu.x) / 2;
   cameraShake = Math.max(0, cameraShake - delta * 1.8);
   camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta) + Math.sin(elapsed * 83) * cameraShake;
-  camera.position.y = 4.65 + Math.cos(elapsed * 71) * cameraShake * 0.32;
+  camera.position.y = 4.2 + Math.cos(elapsed * 71) * cameraShake * 0.32;
   cameraZoom=THREE.MathUtils.damp(cameraZoom,0,4.5,frameDelta);camera.fov=THREE.MathUtils.damp(camera.fov,36-cameraZoom,5,frameDelta);camera.updateProjectionMatrix();camera.position.x=THREE.MathUtils.clamp(camera.position.x,-4.2,4.2);camera.lookAt(THREE.MathUtils.clamp(targetX*0.12,-3.6,3.6),1.48,0);
   if (!paused) {
     playerPhysicsBody.setNextKinematicTranslation({ x: player.x, y: 1.45 + player.z, z: 0.45 });
@@ -579,6 +635,6 @@ function resize() {
 }
 const resizeObserver = new ResizeObserver(resize);
 resizeObserver.observe(mount);
-window.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
+window.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of smearEffects) (effect.sprite.material as THREE.Material).dispose(); impactFlashTexture.dispose(); for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
 resize();
 animate();
