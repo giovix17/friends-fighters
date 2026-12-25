@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { applyAttack, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, tickFighter, type AttackKind, type FighterState } from './combat';
+import { applyAttack, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
 const mount = document.querySelector<HTMLDivElement>('#game-canvas');
@@ -206,7 +206,7 @@ function animate() {
     remaining = Math.max(0, remaining - delta);
     moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta);
     tickFighter(player, delta); tickFighter(cpu, delta);
-    const distance = Math.abs(cpu.x - player.x);
+    resolveFighterOverlap(player, cpu);\n    const distance = Math.abs(cpu.x - player.x);
     if (cpu.health > 0 && player.health > 0) {
       if (distance > 1.55) moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * 0.62);
       else if (elapsed - lastCpuAttack > 1.15 && cpu.cooldown <= 0) {
