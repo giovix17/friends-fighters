@@ -122,7 +122,7 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
     try {
       // Fetch first: missing optional art must not emit browser console errors in CI or production.
       const response = await fetch(path);
-      if (!response.ok) continue;
+      if (!response.ok || !response.headers.get('content-type')?.includes('image/')) continue;
       const bitmap = await createImageBitmap(await response.blob());
       const texture = new THREE.Texture(bitmap);
       texture.colorSpace = THREE.SRGBColorSpace;
