@@ -24,7 +24,8 @@ Open the Vite URL printed in the terminal.
 | Action | Keyboard | Touch |
 |---|---|---|
 | Move | A / D or ← / → | ◀ / ▶ |
-| Jump | W or ↑ | — |
+| Jump | W or ↑ | SALTO |
+| Defense / guard | Hold S or Shift | DIFESA (hold) |
 | Punch | J | PUGNO |
 | Kick | K | CALCIO |
 | Special | L | SUPER |
@@ -70,6 +71,7 @@ Implemented in source:
 - Character-specific procedural fighter models, HUD, health bars, timer, pause, sound toggle, CPU difficulty and best-of-three match flow.
 - Keyboard and touch movement/attacks/jump, telegraphed CPU attacks, three difficulty levels and impact feedback.
 - Punch, kick and special profiles, range/facing/vertical hit checks, hit stun, invulnerability window, knockback, body separation and a signature combo chain.
+- Directional guard with a regenerating guard meter, reduced frontal damage, guard break and slower movement while defending.
 - Procedural impact sound effects and hit-ring visual effects.
 - PostgreSQL schema, local Docker Compose database and read-only roster/health API.
 - Unit and browser test suites.
