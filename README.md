@@ -1,51 +1,91 @@
 # Friends Fighters
 
-A 3D browser fighting game built with TypeScript and Three.js. The first target is a single-player arcade fight against CPU opponents, with a kitchen arena and a roster inspired by friends and family.
+Friends Fighters is a browser-based 3D fighting game project built with TypeScript and Three.js. The first target is a single-player arcade fight against CPU opponents in a kitchen arena.
 
 ## Stack
 
 - Vite + TypeScript
-- Three.js for real-time 3D rendering
-- Rapier 3D is included as the planned rigid-body physics layer; the current combat slice uses deterministic gameplay hit ranges.
-- Vitest for automated combat-rule tests
+- Three.js real-time 3D rendering
+- Rapier 3D dependency reserved for the next rigid-body integration pass; current combat hit checks are deterministic gameplay-space hit volumes, not a fully simulated physics system.
+- Vitest unit tests and Playwright Chromium smoke tests
+- Local PostgreSQL 17 through Docker Compose, with a small Express API
 
-## Run locally
+## Run the game
 
 ```bash
 npm install
 npm run dev
 ```
 
+Open the Vite URL printed in the terminal.
+
+## Controls
+
+| Action | Keyboard | Touch |
+|---|---|---|
+| Move | A / D or ← / → | ◀ / ▶ |
+| Jump | W or ↑ | — |
+| Punch | J | PUGNO |
+| Kick | K | CALCIO |
+| Special | L | SUPER |
+| Restart | R | RICOMINCIA |
+
+Signature chain: **Punch → Kick → Special** within the combo window.
+
+## Local PostgreSQL and API
+
+This setup is local and free; it does not create a hosted database or incur a cloud subscription.
+
+```bash
+cp .env.example .env
+# Change POSTGRES_PASSWORD and DATABASE_URL in .env to the same strong local password.
+npm run db:up
+npm run db:setup
+npm run dev:server
+```
+
+The Vite dev server proxies /api to the local API at 127.0.0.1:3001.
+
+- GET /api/health checks the database connection.
+- GET /api/fighters reads the roster from PostgreSQL.
+
 ## Quality checks
 
 ```bash
 npm test
 npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
 
-## Current milestone: playable combat foundation
+GitHub Actions runs unit tests, TypeScript checks, a production build and Chromium browser smoke tests on pushes and pull requests to main.
 
-Included:
-- 3D rendered kitchen stage with lighting, shadows, camera tracking and environment props.
-- Two provisional 3D fighter meshes (not final character assets).
-- Keyboard and basic touch movement/attack controls.
-- Punch, kick and special attack damage/range/cooldown rules.
-- CPU approach and attack behavior.
-- Health bars, round timer, win/lose state and restart.
-- Unit tests for combat rules.
+## Current implementation status
 
-Not yet included:
-- Photogrammetry or sculpted likeness models, final rigging and character animation.
-- Authored attack animation sets, hit reactions, particles, audio and cinematic finishers.
-- Persistent accounts, cloud database, online multiplayer or progression.
-- Browser/device QA results. Run the checks above in a local environment before treating this milestone as release-ready.
+Implemented in source:
+- 3D kitchen scene with lights, shadows, props and camera tracking.
+- Two provisional fighter meshes, HUD, health bars, timer and round end/restart.
+- Keyboard and touch movement/attacks, jump, CPU approach/attack behavior.
+- Punch, kick and special profiles, range/facing/vertical hit checks, hit stun, invulnerability window, knockback and a signature combo chain.
+- PostgreSQL schema, local Docker Compose database and read-only roster/health API.
+- Unit and browser test suites.
 
-## Asset pipeline direction
+Not yet release-ready:
+- The fighters are placeholder meshes, not faithful likeness models of Giovanni and Big Antonio. No final sculpt, facial likeness, production rig or authored animation set has been delivered.
+- Rapier is a declared dependency but is not yet driving the live fighter bodies or collision resolution. Current combat hit checks are game-logic hit volumes.
+- No final animation blending, cinematic supers, sound design, particles, character select, save-game flow, authentication, public hosted database, online play or production deployment.
+- No successful CI run or real-browser verification has yet been observed in this working session. Do not treat the browser suite as passed until GitHub Actions reports green.
 
-Character source assets should be authored in Blender and exported as optimized GLB files with consistent scale, armature naming, material slots and animation clips. Keep licensed third-party assets and original character assets clearly separated in the asset manifest.
+## Character asset pipeline
+
+Final models must be authored and reviewed in Blender, rigged, and exported as optimized GLB files with consistent scale, material slots and named animation clips. See public/assets/README.md and public/assets/manifest.json. Do not replace placeholder geometry until each GLB has been loaded and visually checked in the game scene.
+
+## Security
+
+The API currently binds to localhost and is intended for local development. Do not expose it publicly without authentication, authorization, rate limiting, production secrets management and backups.
 
 ## Project principles
 
-- No fake completion claims: distinguish working systems, placeholders and unverified work.
+- Distinguish implemented features, placeholders and unverified work.
 - No paid infrastructure without explicit approval.
-- Keep gameplay rules independent from rendering so combat can be tested without WebGL.
+- Keep combat rules testable independently of rendering.
