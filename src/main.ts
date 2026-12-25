@@ -4,7 +4,7 @@ import { loadCharacter, type SpritePose } from './characterLoader';
 import { getFighter, type CharacterId } from './roster';
 import { getStage, type StageId } from './stages';
 import { initialSelection, selectFighter as updateSelection, selectStage as updateStage, type FighterSlot } from './selection';
-import { applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
+import { applyAttack, canHit, createComboState, getAttackProfile, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
 await RAPIER.init();
