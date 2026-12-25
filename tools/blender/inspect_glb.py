@@ -33,5 +33,11 @@ for cid,label,height in [('giovanni','Giovanni',1.72),('big-antonio','Big Antoni
     if len(mesh_nodes)>30 or triangles>30000: raise RuntimeError(f'{cid}: web geometry budget exceeded')
     required={'Idle','Walk','Punch','Kick','Hit','Super'}
     if not required.issubset(set(animations)): raise RuntimeError(f'{cid}: missing clips {sorted(required-set(animations))}')
-    if not {'Neutral','Angry','Hit'}.issubset(morphs): raise RuntimeError(f'{cid}: missing facial morph targets')
+    expected_extra='Smirk' if cid=='giovanni' else 'Laugh'
+    required_morphs={'Neutral','Angry','Hit',expected_extra}
+    if not required_morphs.issubset(morphs): raise RuntimeError(f'{cid}: missing facial morph targets {sorted(required_morphs-morphs)}')
+    wrong_extra='Laugh' if cid=='giovanni' else 'Smirk'
+    if wrong_extra in morphs: raise RuntimeError(f'{cid}: unexpected facial morph target {wrong_extra}')
+    required_costumes={'chef','casual','barba_lunga','streetwear'} if cid=='giovanni' else {'classico','chef','vacanza'}
+    if not required_costumes.issubset(set(costumes)): raise RuntimeError(f'{cid}: missing costumes {sorted(required_costumes-set(costumes))}')
 with open(os.path.join(ASSETS,'manifest.json'),'w') as f: json.dump(out,f,indent=2,ensure_ascii=False); f.write('\n')
