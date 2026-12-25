@@ -178,6 +178,7 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
       return texture;
     } catch { /* use the deterministic canvas fallback below */ }
   }
+  if (id === 'albi-sani') throw new Error(`Asset sprite Albi-Sani mancante o non valido: ${getSpriteAssetCandidates(id, pose, costume)[0]}`);
   return createFallbackTexture(id, pose, costume);
 }
 
