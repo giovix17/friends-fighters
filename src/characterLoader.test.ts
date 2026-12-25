@@ -18,7 +18,7 @@ describe('2.5D fighter sprite pipeline', () => {
   it('provides eight pose textures for every fighter', () => {
     for (const id of ['giovanni', 'big-antonio'] as CharacterId[]) {
       for (const pose of SPRITE_POSES) {
-        expect(getSpriteAssetCandidates(id, pose, 'classico')).toHaveLength(2);
+        expect(getSpriteAssetCandidates(id, pose, 'classico')).toHaveLength(4);
       }
     }
   });
