@@ -512,7 +512,7 @@ function attack(kind: AttackKind) {
     playerVisual.body.rotation.z = kind === 'kick' ? -0.42 * player.facing : kind === 'special' ? -0.3 * player.facing : -0.18 * player.facing;
     playImpact(kind);
     spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
-    if (kind === 'special') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'chef');
+    if (kind === 'special' || kind === 'pan_spin') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'chef');
   } else if (player.cooldown <= 0) {
     announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
     player.cooldown = 0.18;
@@ -664,7 +664,7 @@ function animate() {
         }
       } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
-        cpuPendingAttack = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'belly_burst' : cpuAttackCount % 2 === 0 ? 'campanian_punch' : 'grandpa_push';
+        cpuPendingAttack = cpuAttackCount % 5 === 4 ? 'belly_burst' : cpuAttackCount % 3 === 0 ? 'campanian_punch' : 'grandpa_push';
         cpuWindup = cpuPendingAttack === 'special' ? 0.48 : 0.28;
         cpuVisual.arms[0].rotation.x = -0.55;
         announce('ATTENZIONE!', 'Big Antonio prepara un attacco', 0.55);
