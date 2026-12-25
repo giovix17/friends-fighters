@@ -493,7 +493,7 @@ function updateHealth(id: string, textId: string, fighter: FighterState) {
 }
 function attack(kind: AttackKind) {
   if (ended || paused) return;
-  if (kind === 'special') {
+  if (kind === 'special' || kind === 'belly_burst') {
     const remaining = spendSuperMeter(playerSuperMeter);
     if (remaining === null) { announce('SUPER NON CARICA', 'Colpisci con pugni e calci per riempire la barra', 0.8); return; }
     playerSuperMeter = remaining;
@@ -504,7 +504,7 @@ function attack(kind: AttackKind) {
     comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
     comboStatusUntil = elapsed + 1.25;
     cameraShake = kind === 'special' ? 0.28 : kind === 'kick' ? 0.18 : 0.1;
-    playCharacterAnimation('giovanni', kind === 'special' ? 'Special' : kind === 'kick' ? 'Kick' : 'Punch');
+    playCharacterAnimation('giovanni', ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
     playerVisual.arms[1].rotation.x = kind === 'special' ? -1.05 : kind === 'kick' ? -0.65 : -0.85;
     playerVisual.arms[0].rotation.x = 0.18;
     announce(kind === 'special' ? 'CHEF’S KISS!' : kind === 'kick' ? 'CALCIO!' : 'COLPO!', 'Attacco a segno', 0.55);
@@ -589,6 +589,9 @@ window.addEventListener('keydown', (event) => {
   if (key === 'j') attack('punch');
   if (key === 'k') attack('kick');
   if (key === 'l') attack('special');
+  if (key === 'u') attack('chef_grab');
+  if (key === 'i') attack('pan_spin');
+  if (key === 'o') attack('forced_impact');
   if (key === 'w' || key === 'arrowup') jumpFighter(player);
   if (key === 'r') { if (ended) nextRound(); else resetMatch(); }
   if (key === 'p' || key === 'escape') togglePause();
@@ -605,6 +608,9 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
     if (key === 'j') attack('punch');
     else if (key === 'k') attack('kick');
     else if (key === 'l') attack('special');
+    else if (key === 'u') attack('chef_grab');
+    else if (key === 'i') attack('pan_spin');
+    else if (key === 'o') attack('forced_impact');
     else if (key === 'w') jumpFighter(player);
     else if (key === 's') player.guarding = true;
     else keys.add(key);
@@ -640,7 +646,7 @@ function animate() {
         cpuWindup -= delta;
         if (cpuWindup <= 0) {
           const cpuMove = cpuPendingAttack;
-          playCharacterAnimation('big-antonio', cpuMove === 'special' ? 'Special' : cpuMove === 'kick' ? 'Kick' : 'Punch');
+          playCharacterAnimation('big-antonio', cpuMove === 'belly_burst' ? 'Special' : cpuMove === 'grandpa_push' ? 'Kick' : 'Punch');
           cpuPendingAttack = null;
           lastCpuAttack = elapsed;
           cpuAttackCount++;
@@ -648,17 +654,17 @@ function animate() {
           if (cpuHit) {
             playCharacterAnimation('giovanni', 'Hit');
             playerVisual.body.rotation.z = 0.2 * cpu.facing;
-            playerVisual.arms[0].rotation.x = -0.45; cameraShake = cpuMove === 'special' ? 0.3 : 0.14;
+            playerVisual.arms[0].rotation.x = -0.45; cameraShake = cpuMove === 'belly_burst' ? 0.3 : 0.14;
             playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
-            if (cpuMove === 'special') spawnSignatureEffect(cpu.x + cpu.facing * 1.1, -0.15, 'belly');
+            if (cpuMove === 'belly_burst') spawnSignatureEffect(cpu.x + cpu.facing * 1.1, -0.15, 'belly');
           } else {
             // A whiff still has recovery, so jumping away cannot bait an endless attack loop.
-            cpu.cooldown = cpuMove === 'special' ? 1.35 : 0.48;
+            cpu.cooldown = cpuMove === 'belly_burst' ? 1.35 : 0.48;
           }
         }
       } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
-        cpuPendingAttack = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';
+        cpuPendingAttack = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'belly_burst' : cpuAttackCount % 2 === 0 ? 'campanian_punch' : 'grandpa_push';
         cpuWindup = cpuPendingAttack === 'special' ? 0.48 : 0.28;
         cpuVisual.arms[0].rotation.x = -0.55;
         announce('ATTENZIONE!', 'Big Antonio prepara un attacco', 0.55);
