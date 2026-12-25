@@ -82,3 +82,7 @@ button:disabled{opacity:.48;cursor:not-allowed}
 @media(max-width:420px){.arena-frame{min-height:410px;height:64vh}.hud{left:2%;right:2%;gap:5px}.fighter-name{font-size:15px}.fighter-name small{letter-spacing:1px;font-size:7px}.hud-meta{font-size:8px}.round-mark .round-label{font-size:7px}.mobile-controls{gap:6px}.mobile-controls button{font-size:10px;padding:10px 3px}}
 @media(hover:none){.mobile-controls button{min-height:44px}}
 @media(min-width:721px) and (max-width:980px){.controls{flex-wrap:wrap;row-gap:12px}.controls button{margin-left:0}}
+
+.asset-status{position:absolute;top:10px;right:12px;z-index:4;max-width:min(48%,420px);padding:5px 8px;border:1px solid #ffffff25;border-radius:5px;background:#11141dcc;color:#e8bd79;font:700 9px 'DM Sans',sans-serif;letter-spacing:.3px;backdrop-filter:blur(8px);overflow-wrap:anywhere;pointer-events:none}
+.asset-status.ok{color:#8acb9a;border-color:#62c77c55}.asset-status.error{color:#ff8b82;border-color:#e3443d99;background:#241315e8}
+@media(max-width:720px){.asset-status{top:48px;right:8px;max-width:62%;font-size:8px}}
