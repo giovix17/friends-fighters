@@ -254,6 +254,59 @@ def build(kind):
     pan_handle.parent=rig
     pan_handle_mod=pan_handle.modifiers.new('Pan handle attachment','ARMATURE'); pan_handle_mod.object=rig
     pan_handle.vertex_groups.new(name='hand_R').add(list(range(len(pan_handle.data.vertices))),1.0,'REPLACE')
+    # Build true modular outfits: one multi-material mesh per costume variant.
+    # Each box is deliberately low-poly; all boxes of a variant are joined into one skinned node.
+    def modular_costume(name, specs):
+        verts=[]; faces=[]; face_mats=[]; materials=[]
+        for center, size, material in specs:
+            if material not in materials: materials.append(material)
+            mi=materials.index(material)
+            cx,cy,cz=center; sx,sy,sz=(v/2 for v in size)
+            base=len(verts)
+            verts.extend([(cx-sx,cy-sy,cz-sz),(cx+sx,cy-sy,cz-sz),(cx+sx,cy+sy,cz-sz),(cx-sx,cy+sy,cz-sz),
+                          (cx-sx,cy-sy,cz+sz),(cx+sx,cy-sy,cz+sz),(cx+sx,cy+sy,cz+sz),(cx-sx,cy+sy,cz+sz)])
+            for face in ((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)):
+                faces.append(tuple(base+k for k in face)); face_mats.append(mi)
+        mesh=bpy.data.meshes.new(name+' multi-material outfit'); mesh.from_pydata(verts,[],faces)
+        for material in materials: mesh.materials.append(material)
+        obj=bpy.data.objects.new('costume_'+name,mesh); bpy.context.collection.objects.link(obj)
+        for poly,mi in zip(mesh.polygons,face_mats): poly.material_index=mi
+        obj.parent=rig
+        modifier=obj.modifiers.new('Costume armature skin','ARMATURE'); modifier.object=rig
+        groups={n:obj.vertex_groups.new(name=n) for n in ('Hips','Spine','Chest','Head','Thigh.L','Thigh.R')}
+        for vertex in mesh.vertices:
+            z=vertex.co.z; x=vertex.co.x
+            if z>2.25: group='Head'
+            elif z<.95: group='Thigh.L' if x<0 else 'Thigh.R'
+            elif z<1.15: group='Hips'
+            elif z<1.45: group='Spine'
+            else: group='Chest'
+            groups[group].add([vertex.index],1.0,'REPLACE')
+        meshes.append(obj)
+        return obj
+
+    # Shared garment palette for modular variants.
+    burgundy=mat('Costume polo burgundy',(.34,.045,.085),.78)
+    navy=mat('Costume trousers navy',(.055,.075,.13),.88)
+    leather=mat('Costume suspender tan',(.58,.44,.25),.8)
+    chefwhite=mat('Costume chef white',(.92,.91,.86),.82)
+    apronblack=mat('Costume apron black',(.035,.04,.05),.9)
+    redprint=mat('Costume vacation red',(.72,.055,.09),.78)
+    beigecloth=mat('Costume vacation beige',(.68,.53,.34),.9)
+    casualdark=mat('Costume casual charcoal',(.055,.065,.085),.9)
+    hoodie=mat('Costume streetwear graphite',(.075,.085,.11),.88)
+    sneaker=mat('Costume sneaker',(.83,.82,.77),.72)
+    # Torso, lower garment, footwear; extra pieces remain part of the same mesh node.
+    if g:
+        modular_costume('chef',[((0,.0,1.43),(.94,.58,.90),chefwhite),((-.22,0,.58),(.30,.46,.78),apronblack),((.22,0,.58),(.30,.46,.78),apronblack),((0,.31,1.31),(.62,.08,.72),apronblack),((-.20,.04,.12),(.42,.52,.18),sneaker),((.20,.04,.12),(.42,.52,.18),sneaker)])
+        modular_costume('casual',[((0,0,1.43),(.96,.59,.91),casualdark),((-.22,0,.58),(.31,.47,.78),casualdark),((.22,0,.58),(.31,.47,.78),casualdark),((-.20,.04,.12),(.42,.52,.18),sneaker),((.20,.04,.12),(.42,.52,.18),sneaker)])
+        modular_costume('barba_lunga',[((0,0,1.43),(.98,.61,.94),hoodie),((-.22,0,.58),(.32,.48,.78),casualdark),((.22,0,.58),(.32,.48,.78),casualdark),((0,.0,2.52),(.46,.48,.12),casualdark),((-.20,.04,.12),(.42,.52,.18),sneaker),((.20,.04,.12),(.42,.52,.18),sneaker)])
+        modular_costume('streetwear',[((0,0,1.43),(1.0,.62,.94),hoodie),((-.22,0,.58),(.34,.49,.80),casualdark),((.22,0,.58),(.34,.49,.80),casualdark),((0,-.25,1.95),(.52,.18,.42),hoodie),((-.20,.04,.12),(.44,.55,.20),sneaker),((.20,.04,.12),(.44,.55,.20),sneaker)])
+    else:
+        modular_costume('classico',[((0,0,1.43),(1.22,.92,.92),burgundy),((-.29,.0,1.57),(.14,.08,.88),leather),((.29,.0,1.57),(.14,.08,.88),leather),((-.29,.0,.58),(.42,.55,.78),navy),((.29,.0,.58),(.42,.55,.78),navy)])
+        modular_costume('chef',[((0,0,1.43),(1.22,.92,.92),chefwhite),((-.29,.0,.58),(.42,.55,.78),navy),((.29,.0,.58),(.42,.55,.78),navy),((0,.48,1.32),(.82,.08,.75),chefwhite)])
+        modular_costume('vacanza',[((0,0,1.43),(1.24,.94,.92),redprint),((-.29,.0,.58),(.48,.58,.54),beigecloth),((.29,.0,.58),(.48,.58,.54),beigecloth),((0,0,2.56),(.52,.52,.13),beigecloth),((-.29,.05,.12),(.48,.55,.18),sneaker),((.29,.05,.12),(.48,.55,.18),sneaker)])
+
     # Bind every separate mesh part to the rig with smooth height/side-aware weights.
     for obj in meshes:
         obj.parent=rig
