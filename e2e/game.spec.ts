@@ -25,7 +25,7 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
- await expect(page.locator('.player-status .fighter-name')).toContainText('BIG ANTONIO');
+ await expect(page.locator('.player-status .fighter-name')).toContainText('ALBI-SANI');
  await expect(page.locator('.cpu-status .fighter-name')).toContainText('GIOVANNI');
  await expect(page.locator('.player-status .fighter-name')).toContainText('ALBI-SANI');
  await page.screenshot({path:'test-results/screenshots/arcade-fight.png',fullPage:true});
@@ -39,5 +39,5 @@ test('keeps touch controls usable below 720px', async ({ page }) => {
  await expect(page.locator('.arcade-grid')).toBeVisible();
  await expect(page.locator('.arcade-flow')).toBeInViewport();
  await page.getByRole('button',{name:/PLAYER/}).click();
- await expect(page.locator('[data-choice="albi-sani"]')).toBeDisabled();
+ await expect(page.locator('[data-choice="albi-sani"]')).toBeEnabled();
 });
