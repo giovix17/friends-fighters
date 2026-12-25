@@ -70,3 +70,15 @@ button{font:inherit}
 .guard-track{height:5px;margin-top:6px;background:#11131a;border:1px solid #ffffff25;transform:skew(-12deg);overflow:hidden}.guard-fill{height:100%;width:100%;background:linear-gradient(90deg,#4d9cbd,#8bd8ed);transition:width .12s linear}.guard-fill.critical{background:#e5a14c}.guard-label{margin-top:3px;text-align:right;color:#9cc8d8;font:700 8px 'DM Sans',sans-serif;letter-spacing:1px}.mobile-controls{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:720px){.guard-track{height:4px}.guard-label{font-size:7px}.mobile-controls button{padding:11px 4px}}
 
 .super-track{height:5px;margin-top:5px;background:#11131a;border:1px solid #ffffff25;transform:skew(-12deg);overflow:hidden}.super-fill{height:100%;width:0;background:linear-gradient(90deg,#c44d20,#ffcf62);transition:width .14s linear}.super-fill.ready{box-shadow:0 0 10px #ffb84d}.super-label{margin-top:3px;text-align:right;color:#e8bd79;font:700 8px 'DM Sans',sans-serif;letter-spacing:.7px}.super-label.ready{color:#ffdc91;text-shadow:0 0 8px #f59b37}
+
+
+/* Input, touch and small-screen reliability pass */
+.mobile-controls button{touch-action:none;-webkit-tap-highlight-color:transparent}
+.mobile-controls button:active{transform:translateY(1px);background:#63432d}
+button{ -webkit-tap-highlight-color:transparent }
+button:disabled{opacity:.48;cursor:not-allowed}
+#game-canvas{isolation:isolate}
+#game-canvas canvas{outline:none}
+@media(max-width:420px){.arena-frame{min-height:410px;height:64vh}.hud{left:2%;right:2%;gap:5px}.fighter-name{font-size:15px}.fighter-name small{letter-spacing:1px;font-size:7px}.hud-meta{font-size:8px}.round-mark .round-label{font-size:7px}.mobile-controls{gap:6px}.mobile-controls button{font-size:10px;padding:10px 3px}}
+@media(hover:none){.mobile-controls button{min-height:44px}}
+@media(min-width:721px) and (max-width:980px){.controls{flex-wrap:wrap;row-gap:12px}.controls button{margin-left:0}}
