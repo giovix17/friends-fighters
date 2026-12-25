@@ -151,6 +151,7 @@ async function loadFinalCharacter(url: string, placeholder: THREE.Group): Promis
     gltf.scene.rotation.copy(placeholder.rotation);
     gltf.scene.scale.copy(placeholder.scale);
     scene.add(gltf.scene);
+    loadedCharacters.push({ source: placeholder, model: gltf.scene });
     placeholder.visible = false;
     if (gltf.animations.length > 0) {
       const mixer = new THREE.AnimationMixer(gltf.scene);
