@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { applyAttack, canHit, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, tickFighter } from './combat';
+import { applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
 
 describe('combat rules', () => {
+  it('charges super meter on clean basic attacks and caps it at 100', () => {
+    expect(chargeSuperMeter(0, 'punch')).toBe(22);
+    expect(chargeSuperMeter(80, 'kick')).toBe(100);
+    expect(chargeSuperMeter(95, 'punch')).toBe(100);
+    expect(chargeSuperMeter(20, 'special')).toBe(20);
+  });
+
+  it('only spends a fully charged super meter', () => {
+    expect(spendSuperMeter(99)).toBeNull();
+    expect(spendSuperMeter(100)).toBe(0);
+    expect(spendSuperMeter(140)).toBe(0);
+  });
+
   it('creates fighters with a full defensive meter', () => {
     expect(createFighter(0, 1)).toMatchObject({ guarding: false, guardMeter: 100 });
   });
