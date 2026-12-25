@@ -1,5 +1,6 @@
-import * as THREE from 'three';\nimport { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { applyAttack, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, tickFighter, type AttackKind, type FighterState } from './combat';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { applyAttack, canHit, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
 const mount = document.querySelector<HTMLDivElement>('#game-canvas');
@@ -133,7 +134,8 @@ playerVisual.root.position.x = player.x;
 cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1.12);
 
-const characterMixers: THREE.AnimationMixer[] = [];\nconst loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group }> = [];
+const characterMixers: THREE.AnimationMixer[] = [];
+const loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group }> = [];
 const gltfLoader = new GLTFLoader();
 
 async function loadFinalCharacter(url: string, placeholder: THREE.Group): Promise<void> {
@@ -203,14 +205,37 @@ function spawnImpact(x: number, y: number, z: number, kind: AttackKind) {
   scene.add(mesh);
   impactEffects.push({ mesh, life: kind === 'special' ? 0.42 : 0.25 });
 }
-let elapsed = 0;\nlet lastFrameTime = 0;
+let elapsed = 0;
+let lastFrameTime = 0;
 let remaining = 60;
 let ended = false;
 let messageUntil = 2.2;
-let lastCpuAttack = 0;\nlet cpuAttackCount = 0;\nlet playerPose = 0;\nlet cpuPose = 0;\nconst combo = createComboState();
+let lastCpuAttack = 0;
+let cpuAttackCount = 0;
+let playerPose = 0;
+let cpuPose = 0;
+const combo = createComboState();
 const message = document.querySelector<HTMLDivElement>('#round-message')!;
 const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
-const restart = document.querySelector<HTMLButtonElement>('#restart')!;\nconst databaseStatus = document.querySelector<HTMLDivElement>('#database-status');\n\nasync function checkDatabase() {\n  if (!databaseStatus) return;\n  try {\n    const response = await fetch('/api/health', { headers: { Accept: 'application/json' } });\n    const result = await response.json() as { status?: string; database?: string };\n    const connected = response.ok && result.database === 'connected';\n    databaseStatus.classList.toggle('online', connected);\n    databaseStatus.classList.toggle('offline', !connected);\n    databaseStatus.querySelector('span')!.textContent = connected ? 'DATABASE CONNECTED' : 'DATABASE OFFLINE';\n  } catch {\n    databaseStatus.classList.remove('online');\n    databaseStatus.classList.add('offline');\n    databaseStatus.querySelector('span')!.textContent = 'DATABASE OFFLINE';\n  }\n}\nvoid checkDatabase();
+const restart = document.querySelector<HTMLButtonElement>('#restart')!;
+const databaseStatus = document.querySelector<HTMLDivElement>('#database-status');
+
+async function checkDatabase() {
+  if (!databaseStatus) return;
+  try {
+    const response = await fetch('/api/health', { headers: { Accept: 'application/json' } });
+    const result = await response.json() as { status?: string; database?: string };
+    const connected = response.ok && result.database === 'connected';
+    databaseStatus.classList.toggle('online', connected);
+    databaseStatus.classList.toggle('offline', !connected);
+    databaseStatus.querySelector('span')!.textContent = connected ? 'DATABASE CONNECTED' : 'DATABASE OFFLINE';
+  } catch {
+    databaseStatus.classList.remove('online');
+    databaseStatus.classList.add('offline');
+    databaseStatus.querySelector('span')!.textContent = 'DATABASE OFFLINE';
+  }
+}
+void checkDatabase();
 
 function announce(title: string, subtitle: string, duration = 1.2) {
   message.innerHTML = `<span>${title}</span><small>${subtitle}</small>`;
@@ -227,7 +252,8 @@ function updateHealth(id: string, textId: string, fighter: FighterState) {
 }
 function attack(kind: AttackKind) {
   if (ended) return;
-  if (applyAttack(player, cpu, kind)) {
+  const multiplier = canHit(player, cpu, kind) ? registerComboInput(combo, kind, elapsed) : 1;
+  if (applyAttack(player, cpu, kind, multiplier)) {
     announce(kind === 'special' ? 'CHEF’S KISS!' : kind === 'kick' ? 'CALCIO!' : 'COLPO!', 'Attacco a segno', 0.55);
     cpuVisual.body.rotation.z = -0.22 * player.facing;
   } else if (player.cooldown <= 0) {
@@ -261,7 +287,13 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
   const key = button.dataset.key!;
-  button.addEventListener('pointerdown', (event) => {\n    event.preventDefault();\n    if (key === 'j') attack('punch');\n    else if (key === 'k') attack('kick');\n    else if (key === 'l') attack('special');\n    else keys.add(key);\n  });
+  button.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    if (key === 'j') attack('punch');
+    else if (key === 'k') attack('kick');
+    else if (key === 'l') attack('special');
+    else keys.add(key);
+  });
   for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, () => keys.delete(key));
 });
 
@@ -270,17 +302,25 @@ function animate() {
   const now = performance.now() / 1000;
   const delta = Math.min(0.04, Math.max(0, now - (animate as unknown as { last?: number }).last! || 0.016));
   (animate as unknown as { last: number }).last = now;
-  elapsed += delta;\n  for (const mixer of characterMixers) mixer.update(delta);\n  for (const character of loadedCharacters) {\n    character.model.position.copy(character.source.position);\n    character.model.rotation.copy(character.source.rotation);\n    character.model.scale.copy(character.source.scale);\n  }
+  elapsed += delta;
+  for (const mixer of characterMixers) mixer.update(delta);
+  for (const character of loadedCharacters) {
+    character.model.position.copy(character.source.position);
+    character.model.rotation.copy(character.source.rotation);
+    character.model.scale.copy(character.source.scale);
+  }
   if (!ended) {
     remaining = Math.max(0, remaining - delta);
     moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta);
     tickFighter(player, delta); tickFighter(cpu, delta);
-    resolveFighterOverlap(player, cpu);\n    const distance = Math.abs(cpu.x - player.x);
+    resolveFighterOverlap(player, cpu);
+    const distance = Math.abs(cpu.x - player.x);
     if (cpu.health > 0 && player.health > 0) {
       if (distance > 1.55) moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * 0.62);
       else if (elapsed - lastCpuAttack > 1.15 && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
-        const cpuMove: AttackKind = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';\n        if (applyAttack(cpu, player, cpuMove)) { lastCpuAttack = elapsed; cpuAttackCount++; cpuPose = cpuMove === 'kick' ? -0.48 : cpuMove === 'special' ? 0.7 : 0.3; playerVisual.body.rotation.z = 0.2 * cpu.facing; playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove); }
+        const cpuMove: AttackKind = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';
+        if (applyAttack(cpu, player, cpuMove)) { lastCpuAttack = elapsed; cpuAttackCount++; cpuPose = cpuMove === 'kick' ? -0.48 : cpuMove === 'special' ? 0.7 : 0.3; playerVisual.body.rotation.z = 0.2 * cpu.facing; playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove); }
       }
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
