@@ -3,7 +3,7 @@ import { getSpriteAssetCandidates, SPRITE_POSES, type CharacterId } from './char
 
 describe('2.5D fighter sprite pipeline', () => {
   it('defines the complete arcade pose set for both fighters', () => {
-    expect(SPRITE_POSES).toEqual(['idle', 'walk', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory']);
+    expect(SPRITE_POSES).toEqual(['idle', 'walk', 'run', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory']);
   });
 
   it.each(['giovanni', 'big-antonio'] as CharacterId[])('%s resolves costume-specific and shared sprite textures', (id) => {
@@ -15,8 +15,8 @@ describe('2.5D fighter sprite pipeline', () => {
     expect(paths.every((path) => !path.endsWith('.glb'))).toBe(true);
   });
 
-  it('provides eight pose textures for every fighter', () => {
-    for (const id of ['giovanni', 'big-antonio'] as CharacterId[]) {
+  it('provides nine pose textures for every fighter', () => {
+    for (const id of ['giovanni', 'big-antonio', 'albi-sani'] as CharacterId[]) {
       for (const pose of SPRITE_POSES) {
         expect(getSpriteAssetCandidates(id, pose, 'classico')).toHaveLength(4);
       }

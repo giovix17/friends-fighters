@@ -56,10 +56,18 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     costumes: ['classico', 'chef', 'vacanza', 'casual']
   },
   'albi-sani': {
-    id: 'albi-sani', name: 'Albi-Sani', subtitle: 'In arrivo', available: false,
-    bio: 'Personaggio non ancora disponibile.', quote: 'Prossimamente.', moves: [],
-    stats: { power: 0, speed: 0, range: 0 }, attacks: {},
-    spritePath: '/assets/sprites/albi-sani', costumes: []
+    id: 'albi-sani', name: 'Albi-Sani', subtitle: 'Il Fantasma di Ghiaccio', available: true,
+    bio: 'Combattente rapido e tecnico · scatti esplosivi, colpi aerei e controllo del ritmo.',
+    quote: '«Non mi hai nemmeno visto arrivare.»',
+    moves: ['White Flash', 'Air Force Kick', 'Ice Breaker', 'Albino Rush'],
+    stats: { power: 8, speed: 10, range: 8 },
+    attacks: {
+      punch: { damage: 9, range: 1.55, height: 0.82, startup: 0.06, active: 0.12, recovery: 0.2, knockback: 1.15 },
+      kick: { damage: 15, range: 2.25, height: 0.62, startup: 0.11, active: 0.17, recovery: 0.34, knockback: 2.25 },
+      special: { damage: 26, range: 2.85, height: 1.25, startup: 0.2, active: 0.22, recovery: 1.55, knockback: 4.0 },
+      grandpa_push: { damage: 19, range: 2.05, height: 1.0, startup: 0.16, active: 0.18, recovery: 0.62, knockback: 3.0 }
+    },
+    spritePath: '/assets/sprites/albi-sani', costumes: ['classico']
   }
 };
 
