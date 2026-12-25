@@ -316,7 +316,17 @@ cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1.04);
 
 const characterMixers: THREE.AnimationMixer[] = [];
-const loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group }> = [];
+const loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group; mixer: THREE.AnimationMixer; actions: Map<string, THREE.AnimationAction> }> = [];
+function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) {
+  const entry = loadedCharacters.find((item) => item.source === (name === 'giovanni' ? playerVisual.root : cpuVisual.root));
+  if (!entry) return;
+  const next = entry.actions.get(clip);
+  if (!next) return;
+  for (const action of entry.actions.values()) if (action !== next && action.isRunning()) action.fadeOut(0.08);
+  next.reset().fadeIn(0.08).play();
+  next.setLoop(clip === 'Idle' || clip === 'Walk' ? THREE.LoopRepeat : THREE.LoopOnce, clip === 'Idle' || clip === 'Walk' ? Infinity : 1);
+  if (clip !== 'Idle' && clip !== 'Walk') next.clampWhenFinished = true;
+}
 const gltfLoader = new GLTFLoader();
 
 async function loadFinalCharacter(url: string, placeholder: THREE.Group): Promise<void> {
@@ -328,18 +338,20 @@ async function loadFinalCharacter(url: string, placeholder: THREE.Group): Promis
         object.receiveShadow = true;
       }
     });
-    gltf.scene.position.copy(placeholder.position);
-    gltf.scene.rotation.copy(placeholder.rotation);
-    gltf.scene.scale.copy(placeholder.scale);
-    scene.add(gltf.scene);
-    loadedCharacters.push({ source: placeholder, model: gltf.scene });
+    const modelRoot = new THREE.Group();
+    modelRoot.position.copy(placeholder.position);
+    modelRoot.rotation.copy(placeholder.rotation);
+    modelRoot.scale.copy(placeholder.scale);
+    modelRoot.add(gltf.scene);
+    scene.add(modelRoot);
     placeholder.visible = false;
-    if (gltf.animations.length > 0) {
-      const mixer = new THREE.AnimationMixer(gltf.scene);
-      const idle = gltf.animations.find((clip) => /idle|stand/i.test(clip.name)) ?? gltf.animations[0];
-      mixer.clipAction(idle).play();
-      characterMixers.push(mixer);
-    }
+    const mixer = new THREE.AnimationMixer(gltf.scene);
+    const actions = new Map<string, THREE.AnimationAction>();
+    for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
+    loadedCharacters.push({ source: placeholder, model: modelRoot, mixer, actions });
+    characterMixers.push(mixer);
+    const idle = actions.get('Idle') ?? actions.values().next().value;
+    idle?.play();
   } catch {
     // Missing GLB is expected until the final authored character asset is added.
   }
@@ -439,6 +451,7 @@ function attack(kind: AttackKind) {
     comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
     comboStatusUntil = elapsed + 1.25;
     cameraShake = kind === 'special' ? 0.28 : kind === 'kick' ? 0.18 : 0.1;
+    playCharacterAnimation('giovanni', kind === 'special' ? 'Special' : kind === 'kick' ? 'Kick' : 'Punch');
     playerVisual.arms[1].rotation.x = kind === 'special' ? -1.05 : kind === 'kick' ? -0.65 : -0.85;
     playerVisual.arms[0].rotation.x = 0.18;
     announce(kind === 'special' ? 'CHEF’S KISS!' : kind === 'kick' ? 'CALCIO!' : 'COLPO!', 'Attacco a segno', 0.55);
@@ -573,6 +586,8 @@ function animate() {
           cpuAttackCount++;
           const cpuHit = applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1);
           if (cpuHit) {
+            playCharacterAnimation('giovanni', 'Hit');
+            playCharacterAnimation('big-antonio', cpuMove === 'special' ? 'Special' : cpuMove === 'kick' ? 'Kick' : 'Punch');
             playerVisual.body.rotation.z = 0.2 * cpu.facing;
             playerVisual.arms[0].rotation.x = -0.45; cameraShake = cpuMove === 'special' ? 0.3 : 0.14;
             playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
@@ -599,6 +614,8 @@ function animate() {
     if (cpuPendingAttack) cpuVisual.arms[0].rotation.x = -0.62;
     else for (const arm of cpuVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
     const walk = Math.sin(elapsed * 10) * 0.08;
+    playCharacterAnimation('giovanni', keys.has('a') || keys.has('d') || keys.has('arrowleft') || keys.has('arrowright') ? 'Walk' : 'Idle');
+    playCharacterAnimation('big-antonio', distance > 1.6 ? 'Walk' : 'Idle');
     playerVisual.legs[0].rotation.x = keys.size ? walk : 0;
     playerVisual.legs[1].rotation.x = keys.size ? -walk : 0;
     cpuVisual.legs[0].rotation.x = distance > 1.6 ? walk * 0.7 : 0;
