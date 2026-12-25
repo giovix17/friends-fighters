@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadCharacter, type CharacterId } from './characterLoader';
 import { applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
@@ -320,49 +320,53 @@ const loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group; mixer: 
 function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) {
   const entry = loadedCharacters.find((item) => item.source === (name === 'giovanni' ? playerVisual.root : cpuVisual.root));
   if (!entry) return;
-  if ((clip === 'Idle' || clip === 'Walk') && entry.currentClip !== 'Idle' && entry.currentClip !== 'Walk' && entry.actions.get(entry.currentClip)?.isRunning()) return;
-  if (entry.currentClip === clip) return;
-  const next = entry.actions.get(clip);
-  if (!next) return;
-  entry.currentClip = clip;
+  const requestedClip = clip === 'Special' ? (entry.actions.has('Super') ? 'Super' : 'Special') : clip;
+  if ((requestedClip === 'Idle' || requestedClip === 'Walk') && entry.currentClip !== 'Idle' && entry.currentClip !== 'Walk' && entry.actions.get(entry.currentClip)?.isRunning()) return;
+  if (entry.currentClip === requestedClip) return;
+  const next = entry.actions.get(requestedClip);
+  if (!next) { console.warn(`[Friends Fighters] Animazione "${requestedClip}" non disponibile per ${name}`); return; }
+  entry.currentClip = requestedClip;
   for (const action of entry.actions.values()) if (action !== next && action.isRunning()) action.fadeOut(0.08);
   next.reset().fadeIn(0.08).play();
-  next.setLoop(clip === 'Idle' || clip === 'Walk' ? THREE.LoopRepeat : THREE.LoopOnce, clip === 'Idle' || clip === 'Walk' ? Infinity : 1);
-  if (clip !== 'Idle' && clip !== 'Walk') next.clampWhenFinished = true;
+  next.setLoop(requestedClip === 'Idle' || requestedClip === 'Walk' ? THREE.LoopRepeat : THREE.LoopOnce, requestedClip === 'Idle' || requestedClip === 'Walk' ? Infinity : 1);
+  if (requestedClip !== 'Idle' && requestedClip !== 'Walk') next.clampWhenFinished = true;
 }
-const gltfLoader = new GLTFLoader();
-
-async function loadFinalCharacter(url: string, placeholder: THREE.Group): Promise<void> {
+const assetStatus = document.querySelector<HTMLElement>('#asset-status');
+function setAssetStatus(message: string, failed = false) {
+  if (assetStatus) { assetStatus.textContent = message; assetStatus.classList.toggle('error', failed); assetStatus.classList.toggle('ok', !failed); }
+}
+async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Promise<void> {
+  placeholder.visible = false;
   try {
-    const gltf = await gltfLoader.loadAsync(url);
-    gltf.scene.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        object.castShadow = true;
-        object.receiveShadow = true;
-      }
-    });
-    const modelRoot = new THREE.Group();
+    const asset = await loadCharacter(id);
+    const modelRoot = asset.root;
     modelRoot.position.copy(placeholder.position);
     modelRoot.rotation.copy(placeholder.rotation);
     modelRoot.scale.copy(placeholder.scale);
-    modelRoot.add(gltf.scene);
     scene.add(modelRoot);
-    placeholder.visible = false;
-    const mixer = new THREE.AnimationMixer(gltf.scene);
-    const actions = new Map<string, THREE.AnimationAction>();
-    for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
+    const mixer = asset.mixer;
+    const actions = asset.actions;
     loadedCharacters.push({ source: placeholder, model: modelRoot, mixer, actions, currentClip: 'Idle' });
     characterMixers.push(mixer);
-    const idle = actions.get('Idle') ?? actions.values().next().value;
-    idle?.play();
-  } catch {
-    // Missing GLB is expected until the final authored character asset is added.
+    const idle = actions.get('Idle');
+    if (idle) idle.play();
+    const details = loadedCharacters.length === 2 ? 'OK · 2/2' : `OK · ${loadedCharacters.length}/2`;
+    setAssetStatus(`Asset GLB: ${details}`);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`[Friends Fighters] ERRORE CARICAMENTO GLB ${id}:`, error);
+    setAssetStatus(`ERRORE CARICAMENTO GLB: ${id} · ${reason}`, true);
   }
 }
-
-void loadFinalCharacter('/assets/giovanni.glb', playerVisual.root);
-void loadFinalCharacter('/assets/big-antonio.glb', cpuVisual.root);
-
+setAssetStatus('Caricamento asset GLB…');
+void Promise.all([
+  loadFinalCharacter('giovanni', playerVisual.root),
+  loadFinalCharacter('big-antonio', cpuVisual.root)
+]).then(() => {
+  const failed = [playerVisual.root, cpuVisual.root].filter((root) => root.visible).length;
+  if (failed === 0 && loadedCharacters.length === 2) setAssetStatus('Asset GLB: OK · 2/2');
+});
+ 
 const keys = new Set<string>();
 const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
 const signatureEffects: Array<{ group: THREE.Group; life: number; duration: number; kind: 'chef' | 'belly' }> = [];
