@@ -140,7 +140,7 @@ export function jumpFighter(fighter: FighterState): void {
 }
 
 export function resolveFighterOverlap(a: FighterState, b: FighterState, minimumDistance = 0.92): void {
-  minimumDistance = Number.isFinite(minimumDistance) ? Math.max(0, Math.min(10.8, minimumDistance)) : 0.92;
+  sanitizeFighterState(a); sanitizeFighterState(b);\n  minimumDistance = Number.isFinite(minimumDistance) ? Math.max(0, Math.min(10.8, minimumDistance)) : 0.92;
   const delta = b.x - a.x;
   const distance = Math.abs(delta);
   if (distance >= minimumDistance) return;
@@ -206,4 +206,23 @@ export function getWhiffRecovery(kind: AttackKind): number {
 /** Clamp arbitrary frame deltas before they enter simulation math. */
 export function sanitizeDelta(delta: number, maximum = 0.05): number {
   return Number.isFinite(delta) ? Math.max(0, Math.min(maximum, delta)) : 0;
+}
+
+
+/** Repairs impossible numeric states before they can poison the simulation. */
+export function sanitizeFighterState(fighter: FighterState): FighterState {
+  fighter.health = Number.isFinite(fighter.health) ? Math.max(0, Math.min(100, fighter.health)) : 0;
+  fighter.x = Number.isFinite(fighter.x) ? Math.max(-5.4, Math.min(5.4, fighter.x)) : 0;
+  fighter.z = Number.isFinite(fighter.z) ? Math.max(0, Math.min(4, fighter.z)) : 0;
+  fighter.facing = fighter.facing === -1 ? -1 : 1;
+  fighter.cooldown = Number.isFinite(fighter.cooldown) ? Math.max(0, Math.min(10, fighter.cooldown)) : 0;
+  fighter.stun = Number.isFinite(fighter.stun) ? Math.max(0, Math.min(5, fighter.stun)) : 0;
+  fighter.jumpVelocity = Number.isFinite(fighter.jumpVelocity) ? Math.max(-30, Math.min(30, fighter.jumpVelocity)) : 0;
+  fighter.knockback = Number.isFinite(fighter.knockback) ? Math.max(-20, Math.min(20, fighter.knockback)) : 0;
+  fighter.invulnerable = Number.isFinite(fighter.invulnerable) ? Math.max(0, Math.min(5, fighter.invulnerable)) : 0;
+  fighter.guardMeter = Number.isFinite(fighter.guardMeter) ? Math.max(0, Math.min(100, fighter.guardMeter)) : 0;
+  fighter.grounded = Boolean(fighter.grounded);
+  fighter.guarding = Boolean(fighter.guarding) && fighter.guardMeter > 0;
+  if (fighter.z === 0 && fighter.jumpVelocity < 0) fighter.jumpVelocity = 0;
+  return fighter;
 }
