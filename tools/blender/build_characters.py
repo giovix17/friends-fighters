@@ -2,7 +2,7 @@ import bpy, math, os
 from mathutils import Vector
 from math import radians
 
-OUT=os.path.join(os.path.dirname(__file__),'..','public','assets')
+OUT=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..','public','assets'))
 os.makedirs(OUT,exist_ok=True)
 
 def clear():
