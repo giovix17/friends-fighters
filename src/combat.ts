@@ -11,6 +11,8 @@ export interface FighterState {
   grounded: boolean;
   knockback: number;
   invulnerable: number;
+  guarding: boolean;
+  guardMeter: number;
 }
 
 export interface AttackProfile {
@@ -61,7 +63,7 @@ export function registerComboInput(state: ComboState, kind: AttackKind, now: num
 
 export const createFighter = (x: number, facing: 1 | -1): FighterState => ({
   health: 100, x, z: 0, facing, cooldown: 0, stun: 0,
-  jumpVelocity: 0, grounded: true, knockback: 0, invulnerable: 0
+  jumpVelocity: 0, grounded: true, knockback: 0, invulnerable: 0, guarding: false, guardMeter: 100
 });
 
 export function canHit(attacker: FighterState, defender: FighterState, kind: AttackKind): boolean {
@@ -79,9 +81,13 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
   if (!canHit(attacker, defender, kind)) return false;
   const profile = ATTACKS[kind];
   const safeMultiplier = Number.isFinite(multiplier) ? Math.max(0, Math.min(2, multiplier)) : 1;
-  defender.health = Math.max(0, Math.min(100, defender.health - Math.round(profile.damage * safeMultiplier)));
-  defender.stun = kind === 'special' ? 0.7 : kind === 'kick' ? 0.32 : 0.2;
-  defender.knockback = profile.knockback * attacker.facing;
+  const facingAttacker = defender.facing === (attacker.x > defender.x ? 1 : -1);
+  const guarded = defender.guarding && defender.guardMeter > 0 && facingAttacker;
+  const damageScale = guarded ? 0.22 : 1;
+  defender.health = Math.max(0, Math.min(100, defender.health - Math.max(1, Math.round(profile.damage * safeMultiplier * damageScale))));
+  defender.stun = guarded ? 0.06 : kind === 'special' ? 0.7 : kind === 'kick' ? 0.32 : 0.2;
+  defender.knockback = profile.knockback * attacker.facing * (guarded ? 0.16 : 1);
+  if (guarded) defender.guardMeter = Math.max(0, defender.guardMeter - (kind === 'special' ? 42 : kind === 'kick' ? 24 : 14));
   defender.invulnerable = 0.28;
   attacker.cooldown = profile.startup + profile.active + profile.recovery;
   return true;
@@ -92,6 +98,9 @@ export function tickFighter(fighter: FighterState, delta: number): void {
   fighter.cooldown = Math.max(0, fighter.cooldown - delta);
   fighter.stun = Math.max(0, fighter.stun - delta);
   fighter.invulnerable = Math.max(0, fighter.invulnerable - delta);
+  if (fighter.guarding && fighter.guardMeter > 0) fighter.guardMeter = Math.max(0, fighter.guardMeter - 17 * delta);
+  else fighter.guardMeter = Math.min(100, fighter.guardMeter + 22 * delta);
+  if (fighter.guardMeter <= 0) fighter.guarding = false;
   if (Math.abs(fighter.knockback) > 0.02) {
     fighter.x = Math.max(-5.4, Math.min(5.4, fighter.x + fighter.knockback * delta));
     fighter.knockback *= Math.exp(-8 * delta);
