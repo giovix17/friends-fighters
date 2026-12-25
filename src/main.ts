@@ -1,0 +1,253 @@
+import * as THREE from 'three';
+import { applyAttack, createFighter, jumpFighter, moveFighter, tickFighter, type AttackKind, type FighterState } from './combat';
+import './style.css';
+
+const mount = document.querySelector<HTMLDivElement>('#game-canvas');
+if (!mount) throw new Error('Game canvas mount not found');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#171a22');
+scene.fog = new THREE.Fog('#171a22', 18, 38);
+
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+camera.position.set(0, 7.2, 17.8);
+camera.lookAt(0, 2.1, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xc9d9ff, 0x33251e, 2.1));
+const keyLight = new THREE.DirectionalLight(0xffe2bd, 3.2);
+keyLight.position.set(-5, 11, 8);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+scene.add(keyLight);
+const rimLight = new THREE.PointLight(0x397dff, 38, 22);
+rimLight.position.set(5, 5, -4);
+scene.add(rimLight);
+
+const mat = (color: string, roughness = 0.72) => new THREE.MeshStandardMaterial({ color, roughness });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 22), mat('#34343a'));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.04;
+floor.receiveShadow = true;
+scene.add(floor);
+
+function box(w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+const wall = mat('#242832');
+box(24, 8, 0.5, wall, 0, 4, -7);
+const tile = mat('#414754');
+for (let x = -10; x <= 10; x += 2) {
+  box(0.035, 7.5, 0.025, tile, x, 4, -6.72);
+}
+const counter = mat('#5c4638');
+box(7.5, 1.25, 1.2, counter, -6.5, 0.62, -4.7);
+box(7.5, 0.12, 1.35, mat('#a58a69'), -6.5, 1.3, -4.7);
+const hood = mat('#6e7785', 0.35);
+box(4.5, 0.7, 1.1, hood, -6.5, 4.5, -5.8);
+const neon = new THREE.MeshStandardMaterial({ color: '#ffb84d', emissive: '#b94d0a', emissiveIntensity: 1.8 });
+box(4.1, 0.07, 0.08, neon, 0, 6.1, -6.65);
+const island = mat('#282e39');
+box(3.2, 0.9, 1.1, island, 6.6, 0.45, -4.6);
+box(3.3, 0.12, 1.2, mat('#a4a8ad'), 6.6, 0.96, -4.6);
+for (let i = 0; i < 3; i++) {
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 16), mat('#a8afb9', 0.3));
+  pot.position.set(5.7 + i * 0.85, 1.27, -4.6);
+  pot.castShadow = true;
+  scene.add(pot);
+}
+for (let x = -5; x <= 5; x += 5) {
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(1.05, 32), new THREE.MeshBasicMaterial({ color: '#d58a45', transparent: true, opacity: 0.09 }));
+  spot.rotation.x = -Math.PI / 2;
+  spot.position.set(x, 0.006, 0);
+  scene.add(spot);
+}
+
+interface FighterVisual {
+  root: THREE.Group;
+  body: THREE.Group;
+  arms: THREE.Mesh[];
+  legs: THREE.Mesh[];
+  name: string;
+}
+function createFighterVisual(name: string, palette: { outfit: string; accent: string; skin: string; hair: string }): FighterVisual {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const outfit = mat(palette.outfit);
+  const accent = mat(palette.accent);
+  const skin = mat(palette.skin);
+  const hair = mat(palette.hair);
+  const dark = mat('#24232a');
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.48, 0.78, 6, 12), outfit);
+  torso.position.y = 1.45; torso.castShadow = true; body.add(torso);
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.72, 0.12), accent);
+  apron.position.set(0, 1.25, 0.43); body.add(apron);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.39, 24, 18), skin);
+  head.position.y = 2.45; head.castShadow = true; body.add(head);
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), hair);
+  hairCap.position.y = 2.56; body.add(hairCap);
+  const eyeGeo = new THREE.SphereGeometry(0.045, 10, 8);
+  for (const x of [-0.14, 0.14]) {
+    const eye = new THREE.Mesh(eyeGeo, dark);
+    eye.position.set(x, 2.47, 0.35); body.add(eye);
+  }
+  const arms: THREE.Mesh[] = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.52, 4, 10), skin);
+    arm.position.set(side * 0.62, 1.55, 0.12);
+    arm.rotation.z = side * -0.38;
+    arm.castShadow = true; body.add(arm); arms.push(arm);
+  }
+  const legs: THREE.Mesh[] = [];
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.55, 4, 10), dark);
+    leg.position.set(side * 0.23, 0.48, 0);
+    leg.castShadow = true; body.add(leg); legs.push(leg);
+  }
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.72, 24), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.24 }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.015; root.add(shadow);
+  scene.add(root);
+  return { root, body, arms, legs, name };
+}
+
+const player = createFighter(-3, 1);
+const cpu = createFighter(3, -1);
+const playerVisual = createFighterVisual('Giovanni', { outfit: '#e8e8ed', accent: '#a52e32', skin: '#d6a17d', hair: '#30231f' });
+const cpuVisual = createFighterVisual('Big Antonio', { outfit: '#263c50', accent: '#b18a43', skin: '#bd896c', hair: '#51443b' });
+playerVisual.root.position.x = player.x;
+cpuVisual.root.position.x = cpu.x;
+cpuVisual.root.scale.setScalar(1.12);
+
+const keys = new Set<string>();
+let elapsed = 0;
+let remaining = 60;
+let ended = false;
+let messageUntil = 2.2;
+let lastCpuAttack = 0;
+const message = document.querySelector<HTMLDivElement>('#round-message')!;
+const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
+const restart = document.querySelector<HTMLButtonElement>('#restart')!;
+
+function announce(title: string, subtitle: string, duration = 1.2) {
+  message.innerHTML = `<span>${title}</span><small>${subtitle}</small>`;
+  message.classList.add('visible');
+  messageUntil = elapsed + duration;
+}
+announce('FIGHT', 'Preparati allo scontro', 2.2);
+
+function updateHealth(id: string, textId: string, fighter: FighterState) {
+  const bar = document.querySelector<HTMLDivElement>(id)!;
+  bar.style.width = `${fighter.health}%`;
+  document.querySelector<HTMLElement>(textId)!.textContent = `${fighter.health} / 100`;
+  bar.classList.toggle('critical', fighter.health <= 30);
+}
+function attack(kind: AttackKind) {
+  if (ended) return;
+  if (applyAttack(player, cpu, kind)) {
+    announce(kind === 'special' ? 'CHEF’S KISS!' : kind === 'kick' ? 'CALCIO!' : 'COLPO!', 'Attacco a segno', 0.55);
+    cpuVisual.body.rotation.z = -0.22 * player.facing;
+  } else if (player.cooldown <= 0) {
+    announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
+    player.cooldown = 0.18;
+  }
+}
+function reset() {
+  Object.assign(player, createFighter(-3, 1));
+  Object.assign(cpu, createFighter(3, -1));
+  remaining = 60; elapsed = 0; ended = false; lastCpuAttack = 0;
+  playerVisual.root.position.set(player.x, 0, 0);
+  cpuVisual.root.position.set(cpu.x, 0, 0);
+  announce('FIGHT', 'Che vinca il migliore', 2);
+  updateHealth('#player-health', '#player-health-text', player);
+  updateHealth('#cpu-health', '#cpu-health-text', cpu);
+}
+restart.addEventListener('click', reset);
+
+window.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(key)) event.preventDefault();
+  keys.add(key);
+  if (event.repeat) return;
+  if (key === 'j') attack('punch');
+  if (key === 'k') attack('kick');
+  if (key === 'l') attack('special');
+  if (key === 'w' || key === 'arrowup') jumpFighter(player);
+  if (key === 'r') reset();
+});
+window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
+document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
+  const key = button.dataset.key!;
+  button.addEventListener('pointerdown', (event) => { event.preventDefault(); keys.add(key); });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, () => keys.delete(key));
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now() / 1000;
+  const delta = Math.min(0.04, Math.max(0, now - (animate as unknown as { last?: number }).last! || 0.016));
+  (animate as unknown as { last: number }).last = now;
+  elapsed += delta;
+  if (!ended) {
+    remaining = Math.max(0, remaining - delta);
+    moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta);
+    tickFighter(player, delta); tickFighter(cpu, delta);
+    const distance = Math.abs(cpu.x - player.x);
+    if (cpu.health > 0 && player.health > 0) {
+      if (distance > 1.55) moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * 0.62);
+      else if (elapsed - lastCpuAttack > 1.15 && cpu.cooldown <= 0) {
+        cpu.facing = player.x > cpu.x ? 1 : -1;
+        if (applyAttack(cpu, player, 'punch')) lastCpuAttack = elapsed;
+      }
+    }
+    playerVisual.root.position.set(player.x, player.z, 0.45);
+    cpuVisual.root.position.set(cpu.x, cpu.z, -0.15);
+    playerVisual.root.rotation.y = player.facing === 1 ? 0 : Math.PI;
+    cpuVisual.root.rotation.y = cpu.facing === 1 ? 0 : Math.PI;
+    playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);
+    cpuVisual.body.rotation.z = THREE.MathUtils.damp(cpuVisual.body.rotation.z, 0, 10, delta);
+    const walk = Math.sin(elapsed * 10) * 0.08;
+    playerVisual.legs[0].rotation.x = keys.size ? walk : 0;
+    playerVisual.legs[1].rotation.x = keys.size ? -walk : 0;
+    cpuVisual.legs[0].rotation.x = distance > 1.6 ? walk * 0.7 : 0;
+    cpuVisual.legs[1].rotation.x = distance > 1.6 ? -walk * 0.7 : 0;
+    if (remaining <= 0 || player.health <= 0 || cpu.health <= 0) {
+      ended = true;
+      const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? 'GIOVANNI VINCE!' : 'BIG ANTONIO VINCE!';
+      announce(winner, 'Premi RICOMICIA per un nuovo round', 999);
+    }
+    if (elapsed > messageUntil && !ended) message.classList.remove('visible');
+  }
+  timer.textContent = String(Math.ceil(remaining)).padStart(2, '0');
+  updateHealth('#player-health', '#player-health-text', player);
+  updateHealth('#cpu-health', '#cpu-health-text', cpu);
+  const targetX = (player.x + cpu.x) / 2;
+  camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta);
+  camera.lookAt(targetX * 0.12, 1.85, 0);
+  renderer.render(scene, camera);
+}
+
+function resize() {
+  const width = mount.clientWidth || 1;
+  const height = mount.clientHeight || 1;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(mount);
+resize();
+animate();
