@@ -332,8 +332,17 @@ function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) 
   if (requestedClip !== 'Idle' && requestedClip !== 'Walk') next.clampWhenFinished = true;
 }
 const assetStatus = document.querySelector<HTMLElement>('#asset-status');
+const assetLoadResults: Partial<Record<CharacterId, { ok: boolean; message: string }>> = {};
 function setAssetStatus(message: string, failed = false) {
   if (assetStatus) { assetStatus.textContent = message; assetStatus.classList.toggle('error', failed); assetStatus.classList.toggle('ok', !failed); }
+}
+function refreshAssetStatus() {
+  const entries = Object.entries(assetLoadResults);
+  const failures = entries.filter(([, result]) => result && !result.ok);
+  const successes = entries.filter(([, result]) => result?.ok);
+  if (failures.length) setAssetStatus(`ERRORE CARICAMENTO GLB: ${failures.map(([id, result]) => `${id} · ${result?.message}`).join(' | ')}`, true);
+  else if (successes.length === 2) setAssetStatus('Asset GLB: OK · 2/2');
+  else setAssetStatus(`Caricamento asset GLB… ${successes.length}/2`);
 }
 async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Promise<void> {
   placeholder.visible = false;
@@ -350,22 +359,20 @@ async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Pr
     characterMixers.push(mixer);
     const idle = actions.get('Idle');
     if (idle) idle.play();
-    const details = loadedCharacters.length === 2 ? 'OK · 2/2' : `OK · ${loadedCharacters.length}/2`;
-    setAssetStatus(`Asset GLB: ${details}`);
+    assetLoadResults[id] = { ok: true, message: '' };
+    refreshAssetStatus();
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     console.error(`[Friends Fighters] ERRORE CARICAMENTO GLB ${id}:`, error);
-    setAssetStatus(`ERRORE CARICAMENTO GLB: ${id} · ${reason}`, true);
+    assetLoadResults[id] = { ok: false, message: reason };
+    refreshAssetStatus();
   }
 }
 setAssetStatus('Caricamento asset GLB…');
 void Promise.all([
   loadFinalCharacter('giovanni', playerVisual.root),
   loadFinalCharacter('big-antonio', cpuVisual.root)
-]).then(() => {
-  const failed = [playerVisual.root, cpuVisual.root].filter((root) => root.visible).length;
-  if (failed === 0 && loadedCharacters.length === 2) setAssetStatus('Asset GLB: OK · 2/2');
-});
+]).then(refreshAssetStatus);
  
 const keys = new Set<string>();
 const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
