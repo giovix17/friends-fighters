@@ -325,14 +325,15 @@ function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) 
   const entry = loadedCharacters.find((item) => item.source === (name === 'giovanni' ? playerVisual.root : cpuVisual.root));
   if (!entry) return;
   const requestedClip = clip === 'Special' || clip === 'Super' ? (entry.actions.has('Super') ? 'Super' : 'Special') : clip;
-  // Giovanni's pan is a signature-attack prop, never part of his neutral combat silhouette.
+  if ((requestedClip === 'Idle' || requestedClip === 'Walk') && entry.currentClip !== 'Idle' && entry.currentClip !== 'Walk' && entry.actions.get(entry.currentClip)?.isRunning()) return;
+  // Apply prop visibility only after the active-attack guard, so per-frame Idle requests
+  // cannot hide the pan while Special/Super is still playing.
   if (name === 'giovanni') {
     const showPan = requestedClip === 'Special' || requestedClip === 'Super';
     entry.model.traverse((object) => {
       if (object.name === 'Ragù pan bowl' || object.name === 'Ragù pan handle') object.visible = showPan;
     });
   }
-  if ((requestedClip === 'Idle' || requestedClip === 'Walk') && entry.currentClip !== 'Idle' && entry.currentClip !== 'Walk' && entry.actions.get(entry.currentClip)?.isRunning()) return;
   if (entry.currentClip === requestedClip) return;
   const next = entry.actions.get(requestedClip);
   if (!next) { console.warn(`[Friends Fighters] Animazione "${requestedClip}" non disponibile per ${name}`); return; }
