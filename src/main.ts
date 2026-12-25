@@ -175,8 +175,7 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
   // Tailored garment finish: visible seams, pocket stitching and trouser creases.
   if (chef) {
     for (const side of [-1, 1]) {
-      const stitch = addMesh(new THREE.BoxGeometry(0.012, 0.48, 0.012), seam, side * 0.29, 1.3, 0.47);
-      stitch.position.z = 0.47;
+      addMesh(new THREE.BoxGeometry(0.012, 0.48, 0.012), seam, side * 0.29, 1.3, 0.47);
     }
     addMesh(new THREE.BoxGeometry(0.3, 0.018, 0.018), seam, 0, 1.18, 0.49);
     for (const side of [-1, 1]) {
