@@ -566,6 +566,7 @@ function animate() {
   const frameDelta=sanitizeDelta(now-lastFrameTime,0.04);lastFrameTime=now;hitstopRemaining=Math.max(0,hitstopRemaining-frameDelta);const delta=hitstopRemaining>0?0:frameDelta;
   if (fightActive && !paused) elapsed += delta;
   if (fightActive && !ended && !paused) {
+    playerVelocity = 0; cpuVelocity = 0;
     remaining = Math.max(0, remaining - delta);
     player.guarding = (keys.has('s') || keys.has('shift')) && player.guardMeter > 0;
     const playerXBefore = player.x;

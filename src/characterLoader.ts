@@ -140,7 +140,7 @@ async function loadGiovanniAtlas(): Promise<ImageBitmap | null> {
 }
 
 async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: string): Promise<THREE.Texture> {
-  if (id === 'giovanni') {
+  if (id === 'giovanni' && pose !== 'run') {
     const atlasBitmap = await loadGiovanniAtlas();
     if (atlasBitmap) {
       const index = GIOVANNI_ATLAS_INDEX[pose];
