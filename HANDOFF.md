@@ -1,7 +1,7 @@
 # HANDOFF — Friends Fighters 2.5D HD-Sprite
 
 ## Stato
-Migrazione implementata su `feature/2.5d-hd-sprite-engine`. Non è ancora stata unita a `main`; la CI va considerata in attesa finché GitHub Actions non completa il run della PR.
+Migrazione implementata su `feature/2.5d-hd-sprite-engine`. Non è ancora stata unita a `main`; la PR resta draft per consentire QA e rifinitura prima del merge.
 
 ## Modifiche implementate
 - Sostituito il loader GLB con `Three.Sprite` + `SpriteMaterial` e texture trasparenti.
@@ -15,7 +15,8 @@ Migrazione implementata su `feature/2.5d-hd-sprite-engine`. Non è ancora stata 
 - Rimossi i due GLB, il manifest GLB, gli script Blender di build/ispezione/render e il workflow `.github/workflows/build-characters.yml`.
 
 ## Verifiche e limiti noti
-- **Test non ancora eseguiti in questo ambiente.** La PR deve attivare `.github/workflows/ci.yml`, che esegue `npm test`, `npm run build` e `npm run test:e2e`. Non dichiarare PASS finché il run non è concluso.
+- CI GitHub Actions **PASS** sul commit `d5b93de915de1e827a3dd71ddbae625439359231`, run [51845019906](https://github.com/giovix17/friends-fighters/actions/runs/51845019906): `npm test` **60/60** (56 combat + 4 sprite), `npm run build` **PASS**, `npm run test:e2e` **2/2 PASS**.
+- Screenshot Playwright: [artifact friends-fighters-playwright-screenshots](https://github.com/giovix17/friends-fighters/actions/runs/51845019906/artifacts/17870164993).
 - Gli sprite SVG sono una prima passata vettoriale originale, non ancora l'illustrazione HD finale con rifinitura pittorica e frame intermedi.
 - I collider Rapier sono cinematici e mantengono un volume 3D e i confini dell'arena; le regole di danno/hitbox restano nel modulo `combat.ts`. Il collegamento puntuale delle hitbox ai frame attivi delle animazioni è un passaggio successivo.
 - Le varianti costume sono supportate dal loader; gli override grafici dedicati per ogni costume possono essere aggiunti in `sprites/{fighter}/{costume}/{pose}.png`.
