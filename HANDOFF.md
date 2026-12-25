@@ -6,7 +6,8 @@ Migrazione implementata su `feature/2.5d-hd-sprite-engine`. La PR resta draft e 
 ## Modifiche implementate
 - Sostituito il loader GLB con `Three.Sprite` + `SpriteMaterial`, texture trasparenti e orientamento billboard verso la camera.
 - Aggiunti 8 stati per personaggio: `idle`, `walk`, `punch`, `kick`, `special`, `hit`, `knockdown`, `victory`.
-- Aggiunti 16 asset SVG vettoriali 512 × 768 in `public/assets/sprites/{giovanni,big-antonio}/`. Il loader supporta override PNG per costume, controlla il MIME type per ignorare la fallback HTML di Vite e usa un fallback Canvas deterministico.
+- Big Antonio continua a usare gli 8 SVG esistenti. Giovanni ora supporta un atlas WebP trasparente 4 × 2 (`public/assets/sprites/giovanni/atlas.webp`) con mapping dedicato delle otto pose; in assenza dell'atlas usa gli SVG esistenti e il fallback Canvas deterministico.
+- Ricevute sette illustrazioni originali di Giovanni; preparato un atlas WebP con alpha a 768 × 512 (celle 192 × 256), con idle, walk, punch, kick, special, hit, knockdown e victory. Hit/knockdown condividono provvisoriamente la posa di reazione, perché non è presente una posa di caduta dedicata. Pacchetto pronto da copiare nel repository: `public/assets/sprites/giovanni/atlas.webp`.
 - Conservata l'arena cucina 3D, con luci esistenti, fumo animato sopra i fornelli e materiali del bancone resi più riflettenti.
 - Camera prospettica FOV 36–40°, inquadratura iniziale calibrata per occupazione verticale dei lottatori vicina al 45%, tracking orizzontale, zoom adattivo alla distanza e limiti laterali.
 - Aggiunte ombre ellittiche dinamiche ancorate al pavimento, flipping orizzontale, flash d'impatto 2D, smear-frame sprite, hitstop e VFX 3D esistenti.
@@ -26,4 +27,5 @@ Migrazione implementata su `feature/2.5d-hd-sprite-engine`. La PR resta draft e 
 1. Gli SVG sono una prima passata vettoriale originale, non ancora l'illustrazione HD finale con rifinitura pittorica, espressioni più ricche e frame intermedi.
 2. Le hitbox vengono risolte all'inizio della finestra attiva usando i profili di combattimento 2D; resta da modellare una finestra attiva multi-frame e associare hurtbox/hitbox volumetriche ai frame specifici delle pose e ai contatti Rapier.
 3. Le varianti costume sono predisposte nel loader; gli override grafici dedicati possono essere aggiunti in `sprites/{fighter}/{costume}/{pose}.png`.
-4. Serve QA visiva manuale desktop/mobile su proporzioni, leggibilità delle pose, clipping, profondità e ombre prima del merge in `main`.
+4. Copiare l'atlas fornito in `public/assets/sprites/giovanni/atlas.webp` sul branch per attivare le illustrazioni originali di Giovanni nella build remota; il loader e i test sono già predisposti. Il pacchetto allegato contiene il file nella cartella corretta.
+5. Serve QA visiva manuale desktop/mobile su proporzioni, leggibilità delle pose, clipping, profondità e ombre prima del merge in `main`.
