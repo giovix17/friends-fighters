@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
+import { ATTACKS, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
+
+describe('character signature move profiles', () => {
+  it('defines distinct chef and Big Antonio attacks with tuned combat properties', () => {
+    expect(ATTACKS.chef_grab.damage).toBeGreaterThan(ATTACKS.punch.damage);
+    expect(ATTACKS.pan_spin.range).toBeGreaterThan(ATTACKS.chef_grab.range);
+    expect(ATTACKS.forced_impact.knockback).toBeGreaterThan(ATTACKS.kick.knockback);
+    expect(ATTACKS.belly_burst.damage).toBeGreaterThan(ATTACKS.special.damage);
+    expect(ATTACKS.campanian_punch.startup).toBeLessThan(ATTACKS.grandpa_push.startup);
+    expect(ATTACKS.grandpa_push.knockback).toBeGreaterThan(ATTACKS.campanian_punch.knockback);
+  });
+
+  it('applies signature moves through the same validated hit and damage pipeline', () => {
+    const attacker = createFighter(0, 1);
+    const defender = createFighter(1, -1);
+    expect(applyAttack(attacker, defender, 'chef_grab')).toBe(true);
+    expect(defender.health).toBe(83);
+    attacker.cooldown = 0;
+    defender.invulnerable = 0;
+    expect(applyAttack(attacker, defender, 'belly_burst')).toBe(true);
+    expect(defender.health).toBe(56);
+  });
+});
 
 describe('combat rules', () => {
   it('charges super meter on clean basic attacks and caps it at 100', () => {
