@@ -108,3 +108,17 @@ Questo registro distingue ciò che è già presente nel codice da ciò che richi
 - Rapier è installato ma non guida ancora la fisica del combattimento.
 - Non è ancora stato eseguito un ciclo completo di playtest umano su più dispositivi.
 - Il database resta opzionale e locale; non è stato creato alcun servizio cloud a pagamento.
+
+## Backlog Sprint 4 — Albi-Sani e supporto posa run
+
+- [ ] Estendere il tipo `SpritePose` in `src/characterLoader.ts` includendo `run`.
+- [ ] Aggiungere `run` a `SPRITE_POSES` e al caricamento delle texture.
+- [ ] Definire la transizione locomotion: usare `run` quando la velocità supera la soglia concordata, mantenendo `walk` per il movimento lento.
+- [ ] Aggiornare `setPose`, mapping delle animazioni e test del loader per verificare la nuova posa e il fallback.
+- [ ] Aggiornare il contratto atlas (se adottato) con indice e layout espliciti per la nona posa; non assumere che l'attuale griglia 4×2 sia sufficiente.
+- [ ] Consegnare gli asset reali di Albi-Sani: `idle`, `walk`, `run`, `punch`, `kick`, `special`, `hit`, `knockdown`, `victory`.
+- [ ] Allineare `src/roster.ts` e `CharacterId`/configurazione roster: mantenere Albi-Sani non selezionabile finché asset, pose e test non sono verificati; quindi abilitarlo.
+- [ ] Aggiungere test Vitest per la presenza e la risoluzione della posa `run`, e test browser per la transizione walk/run.
+- [ ] Verificare che il personaggio mantenga dimensioni, pivot, trasparenza e leggibilità coerenti con Giovanni e Big Antonio.
+
+**Nota:** la nona posa del pacchetto Albi-Sani è `run`. Questa voce di backlog aggiorna il requisito precedente che lasciava la nona posa da nominare.
