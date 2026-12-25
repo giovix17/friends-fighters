@@ -117,3 +117,15 @@ export function jumpFighter(fighter: FighterState): void {
     fighter.jumpVelocity = 7.2;
   }
 }
+
+export function resolveFighterOverlap(a: FighterState, b: FighterState, minimumDistance = 0.92): void {
+  const delta = b.x - a.x;
+  const distance = Math.abs(delta);
+  if (distance >= minimumDistance) return;
+  const direction = delta === 0 ? 1 : Math.sign(delta);
+  const correction = (minimumDistance - distance) / 2;
+  a.x = Math.max(-5.4, Math.min(5.4, a.x - direction * correction));
+  b.x = Math.max(-5.4, Math.min(5.4, b.x + direction * correction));
+  a.facing = direction as 1 | -1;
+  b.facing = (-direction) as 1 | -1;
+}
