@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101116" />
+    <meta name="description" content="Friends Fighters — arena 3D, combattimenti tra amici." />
+    <title>Friends Fighters</title>
+  </head>
+  <body>
+    <div id="app">
+      <main class="game-shell">
+        <header class="topbar">
+          <a class="brand" href="/" aria-label="Friends Fighters home"><span class="brand-mark">FF</span><span>FRIENDS <b>FIGHTERS</b></span></a>
+          <div class="build-tag">PRE-ALPHA <span>●</span></div>
+        </header>
+        <section class="arena-frame" aria-label="Arena di combattimento 3D">
+          <div id="game-canvas"></div>
+          <div class="hud">
+            <div class="fighter-status player-status">
+              <div class="fighter-name">GIOVANNI <small>IL CUOCO</small></div>
+              <div class="health-track"><div id="player-health" class="health-fill"></div></div>
+              <div class="hud-meta"><span>PLAYER 1</span><span id="player-health-text">100 / 100</span></div>
+            </div>
+            <div class="round-mark">ROUND <b>01</b><span id="round-timer">60</span></div>
+            <div class="fighter-status cpu-status">
+              <div class="fighter-name">BIG ANTONIO <small>IL MATTATORE</small></div>
+              <div class="health-track"><div id="cpu-health" class="health-fill"></div></div>
+              <div class="hud-meta"><span>CPU</span><span id="cpu-health-text">100 / 100</span></div>
+            </div>
+          </div>
+          <div id="round-message" class="round-message"><span>FIGHT</span><small>Preparati allo scontro</small></div>
+          <div class="arena-label">STAGE 01 <b>LA CUCINA</b></div>
+        </section>
+        <footer class="controls">
+          <div><strong>MOVIMENTO</strong><span>A / D oppure ← / →</span></div>
+          <div><strong>SALTO</strong><span>W oppure ↑</span></div>
+          <div><strong>PUGNO</strong><span>J</span></div>
+          <div><strong>CALCIO</strong><span>K</span></div>
+          <div><strong>SUPER</strong><span>L</span></div>
+          <button id="restart" type="button">RICOMINCIA <span>↻</span></button>
+        </footer>
+        <div class="mobile-controls" aria-label="Controlli touch">
+          <button data-key="a">◀</button><button data-key="d">▶</button>
+          <button data-key="j">PUGNO</button><button data-key="k">CALCIO</button>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
