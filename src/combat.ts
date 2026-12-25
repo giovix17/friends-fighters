@@ -9,38 +9,91 @@ export interface FighterState {
   stun: number;
   jumpVelocity: number;
   grounded: boolean;
+  knockback: number;
+  invulnerable: number;
+}
+
+export interface AttackProfile {
+  damage: number;
+  range: number;
+  height: number;
+  startup: number;
+  active: number;
+  recovery: number;
+  knockback: number;
+}
+
+export const ATTACKS: Record<AttackKind, AttackProfile> = {
+  punch: { damage: 8, range: 1.55, height: 1.7, startup: 0.08, active: 0.12, recovery: 0.22, knockback: 1.1 },
+  kick: { damage: 13, range: 1.95, height: 1.35, startup: 0.14, active: 0.15, recovery: 0.38, knockback: 2.0 },
+  special: { damage: 25, range: 2.65, height: 2.1, startup: 0.24, active: 0.2, recovery: 1.8, knockback: 4.2 }
+};
+
+export interface ComboState {
+  lastInput: AttackKind | null;
+  sequence: AttackKind[];
+  lastInputAt: number;
+  chain: number;
+}
+
+export const createComboState = (): ComboState => ({
+  lastInput: null, sequence: [], lastInputAt: -Infinity, chain: 0
+});
+
+export function registerComboInput(state: ComboState, kind: AttackKind, now: number): number {
+  if (now - state.lastInputAt > 1.15) {
+    state.sequence = [];
+    state.chain = 0;
+  }
+  state.sequence.push(kind);
+  state.sequence = state.sequence.slice(-3);
+  state.lastInput = kind;
+  state.lastInputAt = now;
+  const signature = state.sequence.join(',');
+  if (signature === 'punch,kick,special') {
+    state.chain = 3;
+    state.sequence = [];
+    return 1.5;
+  }
+  state.chain = Math.min(3, state.chain + 1);
+  return state.chain > 1 ? 1 + (state.chain - 1) * 0.08 : 1;
 }
 
 export const createFighter = (x: number, facing: 1 | -1): FighterState => ({
-  health: 100, x, z: 0, facing, cooldown: 0, stun: 0, jumpVelocity: 0, grounded: true
+  health: 100, x, z: 0, facing, cooldown: 0, stun: 0,
+  jumpVelocity: 0, grounded: true, knockback: 0, invulnerable: 0
 });
 
-export const ATTACKS: Record<AttackKind, { damage: number; range: number; cooldown: number }> = {
-  punch: { damage: 8, range: 1.65, cooldown: 0.34 },
-  kick: { damage: 13, range: 2.05, cooldown: 0.62 },
-  special: { damage: 25, range: 2.8, cooldown: 3.2 }
-};
-
 export function canHit(attacker: FighterState, defender: FighterState, kind: AttackKind): boolean {
-  const attack = ATTACKS[kind];
-  return attacker.cooldown <= 0 &&
-    Math.abs(attacker.x - defender.x) <= attack.range &&
-    attacker.facing === (defender.x >= attacker.x ? 1 : -1) &&
-    defender.health > 0;
+  const profile = ATTACKS[kind];
+  const signedDistance = (defender.x - attacker.x) * attacker.facing;
+  const verticalDistance = Math.abs(attacker.z - defender.z);
+  const targetInFront = signedDistance >= 0.12 && signedDistance <= profile.range + 0.48;
+  const verticalOverlap = verticalDistance <= profile.height;
+  return attacker.cooldown <= 0 && attacker.stun <= 0 &&
+    targetInFront && verticalOverlap && defender.health > 0 &&
+    defender.invulnerable <= 0;
 }
 
-export function applyAttack(attacker: FighterState, defender: FighterState, kind: AttackKind): boolean {
+export function applyAttack(attacker: FighterState, defender: FighterState, kind: AttackKind, multiplier = 1): boolean {
   if (!canHit(attacker, defender, kind)) return false;
-  const attack = ATTACKS[kind];
-  defender.health = Math.max(0, defender.health - attack.damage);
-  defender.stun = kind === 'special' ? 0.7 : 0.22;
-  attacker.cooldown = attack.cooldown;
+  const profile = ATTACKS[kind];
+  defender.health = Math.max(0, defender.health - Math.round(profile.damage * multiplier));
+  defender.stun = kind === 'special' ? 0.7 : kind === 'kick' ? 0.32 : 0.2;
+  defender.knockback = profile.knockback * attacker.facing;
+  defender.invulnerable = 0.28;
+  attacker.cooldown = profile.startup + profile.active + profile.recovery;
   return true;
 }
 
 export function tickFighter(fighter: FighterState, delta: number): void {
   fighter.cooldown = Math.max(0, fighter.cooldown - delta);
   fighter.stun = Math.max(0, fighter.stun - delta);
+  fighter.invulnerable = Math.max(0, fighter.invulnerable - delta);
+  if (Math.abs(fighter.knockback) > 0.02) {
+    fighter.x = Math.max(-5.4, Math.min(5.4, fighter.x + fighter.knockback * delta));
+    fighter.knockback *= Math.exp(-8 * delta);
+  } else fighter.knockback = 0;
   if (!fighter.grounded) {
     fighter.z += fighter.jumpVelocity * delta;
     fighter.jumpVelocity -= 19 * delta;
