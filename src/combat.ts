@@ -1,4 +1,4 @@
-export type AttackKind = 'punch' | 'kick' | 'special';
+export type AttackKind = 'punch' | 'kick' | 'special' | 'chef_grab' | 'pan_spin' | 'forced_impact' | 'belly_burst' | 'campanian_punch' | 'grandpa_push';
 
 export interface FighterState {
   health: number;
@@ -28,7 +28,13 @@ export interface AttackProfile {
 export const ATTACKS: Record<AttackKind, AttackProfile> = {
   punch: { damage: 8, range: 1.55, height: 0.78, startup: 0.08, active: 0.12, recovery: 0.22, knockback: 1.1 },
   kick: { damage: 13, range: 1.95, height: 0.52, startup: 0.14, active: 0.15, recovery: 0.38, knockback: 2.0 },
-  special: { damage: 25, range: 2.65, height: 1.15, startup: 0.24, active: 0.2, recovery: 1.8, knockback: 4.2 }
+  special: { damage: 25, range: 2.65, height: 1.15, startup: 0.24, active: 0.2, recovery: 1.8, knockback: 4.2 },
+  chef_grab: { damage: 17, range: 1.35, height: 1.0, startup: 0.22, active: 0.18, recovery: 0.72, knockback: 1.7 },
+  pan_spin: { damage: 20, range: 2.15, height: 1.25, startup: 0.30, active: 0.24, recovery: 0.92, knockback: 2.8 },
+  forced_impact: { damage: 23, range: 1.7, height: 1.0, startup: 0.42, active: 0.16, recovery: 1.12, knockback: 3.8 },
+  belly_burst: { damage: 27, range: 2.35, height: 1.3, startup: 0.38, active: 0.22, recovery: 1.45, knockback: 4.6 },
+  campanian_punch: { damage: 15, range: 1.75, height: 0.85, startup: 0.12, active: 0.14, recovery: 0.48, knockback: 1.8 },
+  grandpa_push: { damage: 18, range: 1.55, height: 1.2, startup: 0.28, active: 0.2, recovery: 0.78, knockback: 3.1 }
 };
 
 export interface ComboState {
@@ -87,9 +93,9 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
   const rawDamage = Math.round(profile.damage * safeMultiplier * damageScale);
   const appliedDamage = guarded ? Math.max(1, rawDamage) : rawDamage;
   defender.health = Math.max(0, Math.min(100, defender.health - appliedDamage));
-  defender.stun = guarded ? 0.06 : kind === 'special' ? 0.7 : kind === 'kick' ? 0.32 : 0.2;
+  defender.stun = guarded ? 0.06 : ['special', 'belly_burst', 'forced_impact'].includes(kind) ? 0.7 : ['kick', 'pan_spin', 'grandpa_push'].includes(kind) ? 0.32 : 0.2;
   defender.knockback = profile.knockback * attacker.facing * (guarded ? 0.16 : 1);
-  if (guarded) defender.guardMeter = Math.max(0, defender.guardMeter - (kind === 'special' ? 42 : kind === 'kick' ? 24 : 14));
+  if (guarded) defender.guardMeter = Math.max(0, defender.guardMeter - (['special', 'belly_burst'].includes(kind) ? 42 : ['kick', 'pan_spin', 'forced_impact'].includes(kind) ? 24 : 14));
   defender.invulnerable = 0.28;
   attacker.cooldown = profile.startup + profile.active + profile.recovery;
   return true;
@@ -164,7 +170,7 @@ export function resolveFighterOverlap(a: FighterState, b: FighterState, minimumD
 
 export function chargeSuperMeter(current: number, kind: AttackKind): number {
   const safe = Number.isFinite(current) ? Math.max(0, Math.min(100, current)) : 0;
-  const gain = kind === 'punch' ? 22 : kind === 'kick' ? 34 : 0;
+  const gain = ['punch', 'campanian_punch'].includes(kind) ? 22 : ['kick', 'pan_spin'].includes(kind) ? 34 : 0;
   return Math.min(100, safe + gain);
 }
 
