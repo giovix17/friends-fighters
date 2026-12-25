@@ -325,6 +325,13 @@ function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) 
   const entry = loadedCharacters.find((item) => item.source === (name === 'giovanni' ? playerVisual.root : cpuVisual.root));
   if (!entry) return;
   const requestedClip = clip === 'Special' || clip === 'Super' ? (entry.actions.has('Super') ? 'Super' : 'Special') : clip;
+  // Giovanni's pan is a signature-attack prop, never part of his neutral combat silhouette.
+  if (name === 'giovanni') {
+    const showPan = requestedClip === 'Special' || requestedClip === 'Super';
+    entry.model.traverse((object) => {
+      if (object.name === 'Ragù pan bowl' || object.name === 'Ragù pan handle') object.visible = showPan;
+    });
+  }
   if ((requestedClip === 'Idle' || requestedClip === 'Walk') && entry.currentClip !== 'Idle' && entry.currentClip !== 'Walk' && entry.actions.get(entry.currentClip)?.isRunning()) return;
   if (entry.currentClip === requestedClip) return;
   const next = entry.actions.get(requestedClip);
@@ -354,6 +361,9 @@ async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Pr
   try {
     const asset = await loadCharacter(id);
     const modelRoot = asset.root;
+    if (id === 'giovanni') modelRoot.traverse((object) => {
+      if (object.name === 'Ragù pan bowl' || object.name === 'Ragù pan handle') object.visible = false;
+    });
     modelRoot.position.copy(placeholder.position);
     modelRoot.rotation.copy(placeholder.rotation);
     modelRoot.scale.set(1, 1, 1);
