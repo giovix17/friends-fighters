@@ -8,7 +8,7 @@ test('boots the 2.5D sprite arena and exposes working round controls', async ({ 
   const spriteAssetResponses: number[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('response', response => {
-    if (/\\/assets\\/sprites\\/(?:giovanni|big-antonio)\\/(?:idle|walk|punch|kick|special|hit|knockdown|victory)\\.svg$/.test(response.url())) spriteAssetResponses.push(response.status());
+    if (response.url().includes('/assets/sprites/') && response.url().endsWith('.svg')) spriteAssetResponses.push(response.status());
   });
   page.on('console', message => {
     const text = message.text();
