@@ -5,46 +5,62 @@
       "id": "giovanni",
       "displayName": "Giovanni",
       "model": "/assets/giovanni.glb",
-      "rig": "Blender armature skin",
-      "animations": [
-        "Idle",
-        "Walk",
-        "Punch",
-        "Kick",
-        "Special",
-        "Hit",
-        "Victory"
+      "targetHeightMeters": 1.72,
+      "meshCount": 23,
+      "triangles": 23214,
+      "costumes": [
+        "barba_lunga",
+        "casual",
+        "chef",
+        "streetwear"
       ],
-      "status": "legacy-glb-awaiting-regeneration",
-      "notes": "Modello 3D stilizzato riggato, con animazioni di combattimento, outfit da chef, barba scura, occhiali ed elementi distintivi. La somiglianza facciale fotografica richiede riferimenti visivi dedicati."
+      "animations": [
+        "Hit",
+        "Idle",
+        "Kick",
+        "Punch",
+        "Special",
+        "Super",
+        "Victory",
+        "Walk"
+      ],
+      "morphTargets": [
+        "Angry",
+        "Hit",
+        "Neutral",
+        "Smirk"
+      ],
+      "status": "generated-glb"
     },
     {
       "id": "big-antonio",
       "displayName": "Big Antonio",
       "model": "/assets/big-antonio.glb",
-      "rig": "Blender armature skin",
-      "animations": [
-        "Idle",
-        "Walk",
-        "Punch",
-        "Kick",
-        "Special",
-        "Hit",
-        "Victory"
+      "targetHeightMeters": 1.8,
+      "meshCount": 24,
+      "triangles": 25020,
+      "costumes": [
+        "chef",
+        "classico",
+        "vacanza"
       ],
-      "status": "legacy-glb-awaiting-regeneration",
-      "notes": "Modello 3D stilizzato riggato, con animazioni di combattimento, corporatura robusta, polo bordeaux, bretelle, barba bianca e occhiali blu. La somiglianza facciale fotografica richiede riferimenti visivi dedicati."
+      "animations": [
+        "Hit",
+        "Idle",
+        "Kick",
+        "Punch",
+        "Special",
+        "Super",
+        "Victory",
+        "Walk"
+      ],
+      "morphTargets": [
+        "Angry",
+        "Hit",
+        "Laugh",
+        "Neutral"
+      ],
+      "status": "generated-glb"
     }
-  ],
-  "pipeline": {
-    "status": "pending-regeneration",
-    "generator": "tools/blender/build_characters.py",
-    "inspector": "tools/blender/inspect_glb.py",
-    "renderScript": "tools/blender/render_character_views.py",
-    "webBudget": {
-      "maxMeshNodes": 30,
-      "maxTriangles": 30000
-    },
-    "note": "Le GLB committati non sono ancora stati rigenerati dalla pipeline aggiornata: le statistiche effettive verranno scritte da inspect_glb.py solo dopo un run riuscito di build-characters.yml."
-  }
+  ]
 }
