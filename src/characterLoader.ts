@@ -111,7 +111,9 @@ function createFallbackTexture(id: CharacterId, pose: SpritePose, costume: strin
 
 export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, costume: string): string[] {
   return [
+    `/assets/sprites/${id}/${costume}/${pose}.svg`,
     `/assets/sprites/${id}/${costume}/${pose}.png`,
+    `/assets/sprites/${id}/${pose}.svg`,
     `/assets/sprites/${id}/${pose}.png`
   ];
 }
