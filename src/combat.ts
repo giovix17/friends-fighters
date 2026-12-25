@@ -123,13 +123,30 @@ export function jumpFighter(fighter: FighterState): void {
 }
 
 export function resolveFighterOverlap(a: FighterState, b: FighterState, minimumDistance = 0.92): void {
+  minimumDistance = Number.isFinite(minimumDistance) ? Math.max(0, Math.min(10.8, minimumDistance)) : 0.92;
   const delta = b.x - a.x;
   const distance = Math.abs(delta);
   if (distance >= minimumDistance) return;
   const direction = delta === 0 ? 1 : Math.sign(delta);
-  const correction = (minimumDistance - distance) / 2;
-  a.x = Math.max(-5.4, Math.min(5.4, a.x - direction * correction));
-  b.x = Math.max(-5.4, Math.min(5.4, b.x + direction * correction));
+  const lowIsA = a.x <= b.x;
+  let low = Math.min(a.x, b.x);
+  let high = Math.max(a.x, b.x);
+  const gap = minimumDistance - distance;
+  const leftRoom = low + 5.4;
+  const rightRoom = 5.4 - high;
+  let leftShift = Math.min(gap / 2, leftRoom);
+  let rightShift = Math.min(gap - leftShift, rightRoom);
+  let remainder = gap - leftShift - rightShift;
+  if (remainder > 0) {
+    const extraLeft = Math.min(remainder, leftRoom - leftShift);
+    leftShift += extraLeft;
+    remainder -= extraLeft;
+    rightShift += Math.min(remainder, rightRoom - rightShift);
+  }
+  low -= leftShift;
+  high += rightShift;
+  if (lowIsA) { a.x = low; b.x = high; }
+  else { b.x = low; a.x = high; }
   a.facing = direction as 1 | -1;
   b.facing = (-direction) as 1 | -1;
 }
