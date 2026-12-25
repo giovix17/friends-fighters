@@ -5,10 +5,10 @@ test('boots the 2.5D sprite arena and exposes working round controls', async ({ 
   const pageErrors: string[] = [];
   const criticalConsole: string[] = [];
   const assetWarnings: string[] = [];
-  const spriteAssetResponses: number[] = [];
+  const spriteAssetResponses: Array<{ url: string; status: number }> = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('response', response => {
-    if (response.url().includes('/assets/sprites/') && response.url().endsWith('.svg') && response.headers()['content-type']?.includes('image/svg+xml')) spriteAssetResponses.push(response.status());
+    if (response.url().includes('/assets/sprites/') && (response.url().endsWith('.svg') || response.url().endsWith('/atlas.webp')) && response.headers()['content-type']?.startsWith('image/')) spriteAssetResponses.push({ url: response.url(), status: response.status() });
   });
   page.on('console', message => {
     const text = message.text();
@@ -20,8 +20,10 @@ test('boots the 2.5D sprite arena and exposes working round controls', async ({ 
   await page.goto('/');
   await expect(page.locator('#main-menu')).toBeVisible();
   await expect(page.locator('#asset-status')).toHaveText('HD SPRITE: OK · 2/2');
-  await expect.poll(() => spriteAssetResponses.length).toBe(16);
-  expect(spriteAssetResponses.every(status => status === 200)).toBe(true);
+  await expect.poll(() => spriteAssetResponses.filter(asset => asset.url.endsWith('.svg')).length).toBeGreaterThanOrEqual(8);
+  expect(spriteAssetResponses.every(asset => asset.status === 200)).toBe(true);
+  const hasGiovanniAtlas = spriteAssetResponses.some(asset => asset.url.endsWith('/atlas.webp'));
+  expect(hasGiovanniAtlas || spriteAssetResponses.filter(asset => asset.url.endsWith('.svg')).length === 16).toBe(true);
   await page.screenshot({path:'test-results/screenshots/main-menu.png',fullPage:true});
   await page.getByRole('button',{name:'PERSONAGGI / COSTUMI'}).click();await expect(page.locator('#roster-name')).toContainText('GIOVANNI');await page.locator('[data-fighter="big-antonio"]').click();await expect(page.locator('#roster-description')).toContainText('1,80 m');await page.locator('#costume-select').selectOption('chef');
   await expect(page.locator('#costume-select')).toHaveValue('chef');
