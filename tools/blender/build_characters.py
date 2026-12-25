@@ -267,7 +267,7 @@ def build(kind):
                           (cx-sx,cy-sy,cz+sz),(cx+sx,cy-sy,cz+sz),(cx+sx,cy+sy,cz+sz),(cx-sx,cy+sy,cz+sz)])
             for face in ((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)):
                 faces.append(tuple(base+k for k in face)); face_mats.append(mi)
-        mesh=bpy.data.meshes.new(name+' multi-material outfit'); mesh.from_pydata(verts,[],faces)
+        mesh=bpy.data.meshes.new('costume_'+name); mesh.from_pydata(verts,[],faces)
         for material in materials: mesh.materials.append(material)
         obj=bpy.data.objects.new('costume_'+name,mesh); bpy.context.collection.objects.link(obj)
         for poly,mi in zip(mesh.polygons,face_mats): poly.material_index=mi
