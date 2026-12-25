@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKS, canGuardAgainst, getHealthRatio, getWhiffRecovery, isFighterDefeated, sanitizeDelta, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
+import { ATTACKS, canGuardAgainst, getHealthRatio, getWhiffRecovery, isFighterDefeated, sanitizeDelta, sanitizeFighterState, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
 
 describe('character signature move profiles', () => {
   it('defines distinct chef and Big Antonio attacks with tuned combat properties', () => {
@@ -344,5 +344,47 @@ describe('combat regression matrix', () => {
   it('allows guard meter to regenerate after guard release', () => {
     const a = createFighter(0, 1); a.guarding = false; a.guardMeter = 40;
     tickFighter(a, 0.5); expect(a.guardMeter).toBeGreaterThan(40);
+  });
+});
+
+
+describe('fighter state integrity', () => {
+  it('repairs non-finite numeric state before movement', () => {
+    const fighter = createFighter(0, 1);
+    fighter.x = Number.NaN; fighter.health = Number.POSITIVE_INFINITY;
+    fighter.guardMeter = Number.NaN; fighter.knockback = Number.NaN;
+    sanitizeFighterState(fighter);
+    expect(fighter.x).toBe(0); expect(fighter.health).toBe(0);
+    expect(fighter.guardMeter).toBe(0); expect(fighter.knockback).toBe(0);
+  });
+  it('clamps impossible health, position and guard values', () => {
+    const fighter = createFighter(0, 1);
+    fighter.health = 120; fighter.x = 99; fighter.z = -4; fighter.guardMeter = 130;
+    sanitizeFighterState(fighter);
+    expect(fighter.health).toBe(100); expect(fighter.x).toBe(5.4);
+    expect(fighter.z).toBe(0); expect(fighter.guardMeter).toBe(100);
+  });
+  it('repairs invalid facing and negative timers', () => {
+    const fighter = createFighter(0, 1);
+    fighter.facing = 0 as 1; fighter.cooldown = -2; fighter.stun = Number.NaN;
+    sanitizeFighterState(fighter);
+    expect(fighter.facing).toBe(1); expect(fighter.cooldown).toBe(0); expect(fighter.stun).toBe(0);
+  });
+  it('repairs corrupted coordinates before overlap resolution', () => {
+    const a = createFighter(0, 1), b = createFighter(0.2, -1);
+    a.x = Number.NaN; resolveFighterOverlap(a, b);
+    expect(Number.isFinite(a.x)).toBe(true); expect(Number.isFinite(b.x)).toBe(true);
+  });
+  it('repairs invalid fighter state before ticking', () => {
+    const fighter = createFighter(0, 1);
+    fighter.guardMeter = Number.NaN; fighter.cooldown = Number.NaN;
+    tickFighter(fighter, 0.016);
+    expect(Number.isFinite(fighter.guardMeter)).toBe(true);
+    expect(Number.isFinite(fighter.cooldown)).toBe(true);
+  });
+  it('repairs invalid fighter state before movement', () => {
+    const fighter = createFighter(0, 1);
+    fighter.x = Number.NaN; moveFighter(fighter, 1, 0.1);
+    expect(fighter.x).toBeCloseTo(0.42);
   });
 });
