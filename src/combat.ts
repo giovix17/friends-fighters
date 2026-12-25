@@ -102,7 +102,7 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
 }
 
 export function tickFighter(fighter: FighterState, delta: number): void {
-  delta = sanitizeDelta(delta, 0.1);
+  delta = sanitizeDelta(delta, 1);
   fighter.cooldown = Math.max(0, fighter.cooldown - delta);
   fighter.stun = Math.max(0, fighter.stun - delta);
   fighter.invulnerable = Math.max(0, fighter.invulnerable - delta);
