@@ -365,6 +365,7 @@ void loadFinalCharacter('/assets/big-antonio.glb', cpuVisual.root);
 
 const keys = new Set<string>();
 const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
+const signatureEffects: Array<{ group: THREE.Group; life: number; duration: number; kind: 'chef' | 'belly' }> = [];
 let audioContext: AudioContext | null = null;
 
 function playImpact(kind: AttackKind) {
@@ -402,6 +403,46 @@ function spawnImpact(x: number, y: number, z: number, kind: AttackKind) {
   mesh.rotation.y = Math.PI / 2;
   scene.add(mesh);
   impactEffects.push({ mesh, life: kind === 'special' ? 0.42 : 0.25 });
+}
+
+function spawnSignatureEffect(x: number, z: number, kind: 'chef' | 'belly') {
+  const group = new THREE.Group();
+  group.position.set(x, 0.95, z);
+  if (kind === 'chef') {
+    // Giovanni's Ragù Esplosivo: a spinning steel pan surrounded by hot sauce sparks.
+    const panMat = new THREE.MeshStandardMaterial({ color: '#aeb8c2', metalness: 0.82, roughness: 0.24, emissive: '#7a260c', emissiveIntensity: 0.45 });
+    const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.58, 0.10, 32), panMat);
+    pan.castShadow = true;
+    group.add(pan);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.075, 0.12), panMat);
+    handle.position.set(0.62, 0, 0);
+    group.add(handle);
+    const sauce = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.075, 8, 28), new THREE.MeshBasicMaterial({ color: '#ff5a20', transparent: true, opacity: 0.95 }));
+    sauce.position.y = 0.12;
+    group.add(sauce);
+    for (let i = 0; i < 8; i++) {
+      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshBasicMaterial({ color: i % 2 ? '#ffd36a' : '#ff5529' }));
+      const a = i / 8 * Math.PI * 2;
+      spark.position.set(Math.cos(a) * 0.72, 0.12 + (i % 2) * 0.12, Math.sin(a) * 0.72);
+      group.add(spark);
+    }
+  } else {
+    // Big Antonio's Pancia Devastante: concentric shockwaves radiate from his belly.
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.62 + i * 0.18, 0.055, 8, 40),
+        new THREE.MeshBasicMaterial({ color: i === 1 ? '#ffd17a' : '#ff713f', transparent: true, opacity: 0.9 - i * 0.18 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.18 + i * 0.035;
+      group.add(ring);
+    }
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 16), new THREE.MeshBasicMaterial({ color: '#ff9b50', transparent: true, opacity: 0.22 }));
+    core.scale.set(1.35, 0.8, 0.55);
+    group.add(core);
+  }
+  scene.add(group);
+  signatureEffects.push({ group, life: 0.85, duration: 0.85, kind });
 }
 let elapsed = 0;
 let remaining = 60;
@@ -471,6 +512,7 @@ function attack(kind: AttackKind) {
     playerVisual.body.rotation.z = kind === 'kick' ? -0.42 * player.facing : kind === 'special' ? -0.3 * player.facing : -0.18 * player.facing;
     playImpact(kind);
     spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
+    if (kind === 'special') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'chef');
   } else if (player.cooldown <= 0) {
     announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
     player.cooldown = 0.18;
@@ -608,6 +650,7 @@ function animate() {
             playerVisual.body.rotation.z = 0.2 * cpu.facing;
             playerVisual.arms[0].rotation.x = -0.45; cameraShake = cpuMove === 'special' ? 0.3 : 0.14;
             playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
+            if (cpuMove === 'special') spawnSignatureEffect(cpu.x + cpu.facing * 1.1, -0.15, 'belly');
           } else {
             // A whiff still has recovery, so jumping away cannot bait an endless attack loop.
             cpu.cooldown = cpuMove === 'special' ? 1.35 : 0.48;
@@ -649,6 +692,32 @@ function animate() {
     if (elapsed > messageUntil && !ended && !paused) message.classList.remove('visible');
   }
   if (!paused && comboStatus.textContent && elapsed > comboStatusUntil) comboStatus.textContent = '';
+  for (let i = signatureEffects.length - 1; i >= 0; i--) {
+    if (paused) break;
+    const effect = signatureEffects[i];
+    effect.life -= delta;
+    const progress = 1 - Math.max(0, effect.life) / effect.duration;
+    const pulse = effect.kind === 'chef' ? 1 + progress * 0.9 : 0.75 + progress * 1.65;
+    effect.group.scale.setScalar(pulse);
+    effect.group.rotation.y += delta * (effect.kind === 'chef' ? 13 : 2.2);
+    effect.group.position.y = 0.85 + Math.sin(progress * Math.PI) * 0.42;
+    effect.group.traverse((object) => {
+      if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshBasicMaterial) {
+        object.material.opacity = Math.max(0, 0.9 * (1 - progress));
+      }
+    });
+    if (effect.life <= 0) {
+      scene.remove(effect.group);
+      effect.group.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+          else object.material.dispose();
+        }
+      });
+      signatureEffects.splice(i, 1);
+    }
+  }
   for (let i = impactEffects.length - 1; i >= 0; i--) {
     if (paused) break;
     const effect = impactEffects[i];
