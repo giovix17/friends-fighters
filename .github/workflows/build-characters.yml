@@ -19,11 +19,22 @@ jobs:
           sudo apt-get install -y blender
       - name: Generate rigged characters and animations
         run: blender --background --python tools/blender/build_characters.py
-      - name: Validate generated GLB files
+      - name: Diagnose and validate generated GLB files
         run: |
+          echo 'Repository root:'; pwd
+          echo 'Exported GLB candidates:'; find . -type f -name '*.glb' -printf '%p %s bytes\\n' || true
+          echo 'Expected assets directory:'; ls -la public/assets || true
           test -s public/assets/giovanni.glb
           test -s public/assets/big-antonio.glb
           file public/assets/giovanni.glb public/assets/big-antonio.glb
+          python3 - <<'PY'
+          import json, struct
+          for path in ('public/assets/giovanni.glb','public/assets/big-antonio.glb'):
+              data=open(path,'rb').read()
+              magic,version,length=struct.unpack('<4sII',data[:12])
+              assert magic==b'glTF' and version==2 and length==len(data), (path,magic,version,length,len(data))
+              print(path, 'valid GLB v2', len(data), 'bytes')
+          PY
       - name: Commit generated production assets
         run: |
           git config user.name "github-actions[bot]"
