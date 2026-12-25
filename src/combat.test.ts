@@ -59,6 +59,28 @@ describe('combat rules', () => {
     expect(b.health).toBe(0);
   });
 
+  it('clamps damage multipliers and never lets health exceed its maximum', () => {
+    const a = createFighter(0, 1);
+    const b = createFighter(1, -1);
+    b.health = 95;
+    expect(applyAttack(a, b, 'punch', -10)).toBe(true);
+    expect(b.health).toBe(95);
+    a.cooldown = 0;
+    b.invulnerable = 0;
+    expect(applyAttack(a, b, 'punch', Number.POSITIVE_INFINITY)).toBe(true);
+    expect(b.health).toBe(87);
+  });
+
+  it('ignores invalid and negative time deltas without corrupting fighter state', () => {
+    const fighter = createFighter(0, 1);
+    fighter.cooldown = 0.5;
+    moveFighter(fighter, Number.NaN, 1);
+    tickFighter(fighter, Number.NaN);
+    tickFighter(fighter, -1);
+    expect(fighter.x).toBe(0);
+    expect(fighter.cooldown).toBe(0.5);
+  });
+
   it('keeps fighters from occupying the same horizontal space', () => {
     const a = createFighter(0, 1);
     const b = createFighter(0.2, -1);
