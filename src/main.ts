@@ -172,6 +172,7 @@ const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
 let audioContext: AudioContext | null = null;
 
 function playImpact(kind: AttackKind) {
+  if (muted) return;
   try {
     audioContext ??= new AudioContext();
     if (audioContext.state === 'suspended') void audioContext.resume();
@@ -209,13 +210,25 @@ function spawnImpact(x: number, y: number, z: number, kind: AttackKind) {
 let elapsed = 0;
 let remaining = 60;
 let ended = false;
+let paused = false;
+let muted = false;
+let matchFinished = false;
+let roundNumber = 1;
+let playerRounds = 0;
+let cpuRounds = 0;
 let messageUntil = 2.2;
+let lastFrameTime = performance.now() / 1000;
 let lastCpuAttack = 0;
 let cpuAttackCount = 0;
 const combo = createComboState();
 const message = document.querySelector<HTMLDivElement>('#round-message')!;
 const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
 const restart = document.querySelector<HTMLButtonElement>('#restart')!;
+const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
+const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
+const comboStatus = document.querySelector<HTMLDivElement>('#combo-status')!;
+const roundNumberLabel = document.querySelector<HTMLElement>('#round-number')!;
+const scoreLine = document.querySelector<HTMLElement>('#score-line')!;
 const databaseStatus = document.querySelector<HTMLDivElement>('#database-status');
 
 async function checkDatabase() {
@@ -249,9 +262,10 @@ function updateHealth(id: string, textId: string, fighter: FighterState) {
   bar.classList.toggle('critical', fighter.health <= 30);
 }
 function attack(kind: AttackKind) {
-  if (ended) return;
+  if (ended || paused) return;
   const multiplier = canHit(player, cpu, kind) ? registerComboInput(combo, kind, elapsed) : 1;
   if (applyAttack(player, cpu, kind, multiplier)) {
+    comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
     announce(kind === 'special' ? 'CHEF’S KISS!' : kind === 'kick' ? 'CALCIO!' : 'COLPO!', 'Attacco a segno', 0.55);
     cpuVisual.body.rotation.z = -0.22 * player.facing;
     playerVisual.body.rotation.z = kind === 'kick' ? -0.42 * player.facing : kind === 'special' ? -0.3 * player.facing : -0.18 * player.facing;
@@ -262,17 +276,47 @@ function attack(kind: AttackKind) {
     player.cooldown = 0.18;
   }
 }
-function reset() {
+function resetRound() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
-  remaining = 60; elapsed = 0; ended = false; lastCpuAttack = 0; cpuAttackCount = 0; Object.assign(combo, createComboState());
-  playerVisual.root.position.set(player.x, 0, 0);
-  cpuVisual.root.position.set(cpu.x, 0, 0);
-  announce('FIGHT', 'Che vinca il migliore', 2);
+  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; Object.assign(combo, createComboState());
+  roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
+  scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
+  comboStatus.textContent = '';
+  pauseButton.textContent = 'Ⅱ';
+  pauseButton.setAttribute('aria-label', 'Metti in pausa');
+  playerVisual.root.position.set(player.x, 0, 0.45);
+  cpuVisual.root.position.set(cpu.x, 0, -0.15);
+  announce('FIGHT', `ROUND ${roundNumber} · AL MEGLIO DI TRE`, 2);
   updateHealth('#player-health', '#player-health-text', player);
   updateHealth('#cpu-health', '#cpu-health-text', cpu);
 }
-restart.addEventListener('click', reset);
+function resetMatch() {
+  roundNumber = 1; playerRounds = 0; cpuRounds = 0;
+  resetRound();
+}
+function nextRound() {
+  if (matchFinished) { resetMatch(); return; }
+  roundNumber = Math.min(3, roundNumber + 1);
+  resetRound();
+}
+function togglePause() {
+  if (ended) return;
+  paused = !paused;
+  keys.clear();
+  pauseButton.textContent = paused ? '▶' : 'Ⅱ';
+  pauseButton.setAttribute('aria-label', paused ? 'Riprendi partita' : 'Metti in pausa');
+  if (paused) announce('PAUSA', 'Premi P o ▶ per riprendere', 999);
+  else announce('FIGHT', 'La partita continua', 0.8);
+}
+function toggleSound() {
+  muted = !muted;
+  soundButton.textContent = muted ? '♫̸' : '♫';
+  soundButton.setAttribute('aria-label', muted ? 'Attiva audio' : 'Disattiva audio');
+}
+restart.addEventListener('click', resetMatch);
+pauseButton.addEventListener('click', togglePause);
+soundButton.addEventListener('click', toggleSound);
 
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
@@ -283,7 +327,9 @@ window.addEventListener('keydown', (event) => {
   if (key === 'k') attack('kick');
   if (key === 'l') attack('special');
   if (key === 'w' || key === 'arrowup') jumpFighter(player);
-  if (key === 'r') reset();
+  if (key === 'r') { if (ended) nextRound(); else resetMatch(); }
+  if (key === 'p' || key === 'escape') togglePause();
+  if (key === 'm') toggleSound();
 });
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
@@ -293,6 +339,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
     if (key === 'j') attack('punch');
     else if (key === 'k') attack('kick');
     else if (key === 'l') attack('special');
+    else if (key === 'w') jumpFighter(player);
     else keys.add(key);
   });
   for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, () => keys.delete(key));
@@ -301,16 +348,16 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now() / 1000;
-  const delta = Math.min(0.04, Math.max(0, now - (animate as unknown as { last?: number }).last! || 0.016));
-  (animate as unknown as { last: number }).last = now;
-  elapsed += delta;
-  for (const mixer of characterMixers) mixer.update(delta);
+  const delta = Math.min(0.04, Math.max(0, now - lastFrameTime));
+  lastFrameTime = now;
+  if (!paused) elapsed += delta;
+  for (const mixer of characterMixers) if (!paused) mixer.update(delta);
   for (const character of loadedCharacters) {
     character.model.position.copy(character.source.position);
     character.model.rotation.copy(character.source.rotation);
     character.model.scale.copy(character.source.scale);
   }
-  if (!ended) {
+  if (!ended && !paused) {
     remaining = Math.max(0, remaining - delta);
     moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta);
     tickFighter(player, delta); tickFighter(cpu, delta);
@@ -338,9 +385,13 @@ function animate() {
     if (remaining <= 0 || player.health <= 0 || cpu.health <= 0) {
       ended = true;
       const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? 'GIOVANNI VINCE!' : 'BIG ANTONIO VINCE!';
-      announce(winner, 'Premi R per un nuovo round', 999);
+      if (player.health > cpu.health) playerRounds++;
+      else if (cpu.health > player.health) cpuRounds++;
+      scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
+      matchFinished = playerRounds === 2 || cpuRounds === 2 || roundNumber >= 3;
+      announce(matchFinished ? (playerRounds > cpuRounds ? 'MATCH VINTO!' : cpuRounds > playerRounds ? 'BIG ANTONIO VINCE IL MATCH!' : 'MATCH IN PARITÀ') : winner, matchFinished ? 'Premi R o NUOVO MATCH per ricominciare' : 'Premi R per il round successivo', 999);
     }
-    if (elapsed > messageUntil && !ended) message.classList.remove('visible');
+    if (elapsed > messageUntil && !ended && !paused) message.classList.remove('visible');
   }
   for (let i = impactEffects.length - 1; i >= 0; i--) {
     const effect = impactEffects[i];
