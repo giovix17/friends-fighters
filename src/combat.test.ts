@@ -101,6 +101,15 @@ describe('combat rules', () => {
     expect(b.facing).toBe(-1);
   });
 
+  it('resolves fighter overlap without trapping both fighters at an arena edge', () => {
+    const a = createFighter(-5.4, 1);
+    const b = createFighter(-5.3, -1);
+    resolveFighterOverlap(a, b);
+    expect(Math.abs(b.x - a.x)).toBeCloseTo(0.92);
+    expect(a.x).toBeGreaterThanOrEqual(-5.4);
+    expect(b.x).toBeLessThanOrEqual(5.4);
+  });
+
   it('recognizes the signature punch-kick-special combo', () => {
     const combo = createComboState();
     expect(registerComboInput(combo, 'punch', 0)).toBe(1);
