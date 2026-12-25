@@ -15,10 +15,17 @@ describe('2.5D fighter sprite pipeline', () => {
     expect(paths.every((path) => !path.endsWith('.glb'))).toBe(true);
   });
 
+  it('prioritizes the nine authored WebP poses for Albi-Sani', () => {
+    for (const pose of SPRITE_POSES) {
+      expect(getSpriteAssetCandidates('albi-sani', pose, 'classico')[0])
+        .toBe(`/assets/sprites/albi-sani/${pose}.webp`);
+    }
+  });
+
   it('provides nine pose textures for every fighter', () => {
     for (const id of ['giovanni', 'big-antonio', 'albi-sani'] as CharacterId[]) {
       for (const pose of SPRITE_POSES) {
-        expect(getSpriteAssetCandidates(id, pose, 'classico')).toHaveLength(4);
+        expect(getSpriteAssetCandidates(id, pose, 'classico').length).toBeGreaterThanOrEqual(4);
       }
     }
   });

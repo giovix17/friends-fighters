@@ -115,6 +115,7 @@ function createFallbackTexture(id: CharacterId, pose: SpritePose, costume: strin
 
 export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, costume: string): string[] {
   return [
+    ...(id === 'albi-sani' ? [`/assets/sprites/albi-sani/${pose}.webp`] : []),
     `/assets/sprites/${id}/${costume}/${pose}.svg`,
     `/assets/sprites/${id}/${costume}/${pose}.png`,
     `/assets/sprites/${id}/${pose}.svg`,
@@ -192,7 +193,10 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   sprite.name = `hd_sprite_${id}`;
   sprite.center.set(0.5, 0);
   const height = id === 'giovanni' ? 3.05 : 3.15;
-  sprite.scale.set(height * (id === 'giovanni' ? 0.75 : 0.78), height, 1);
+  // Albi-Sani assets use square 512×512 transparent canvases; the artwork is
+  // vertically framed inside them, so retain the same billboard aspect as peers.
+  const widthRatio = id === 'albi-sani' ? 0.78 : id === 'giovanni' ? 0.75 : 0.78;
+  sprite.scale.set(height * widthRatio, height, 1);
   sprite.position.y = 0;
   root.add(sprite);
   let currentPose: SpritePose = 'idle';
