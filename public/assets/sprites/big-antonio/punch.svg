@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="768" viewBox="0 0 512 768">
+ <defs>
+  <linearGradient id="cloth" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#792d3b"/><stop offset=".55" stop-color="#792d3b"/><stop offset="1" stop-color="#4d1e2b"/></linearGradient>
+  <linearGradient id="skin" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f0c09d"/><stop offset="1" stop-color="#d6a17d"/></linearGradient>
+  <linearGradient id="metal" x1="0" x2="1"><stop stop-color="#eef4fa"/><stop offset=".5" stop-color="#7f8d9d"/><stop offset="1" stop-color="#d9e0e8"/></linearGradient>
+  <filter id="soft"><feGaussianBlur stdDeviation="9"/></filter>
+ </defs>
+ <ellipse cx="256" cy="728" rx="140" ry="18" fill="#000" opacity=".25" filter="url(#soft)"/>
+ <g transform="">
+  
+  <path d="M222 575 Q205 650 196 700" fill="none" stroke="#202a3b" stroke-width="75" stroke-linecap="round"/>
+  <path d="M290 575 Q310 650 320 700" fill="none" stroke="#202a3b" stroke-width="75" stroke-linecap="round"/>
+  <path d="M155 705 Q195 688 235 708 L238 733 Q190 748 144 731Z M280 708 Q325 690 365 710 L372 734 Q325 748 278 731Z" fill="#f3f1ec" stroke="#252932" stroke-width="8"/>
+  <path d="M184 390 Q125 365 70 345" fill="none" stroke="url(#skin)" stroke-width="62" stroke-linecap="round"/>
+  <path d="M328 390 Q400 365 470 345" fill="none" stroke="url(#skin)" stroke-width="62" stroke-linecap="round"/>
+  <path d="M175 385 Q256 335 337 385 L320 580 Q256 610 192 580Z" fill="url(#cloth)" stroke="#242832" stroke-width="9"/>
+  <path d="M208 368 L224 565 M304 368 L288 565" stroke="#b89b69" stroke-width="18" stroke-linecap="round"/><path d="M204 560 Q256 585 308 560" stroke="#20232b" stroke-width="22" fill="none"/>
+  <path d="M185 390 Q256 340 327 390" fill="none" stroke="#b89b69" stroke-width="8" opacity=".8"/>
+  <path d="M256 340 Q256 320 256 302" stroke="#d6a17d" stroke-width="48" stroke-linecap="round"/>
+  <ellipse cx="256" cy="255" rx="82" ry="88" fill="url(#skin)" stroke="#30231f" stroke-width="7"/>
+  <path d="M177 245 Q180 330 256 344 Q333 330 335 245 Q311 297 256 301 Q201 297 177 245Z" fill="#e5e2dc"/><path d="M181 205 Q185 154 256 155 Q327 154 331 205" fill="none" stroke="#e5e2dc" stroke-width="23" stroke-linecap="round"/>
+  <g stroke="#1b2028" stroke-width="9" fill="#9cc5dc" fill-opacity=".28"><rect x="194" y="235" width="53" height="36" rx="5"/><rect x="265" y="235" width="53" height="36" rx="5"/><path d="M247 250 H265"/></g>
+  <path d="M256 258 L250 282" stroke="#9e684f" stroke-width="7" stroke-linecap="round"/>
+  <path d="M239 294 Q256 302 273 294" stroke="#4a2925" stroke-width="7" fill="none" stroke-linecap="round"/>
+  
+  <path d="M160 392 Q120 410 105 500" fill="none" stroke="#792d3b" stroke-width="72" stroke-linecap="round"/>
+  <path d="M352 392 Q392 410 407 500" fill="none" stroke="#792d3b" stroke-width="72" stroke-linecap="round"/>
+  
+ </g>
+ </svg>
