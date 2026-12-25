@@ -20,6 +20,16 @@ describe('combat rules', () => {
     expect(canHit(a, b, 'punch')).toBe(false);
   });
 
+
+  it('does not allow a defeated fighter to attack', () => {
+    const a = createFighter(0, 1);
+    const b = createFighter(1, -1);
+    a.health = 0;
+    expect(canHit(a, b, 'punch')).toBe(false);
+    expect(applyAttack(a, b, 'punch')).toBe(false);
+    expect(b.health).toBe(100);
+  });
+
   it('applies damage, knockback, hit stun and recovery', () => {
     const a = createFighter(0, 1);
     const b = createFighter(1, -1);
