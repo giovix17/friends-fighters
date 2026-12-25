@@ -365,6 +365,8 @@ const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
 const restart = document.querySelector<HTMLButtonElement>('#restart')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
+const guardFill = document.querySelector<HTMLDivElement>('#player-guard')!;
+const guardText = document.querySelector<HTMLElement>('#player-guard-text')!;
 const comboStatus = document.querySelector<HTMLDivElement>('#combo-status')!;
 const roundNumberLabel = document.querySelector<HTMLElement>('#round-number')!;
 const scoreLine = document.querySelector<HTMLElement>('#score-line')!;
@@ -416,6 +418,9 @@ function resetRound() {
   announce('FIGHT', `ROUND ${roundNumber} · AL MEGLIO DI TRE`, 2);
   updateHealth('#player-health', '#player-health-text', player);
   updateHealth('#cpu-health', '#cpu-health-text', cpu);
+  guardFill.style.width = `${player.guardMeter}%`;
+  guardText.textContent = `DIFESA ${Math.round(player.guardMeter)}%`;
+  guardFill.classList.toggle('critical', player.guardMeter < 25);
 }
 function resetMatch() {
   roundNumber = 1; playerRounds = 0; cpuRounds = 0;
@@ -461,6 +466,7 @@ window.addEventListener('keydown', (event) => {
   if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(key)) event.preventDefault();
   keys.add(key);
   if (event.repeat) return;
+  if (key === 's' || key === 'shift') player.guarding = true;
   if (key === 'j') attack('punch');
   if (key === 'k') attack('kick');
   if (key === 'l') attack('special');
@@ -472,7 +478,7 @@ window.addEventListener('keydown', (event) => {
   if (key === '2') setDifficulty('normal');
   if (key === '3') setDifficulty('hard');
 });
-window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
+window.addEventListener('keyup', (event) => { keys.delete(event.key.toLowerCase()); if (event.key.toLowerCase() === 's' || event.key === 'Shift') player.guarding = false; });
 document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
   const key = button.dataset.key!;
   button.addEventListener('pointerdown', (event) => {
@@ -481,9 +487,10 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
     else if (key === 'k') attack('kick');
     else if (key === 'l') attack('special');
     else if (key === 'w') jumpFighter(player);
+    else if (key === 's') player.guarding = true;
     else keys.add(key);
   });
-  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, () => keys.delete(key));
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, () => { keys.delete(key); if (key === 's') player.guarding = false; });
 });
 
 function animate() {
@@ -500,7 +507,8 @@ function animate() {
   }
   if (!ended && !paused) {
     remaining = Math.max(0, remaining - delta);
-    moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta);
+    player.guarding = (keys.has('s') || keys.has('shift')) && player.guardMeter > 0;
+    moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta * (player.guarding ? 0.35 : 1));
     tickFighter(player, delta); tickFighter(cpu, delta);
     resolveFighterOverlap(player, cpu);
     const distance = Math.abs(cpu.x - player.x);
