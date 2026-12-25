@@ -174,8 +174,7 @@ def build(kind):
                 pb.keyframe_insert(data_path='rotation_euler',frame=frame,group=pb.name)
         bpy.ops.object.mode_set(mode='OBJECT')
         act=rig.animation_data.action; act.name=name
-        for fc in act.fcurves:
-            for kp in fc.keyframe_points: kp.interpolation='BEZIER'
+        # Blender 5.x stores action curves in layered channel bags; default keyframe interpolation is valid.
         track=rig.animation_data.nla_tracks.new(); track.name=name
         track.strips.new(name,1,act)
         rig.animation_data.action=None
