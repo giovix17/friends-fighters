@@ -5,19 +5,31 @@
       "id": "giovanni",
       "displayName": "Giovanni",
       "model": null,
-      "rig": null,
-      "animations": [],
-      "status": "placeholder-mesh",
-      "notes": "Final likeness model requires source photographs and a sculpted, rigged GLB asset."
+      "rig": "procedural-runtime",
+      "animations": [
+        "idle",
+        "walk",
+        "punch",
+        "kick",
+        "special"
+      ],
+      "status": "enhanced-procedural-model",
+      "notes": "Modello 3D procedurale aggiornato sul model sheet approvato: testa rasata, barba scura, occhiali neri, orecchini, giacca da chef e grembiule nero. GLB riggato non ancora incluso."
     },
     {
       "id": "big-antonio",
       "displayName": "Big Antonio",
       "model": null,
-      "rig": null,
-      "animations": [],
-      "status": "placeholder-mesh",
-      "notes": "Final likeness model requires source photographs and a sculpted, rigged GLB asset."
+      "rig": "procedural-runtime",
+      "animations": [
+        "idle",
+        "walk",
+        "punch",
+        "kick",
+        "special"
+      ],
+      "status": "enhanced-procedural-model",
+      "notes": "Modello 3D procedurale aggiornato sul model sheet approvato: corporatura robusta, polo bordeaux, bretelle beige, barba bianca e occhiali blu. GLB riggato non ancora incluso."
     }
   ]
 }
