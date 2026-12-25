@@ -376,7 +376,8 @@ function playImpact(kind: AttackKind) {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
     const now = audioContext.currentTime;
-    const isHeavy = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind);\n    const base = isHeavy ? 95 : ['kick', 'grandpa_push'].includes(kind) ? 145 : 210;
+    const isHeavy = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind);
+    const base = isHeavy ? 95 : ['kick', 'grandpa_push'].includes(kind) ? 145 : 210;
     oscillator.type = isHeavy ? 'sawtooth' : 'triangle';
     oscillator.frequency.setValueAtTime(base, now);
     oscillator.frequency.exponentialRampToValueAtTime(42, now + 0.13);
@@ -479,7 +480,10 @@ const scoreLine = document.querySelector<HTMLElement>('#score-line')!;
 const difficultyButton = document.querySelector<HTMLButtonElement>('#difficulty')!;
 
 function announce(title: string, subtitle: string, duration = 1.2) {
-  message.innerHTML = `<span>${title}</span><small>${subtitle}</small>`;
+  const titleNode = message.querySelector('span');
+  const subtitleNode = message.querySelector('small');
+  if (titleNode) titleNode.textContent = title;
+  if (subtitleNode) subtitleNode.textContent = subtitle;
   message.classList.add('visible');
   messageUntil = elapsed + duration;
 }
@@ -507,12 +511,14 @@ function attack(kind: AttackKind) {
     playCharacterAnimation('giovanni', ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
     playerVisual.arms[1].rotation.x = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -1.05 : ['kick', 'grandpa_push'].includes(kind) ? -0.65 : -0.85;
     playerVisual.arms[0].rotation.x = 0.18;
-    const moveNames: Record<AttackKind, string> = { punch: 'PUGNO!', kick: 'CALCIO!', special: 'SUPER CHEF!', chef_grab: 'PRESA DELLO CHEF!', pan_spin: 'PADELLA ROTANTE!', forced_impact: 'IMPATTAMENTO FORZATO!', belly_burst: 'PANCIA D’URTO!', campanian_punch: 'PUGNO CAMPANO!', grandpa_push: 'SPINTA DEL NONNO!' };\n    announce(moveNames[kind], 'Attacco a segno', 0.65);
+    const moveNames: Record<AttackKind, string> = { punch: 'PUGNO!', kick: 'CALCIO!', special: 'SUPER CHEF!', chef_grab: 'PRESA DELLO CHEF!', pan_spin: 'PADELLA ROTANTE!', forced_impact: 'IMPATTAMENTO FORZATO!', belly_burst: 'PANCIA D’URTO!', campanian_punch: 'PUGNO CAMPANO!', grandpa_push: 'SPINTA DEL NONNO!' };
+    announce(moveNames[kind], 'Attacco a segno', 0.65);
     cpuVisual.body.rotation.z = -0.22 * player.facing;
     playerVisual.body.rotation.z = ['kick', 'grandpa_push'].includes(kind) ? -0.42 * player.facing : ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -0.3 * player.facing : -0.18 * player.facing;
     playImpact(kind);
     spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
-    if (kind === 'special' || kind === 'pan_spin') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'chef');\n    if (kind === 'forced_impact') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'belly');
+    if (kind === 'special' || kind === 'pan_spin') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'chef');
+    if (kind === 'forced_impact') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'belly');
   } else if (player.cooldown <= 0) {
     announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
     player.cooldown = getWhiffRecovery(kind);
@@ -574,7 +580,10 @@ function setDifficulty(level: 'easy' | 'normal' | 'hard') {
   announce('DIFFICOLTÀ', level === 'easy' ? 'Allenamento rilassato' : level === 'hard' ? 'La CPU non farà sconti' : 'Sfida equilibrata', 1);
 }
 difficultyButton.addEventListener('click', () => setDifficulty(cpuDifficulty === 'easy' ? 'normal' : cpuDifficulty === 'normal' ? 'hard' : 'easy'));
-window.addEventListener('blur', () => { keys.clear(); player.guarding = false; });\nwindow.addEventListener('pagehide', () => { keys.clear(); player.guarding = false; });\nrenderer.domElement.addEventListener('webglcontextlost', (event) => { event.preventDefault(); keys.clear(); if (!paused && !ended) togglePause(); });
+window.addEventListener('blur', () => { keys.clear(); player.guarding = false; });
+window.addEventListener('pagehide', () => { keys.clear(); player.guarding = false; });
+renderer.domElement.addEventListener('webglcontextlost', (event) => { event.preventDefault(); keys.clear(); if (!paused && !ended) togglePause(); announce('GRAFICA IN PAUSA', 'Ripristino del contesto 3D in corso', 999); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { lastFrameTime = performance.now() / 1000; announce('GRAFICA RIPRISTINATA', 'Puoi riprendere il combattimento', 1.4); });
 document.addEventListener('visibilitychange', () => {
   keys.clear();
   if (document.hidden && !paused && !ended) togglePause();
@@ -741,6 +750,13 @@ function animate() {
   timer.textContent = String(Math.ceil(remaining)).padStart(2, '0');
   updateHealth('#player-health', '#player-health-text', player);
   updateHealth('#cpu-health', '#cpu-health-text', cpu);
+  guardFill.style.width = `${player.guardMeter}%`;
+  guardText.textContent = `DIFESA ${Math.round(player.guardMeter)}%`;
+  guardFill.classList.toggle('critical', player.guardMeter < 25);
+  superFill.style.width = `${playerSuperMeter}%`;
+  superFill.classList.toggle('ready', playerSuperMeter >= 100);
+  superText.textContent = playerSuperMeter >= 100 ? 'SUPER PRONTA · PREMI L' : `SUPER ${Math.round(playerSuperMeter)}% · COLPISCI PER CARICARE`;
+  superText.classList.toggle('ready', playerSuperMeter >= 100);
   const targetX = (player.x + cpu.x) / 2;
   cameraShake = Math.max(0, cameraShake - delta * 1.8);
   camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta) + Math.sin(elapsed * 83) * cameraShake;
@@ -752,10 +768,13 @@ function animate() {
 function resize() {
   const width = mount!.clientWidth || 1;
   const height = mount!.clientHeight || 1;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 600 ? 1.35 : 1.8));
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
 }
-const resizeObserver = new ResizeObserver(resize);\nresizeObserver.observe(mount);\nwindow.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
+const resizeObserver = new ResizeObserver(resize);
+resizeObserver.observe(mount);
+window.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
 resize();
 animate();
