@@ -10,7 +10,7 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await page.getByRole('button',{name:/GIOCA/}).click();
  await page.getByRole('button',{name:/ARCADE/}).click();
  await expect(page.getByRole('heading',{name:/SCEGLI IL TUO FIGHTER/})).toBeVisible();
- await page.getByRole('button',{name:/CPU/}).click();
+ await page.getByRole('button',{name:'CPU',exact:true}).click();
  await page.locator('[data-choice="giovanni"]').click();
  await page.getByRole('button',{name:/PLAYER/}).click();
  await page.locator('[data-choice="big-antonio"]').click();
