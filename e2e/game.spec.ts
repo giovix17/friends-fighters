@@ -4,9 +4,12 @@ import { mkdir } from 'node:fs/promises';
 test('boots the 3D arena and exposes working round controls', async ({ page }) => {
   const pageErrors: string[] = [];
   const criticalConsole: string[] = [];
+  const assetWarnings: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => {
-    if (message.type() === 'error' && /webgl|gltf|glb|context lost|shader|failed to load/i.test(message.text())) criticalConsole.push(message.text());
+    const text = message.text();
+    if (message.type() === 'error' && /webgl|gltf|glb|context lost|shader|failed to load/i.test(text)) criticalConsole.push(text);
+    if (/BUDGET POLIGONALE SUPERATO|fallback su Special|costume .* non disponibile|clip obbligatorie mancanti/i.test(text)) assetWarnings.push(text);
   });
 
   await mkdir('test-results/screenshots',{recursive:true});
@@ -49,6 +52,7 @@ test('boots the 3D arena and exposes working round controls', async ({ page }) =
   await expect(page.locator('#round-number')).toHaveText('01');
   expect(pageErrors).toEqual([]);
   expect(criticalConsole).toEqual([]);
+  expect(assetWarnings).toEqual([]);
 });
 
 test('keeps touch controls usable on a narrow phone viewport', async ({ page }) => {
