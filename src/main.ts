@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { applyAttack, canHit, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, tickFighter, type AttackKind, type FighterState } from './combat';
+import { applyAttack, canHit, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
 const mount = document.querySelector<HTMLDivElement>('#game-canvas');
@@ -420,6 +420,7 @@ let cpuWindup = 0;
 let cpuPendingAttack: AttackKind | null = null;
 let cameraShake = 0;
 let cpuDifficulty: 'easy' | 'normal' | 'hard' = 'normal';
+let playerSuperMeter = 0;
 let comboStatusUntil = 0;
 const combo = createComboState();
 const message = document.querySelector<HTMLDivElement>('#round-message')!;
@@ -429,6 +430,8 @@ const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
 const guardFill = document.querySelector<HTMLDivElement>('#player-guard')!;
 const guardText = document.querySelector<HTMLElement>('#player-guard-text')!;
+const superFill = document.querySelector<HTMLDivElement>('#player-super')!;
+const superText = document.querySelector<HTMLElement>('#player-super-text')!;
 const comboStatus = document.querySelector<HTMLDivElement>('#combo-status')!;
 const roundNumberLabel = document.querySelector<HTMLElement>('#round-number')!;
 const scoreLine = document.querySelector<HTMLElement>('#score-line')!;
@@ -449,8 +452,14 @@ function updateHealth(id: string, textId: string, fighter: FighterState) {
 }
 function attack(kind: AttackKind) {
   if (ended || paused) return;
+  if (kind === 'special') {
+    const remaining = spendSuperMeter(playerSuperMeter);
+    if (remaining === null) { announce('SUPER NON CARICA', 'Colpisci con pugni e calci per riempire la barra', 0.8); return; }
+    playerSuperMeter = remaining;
+  }
   const multiplier = canHit(player, cpu, kind) ? registerComboInput(combo, kind, elapsed) : 1;
   if (applyAttack(player, cpu, kind, multiplier)) {
+    playerSuperMeter = chargeSuperMeter(playerSuperMeter, kind);
     comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
     comboStatusUntil = elapsed + 1.25;
     cameraShake = kind === 'special' ? 0.28 : kind === 'kick' ? 0.18 : 0.1;
@@ -471,6 +480,7 @@ function resetRound() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
   remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
+  playerSuperMeter = 0;
   roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
   scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
   comboStatus.textContent = '';
@@ -484,6 +494,10 @@ function resetRound() {
   guardFill.style.width = `${player.guardMeter}%`;
   guardText.textContent = `DIFESA ${Math.round(player.guardMeter)}%`;
   guardFill.classList.toggle('critical', player.guardMeter < 25);
+  superFill.style.width = `${playerSuperMeter}%`;
+  superFill.classList.toggle('ready', playerSuperMeter >= 100);
+  superText.textContent = playerSuperMeter >= 100 ? 'SUPER PRONTA · PREMI L' : `SUPER ${Math.round(playerSuperMeter)}% · COLPISCI PER CARICARE`;
+  superText.classList.toggle('ready', playerSuperMeter >= 100);
 }
 function resetMatch() {
   roundNumber = 1; playerRounds = 0; cpuRounds = 0;
@@ -518,7 +532,7 @@ function setDifficulty(level: 'easy' | 'normal' | 'hard') {
   announce('DIFFICOLTÀ', level === 'easy' ? 'Allenamento rilassato' : level === 'hard' ? 'La CPU non farà sconti' : 'Sfida equilibrata', 1);
 }
 difficultyButton.addEventListener('click', () => setDifficulty(cpuDifficulty === 'easy' ? 'normal' : cpuDifficulty === 'normal' ? 'hard' : 'easy'));
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => { keys.clear(); player.guarding = false; });
 document.addEventListener('visibilitychange', () => {
   keys.clear();
   if (document.hidden && !paused && !ended) togglePause();
