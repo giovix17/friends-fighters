@@ -242,14 +242,55 @@ def build(kind):
         b=eb.new(name); b.head=head; b.tail=tail; b.parent=eb.get(parent); bones[name]=b
         if parent not in ('Root','Hips'): b.use_connect=False
     bpy.ops.object.mode_set(mode='OBJECT')
+    # Add a dedicated hand socket for the signature pan prop.
+    bpy.ops.object.mode_set(mode='EDIT')
+    hand=eb.new('hand_R'); hand.head=(.72,.08,1.08); hand.tail=(.78,.13,1.02); hand.parent=eb.get('Forearm.R')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # A small steel pan is a real skinned prop, attached to the right hand socket.
+    pan=ellipsoid('Ragù pan bowl',(.77,.12,1.00),(.17,.035,.17),metal)
+    pan.rotation_euler[0]=radians(90)
+    pan.parent=rig
+    pan_mod=pan.modifiers.new('Pan hand attachment','ARMATURE'); pan_mod.object=rig
+    pan.vertex_groups.new(name='hand_R').add(list(range(len(pan.data.vertices))),1.0,'REPLACE')
+    pan_handle=rod('Ragù pan handle',(.77,.12,1.00),(.96,.12,1.00),.035,metal)
+    pan_handle.parent=rig
+    pan_handle_mod=pan_handle.modifiers.new('Pan handle attachment','ARMATURE'); pan_handle_mod.object=rig
+    pan_handle.vertex_groups.new(name='hand_R').add(list(range(len(pan_handle.data.vertices))),1.0,'REPLACE')
     # Bind every separate mesh part to the rig with smooth height/side-aware weights.
     for obj in meshes:
         obj.parent=rig
         arm_mod=obj.modifiers.new('Character skin','ARMATURE'); arm_mod.object=rig
         names=['Root','Hips','Spine','Chest','Neck','Head','UpperArm.L','Forearm.L','UpperArm.R','Forearm.R','Thigh.L','Shin.L','Thigh.R','Shin.R']
         for n in names: obj.vertex_groups.new(name=n)
+        # Smooth multi-bone weights from Gaussian distance fields along bone segments.
+        segments={
+          'Hips':((0,0,.78),(0,0,1.12)), 'Spine':((0,0,1.02),(0,0,1.48)),
+          'Chest':((0,0,1.40),(0,0,1.82)), 'Neck':((0,0,1.78),(0,0,2.06)),
+          'Head':((0,0,2.02),(0,0,2.58)),
+          'UpperArm.L':((-.42,0,1.65),(-.66,0,1.38)), 'Forearm.L':((-.66,0,1.38),(-.72,.08,1.08)),
+          'UpperArm.R':((.42,0,1.65),(.66,0,1.38)), 'Forearm.R':((.66,0,1.38),(.72,.08,1.08)),
+          'Thigh.L':((-.20,0,.92),(-.20,0,.48)), 'Shin.L':((-.20,0,.48),(-.20,0,.12)),
+          'Thigh.R':((.20,0,.92),(.20,0,.48)), 'Shin.R':((.20,0,.48),(.20,0,.12))}
+        widths={'Head':.20,'Neck':.20,'Chest':.34,'Spine':.32,'Hips':.26,
+                'UpperArm.L':.23,'Forearm.L':.20,'UpperArm.R':.23,'Forearm.R':.20,
+                'Thigh.L':.24,'Shin.L':.22,'Thigh.R':.24,'Shin.R':.22}
         for v in obj.data.vertices:
-            z=(obj.matrix_world @ v.co).z; x=(obj.matrix_world @ v.co).x
+            world=obj.matrix_world @ v.co
+            z=world.z; x=world.x
+            if obj.name in ('Ragù pan bowl','Ragù pan handle'):
+                obj.vertex_groups['hand_R'].add([v.index],1.0,'REPLACE')
+                continue
+            scores={}
+            for bone,(pa,pb) in segments.items():
+                a=Vector(pa); b=Vector(pb); ab=b-a
+                t=max(0.0,min(1.0,(world-a).dot(ab)/max(ab.length_squared,1e-8)))
+                distance=(world-(a+ab*t)).length
+                # Wider influence near joints yields smooth blends at elbows, shoulders and knees.
+                scores[bone]=math.exp(-((distance/widths[bone])**2)*1.15)
+            total=sum(scores.values()) or 1.0
+            for bone,score in scores.items():
+                weight=score/total
+                if weight>.015: obj.vertex_groups[bone].add([v.index],weight,'REPLACE')
             if z>2.0: n='Head'
             elif z>1.78: n='Neck'
             elif z<.16: n='Shin.L' if x<0 else 'Shin.R'
@@ -335,6 +376,40 @@ def build(kind):
         rig.pose.bones['UpperArm.R'].rotation_euler.x=a
         rig.pose.bones['Chest'].rotation_euler.x=-.12 if f in (4,8) else 0
     actions.append(action('Victory',[1,4,8,12],victory))
+    # Geometry optimization: decimate dense source pieces, preserve smooth polygons,
+    # then join parts sharing the same material signature. Keep the morph head isolated.
+    bpy.ops.object.mode_set(mode='OBJECT') if rig.mode!='OBJECT' else None
+    bpy.ops.object.select_all(action='DESELECT')
+    merge_groups={}
+    for obj in meshes:
+        if obj.name=='Sculpted head' or obj.data.shape_keys: continue
+        if obj.type!='MESH': continue
+        for poly in obj.data.polygons: poly.use_smooth=True
+        dec=obj.modifiers.new('Web budget decimation','DECIMATE')
+        dec.ratio=0.30
+        bpy.context.view_layer.objects.active=obj
+        try: bpy.ops.object.modifier_apply(modifier=dec.name)
+        except Exception: obj.modifiers.remove(dec)
+        # Bucket equivalent materials by rendered shader signature, not generated suffix.
+        material=obj.data.materials[0] if obj.data.materials else None
+        if material and material.use_nodes and material.node_tree:
+            shader=material.node_tree.nodes.get('Principled BSDF')
+            color=tuple(round(float(c),2) for c in shader.inputs['Base Color'].default_value[:3]) if shader else tuple(round(float(c),2) for c in material.diffuse_color[:3])
+        else: color=tuple(round(float(c),2) for c in material.diffuse_color[:3]) if material else (0,0,0)
+        key=color
+        merge_groups.setdefault(key,[]).append(obj)
+    optimized=[]
+    for key,objects in merge_groups.items():
+        if len(objects)==1: optimized.extend(objects); continue
+        bpy.ops.object.select_all(action='DESELECT')
+        for obj in objects: obj.select_set(True)
+        bpy.context.view_layer.objects.active=objects[0]
+        bpy.ops.object.join()
+        joined=bpy.context.object
+        joined.name='Merged material slot '+str(len(optimized))
+        for poly in joined.data.polygons: poly.use_smooth=True
+        optimized.append(joined)
+    meshes=[o for o in meshes if o.name=='Sculpted head']+optimized+[pan,pan_handle]
     # Export one GLB with mesh, armature and named actions; each action becomes a glTF animation.
     bpy.ops.object.select_all(action='DESELECT')
     for o in meshes+[rig]: o.select_set(True)
