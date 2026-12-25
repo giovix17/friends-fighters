@@ -661,7 +661,7 @@ function animate() {
   cameraShake = Math.max(0, cameraShake - delta * 1.8);
   camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta) + Math.sin(elapsed * 83) * cameraShake;
   camera.position.y = 4.2 + Math.cos(elapsed * 71) * cameraShake * 0.32;
-  cameraZoom=THREE.MathUtils.damp(cameraZoom,0,4.5,frameDelta);const distanceFov=THREE.MathUtils.clamp((distance-3.2)*1.4,0,4);camera.fov=THREE.MathUtils.damp(camera.fov,36+distanceFov-cameraZoom,5,frameDelta);camera.updateProjectionMatrix();camera.position.x=THREE.MathUtils.clamp(camera.position.x,-4.2,4.2);camera.lookAt(THREE.MathUtils.clamp(targetX*0.12,-3.6,3.6),1.48,0);
+  cameraZoom=THREE.MathUtils.damp(cameraZoom,0,4.5,frameDelta);const cameraFighterDistance=Math.abs(cpu.x-player.x);const distanceFov=THREE.MathUtils.clamp((cameraFighterDistance-3.2)*1.4,0,4);camera.fov=THREE.MathUtils.damp(camera.fov,36+distanceFov-cameraZoom,5,frameDelta);camera.updateProjectionMatrix();camera.position.x=THREE.MathUtils.clamp(camera.position.x,-4.2,4.2);camera.lookAt(THREE.MathUtils.clamp(targetX*0.12,-3.6,3.6),1.48,0);
   if (!paused) {
     playerPhysicsBody.setNextKinematicTranslation({ x: player.x, y: 1.45 + player.z, z: 0.45 });
     cpuPhysicsBody.setNextKinematicTranslation({ x: cpu.x, y: 1.45 + cpu.z, z: -0.15 });
