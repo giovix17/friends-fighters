@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "characters": [
     {
       "id": "giovanni",
@@ -15,7 +15,7 @@
         "Hit",
         "Victory"
       ],
-      "status": "integrated-rigged-glb",
+      "status": "legacy-glb-awaiting-regeneration",
       "notes": "Modello 3D stilizzato riggato, con animazioni di combattimento, outfit da chef, barba scura, occhiali ed elementi distintivi. La somiglianza facciale fotografica richiede riferimenti visivi dedicati."
     },
     {
@@ -32,8 +32,19 @@
         "Hit",
         "Victory"
       ],
-      "status": "integrated-rigged-glb",
+      "status": "legacy-glb-awaiting-regeneration",
       "notes": "Modello 3D stilizzato riggato, con animazioni di combattimento, corporatura robusta, polo bordeaux, bretelle, barba bianca e occhiali blu. La somiglianza facciale fotografica richiede riferimenti visivi dedicati."
     }
-  ]
+  ],
+  "pipeline": {
+    "status": "pending-regeneration",
+    "generator": "tools/blender/build_characters.py",
+    "inspector": "tools/blender/inspect_glb.py",
+    "renderScript": "tools/blender/render_character_views.py",
+    "webBudget": {
+      "maxMeshNodes": 30,
+      "maxTriangles": 30000
+    },
+    "note": "Le GLB committati non sono ancora stati rigenerati dalla pipeline aggiornata: le statistiche effettive verranno scritte da inspect_glb.py solo dopo un run riuscito di build-characters.yml."
+  }
 }
