@@ -141,7 +141,7 @@ let messageUntil = 2.2;
 let lastCpuAttack = 0;\nlet cpuAttackCount = 0;\nlet playerPose = 0;\nlet cpuPose = 0;\nconst combo = createComboState();
 const message = document.querySelector<HTMLDivElement>('#round-message')!;
 const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
-const restart = document.querySelector<HTMLButtonElement>('#restart')!;
+const restart = document.querySelector<HTMLButtonElement>('#restart')!;\nconst databaseStatus = document.querySelector<HTMLDivElement>('#database-status');\n\nasync function checkDatabase() {\n  if (!databaseStatus) return;\n  try {\n    const response = await fetch('/api/health', { headers: { Accept: 'application/json' } });\n    const result = await response.json() as { status?: string; database?: string };\n    const connected = response.ok && result.database === 'connected';\n    databaseStatus.classList.toggle('online', connected);\n    databaseStatus.classList.toggle('offline', !connected);\n    databaseStatus.querySelector('span')!.textContent = connected ? 'DATABASE CONNECTED' : 'DATABASE OFFLINE';\n  } catch {\n    databaseStatus.classList.remove('online');\n    databaseStatus.classList.add('offline');\n    databaseStatus.querySelector('span')!.textContent = 'DATABASE OFFLINE';\n  }\n}\nvoid checkDatabase();
 
 function announce(title: string, subtitle: string, duration = 1.2) {
   message.innerHTML = `<span>${title}</span><small>${subtitle}</small>`;
