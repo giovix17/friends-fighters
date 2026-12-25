@@ -72,8 +72,10 @@ export const createFighter = (x: number, facing: 1 | -1): FighterState => ({
   jumpVelocity: 0, grounded: true, knockback: 0, invulnerable: 0, guarding: false, guardMeter: 100
 });
 
-export function canHit(attacker: FighterState, defender: FighterState, kind: AttackKind): boolean {
-  const profile = ATTACKS[kind];
+export function getAttackProfile(kind: AttackKind, overrides?: Partial<Record<AttackKind, AttackProfile>>): AttackProfile { return overrides?.[kind] ?? ATTACKS[kind]; }
+
+export function canHit(attacker: FighterState, defender: FighterState, kind: AttackKind, overrides?: Partial<Record<AttackKind, AttackProfile>>): boolean {
+  const profile = getAttackProfile(kind, overrides);
   const signedDistance = (defender.x - attacker.x) * attacker.facing;
   const verticalDistance = Math.abs(attacker.z - defender.z);
   const targetInFront = signedDistance >= 0.12 && signedDistance <= profile.range + 0.48;
@@ -83,9 +85,9 @@ export function canHit(attacker: FighterState, defender: FighterState, kind: Att
     defender.invulnerable <= 0;
 }
 
-export function applyAttack(attacker: FighterState, defender: FighterState, kind: AttackKind, multiplier = 1): boolean {
-  if (!canHit(attacker, defender, kind)) return false;
-  const profile = ATTACKS[kind];
+export function applyAttack(attacker: FighterState, defender: FighterState, kind: AttackKind, multiplier = 1, overrides?: Partial<Record<AttackKind, AttackProfile>>): boolean {
+  if (!canHit(attacker, defender, kind, overrides)) return false;
+  const profile = getAttackProfile(kind, overrides);
   const safeMultiplier = Number.isFinite(multiplier) ? Math.max(0, Math.min(2, multiplier)) : 1;
   const facingAttacker = defender.facing === (attacker.x > defender.x ? 1 : -1);
   const guarded = defender.guarding && defender.guardMeter > 0 && facingAttacker;
@@ -204,8 +206,8 @@ export function canGuardAgainst(attacker: FighterState, defender: FighterState):
 }
 
 /** Recovery applied to a missed move; a whiff must still have a real cost. */
-export function getWhiffRecovery(kind: AttackKind): number {
-  const profile = ATTACKS[kind];
+export function getWhiffRecovery(kind: AttackKind, overrides?: Partial<Record<AttackKind, AttackProfile>>): number {
+  const profile = getAttackProfile(kind, overrides);
   return Math.max(0.12, profile.startup + profile.active + profile.recovery * 0.72);
 }
 

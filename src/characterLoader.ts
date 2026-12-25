@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-
-export type CharacterId = 'big-antonio' | 'giovanni';
+import type { CharacterId } from './roster';
+export type { CharacterId } from './roster';
 export type SpritePose = 'idle' | 'walk' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
 
 export interface LoadedCharacter {
@@ -13,7 +13,7 @@ export interface LoadedCharacter {
 }
 
 export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
-const COSTUMES: Record<CharacterId, string[]> = {
+const COSTUMES: Partial<Record<CharacterId, string[]>> = {
   giovanni: ['chef', 'classico', 'casual', 'vacanza'],
   'big-antonio': ['classico', 'chef', 'vacanza', 'casual']
 };
@@ -202,11 +202,12 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
     },
     setCostume(name) {
       const normalized = name.trim().toLowerCase();
-      if (!COSTUMES[id].includes(normalized)) return false;
+      if (!COSTUMES[id]?.includes(normalized)) return false;
       costume = normalized;
       // Preserve custom PNG art when available; the material tint differentiates selectable fallback costumes.
       const tint = normalized === 'vacanza' ? '#fff0c8' : normalized === 'casual' ? '#d5e0ff' : '#ffffff';
       material.color.set(tint);
+      if (normalized !== 'chef' && normalized !== 'classico') console.info(`[Friends Fighters] Costume ${id}/${normalized}: tint applicato, texture dedicata non disponibile.`);
       return true;
     },
     dispose() {

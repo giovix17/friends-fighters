@@ -1,0 +1,70 @@
+import type { AttackKind, AttackProfile } from './combat';
+
+export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani';
+export interface FighterDefinition {
+  id: CharacterId;
+  name: string;
+  subtitle: string;
+  available: boolean;
+  bio: string;
+  quote: string;
+  moves: readonly string[];
+  stats: Readonly<{ power: number; speed: number; range: number }>;
+  attacks: Readonly<Partial<Record<AttackKind, AttackProfile>>>;
+  spritePath: string;
+  atlasPath?: string;
+  costumes: readonly string[];
+}
+
+const standardAttacks: Readonly<Partial<Record<AttackKind, AttackProfile>>> = {
+  punch: { damage: 8, range: 1.55, height: 0.78, startup: 0.08, active: 0.12, recovery: 0.22, knockback: 1.1 },
+  kick: { damage: 13, range: 1.95, height: 0.52, startup: 0.14, active: 0.15, recovery: 0.38, knockback: 2.0 },
+  special: { damage: 25, range: 2.65, height: 1.15, startup: 0.24, active: 0.2, recovery: 1.8, knockback: 4.2 }
+};
+
+export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
+  giovanni: {
+    id: 'giovanni', name: 'Giovanni', subtitle: 'Il Cuoco', available: true,
+    bio: 'Agile e atletico · Ju-Jitsu, prese e combo ravvicinate',
+    quote: '«Fidati, so quello che faccio!»',
+    moves: ['Presa dello Chef', 'Padella Rotante', 'Impattamento Forzato', 'Ragù Esplosivo'],
+    stats: { power: 7, speed: 9, range: 7 },
+    attacks: {
+      ...standardAttacks,
+      chef_grab: { damage: 17, range: 1.35, height: 1.0, startup: 0.22, active: 0.18, recovery: 0.72, knockback: 1.7 },
+      pan_spin: { damage: 20, range: 2.15, height: 1.25, startup: 0.30, active: 0.24, recovery: 0.92, knockback: 2.8 },
+      forced_impact: { damage: 23, range: 1.7, height: 1.0, startup: 0.42, active: 0.16, recovery: 1.12, knockback: 3.8 }
+    },
+    spritePath: '/assets/sprites/giovanni', atlasPath: '/assets/sprites/giovanni/atlas.webp',
+    costumes: ['chef', 'classico', 'casual', 'vacanza']
+  },
+  'big-antonio': {
+    id: 'big-antonio', name: 'Big Antonio', subtitle: 'Il Mattatore', available: true,
+    bio: 'Corporatura robusta · Potenza e controllo dello spazio',
+    quote: '«E mo’ te sistemo io...»',
+    moves: ['Pancia d’Urto', 'Pugno Campano', 'Spinta del Nonno', 'Pancia Devastante'],
+    stats: { power: 10, speed: 5, range: 9 },
+    attacks: {
+      ...standardAttacks,
+      punch: { damage: 11, range: 1.6, height: 0.82, startup: 0.1, active: 0.13, recovery: 0.28, knockback: 1.5 },
+      kick: { damage: 16, range: 2.0, height: 0.58, startup: 0.17, active: 0.16, recovery: 0.44, knockback: 2.4 },
+      belly_burst: { damage: 27, range: 2.35, height: 1.3, startup: 0.38, active: 0.22, recovery: 1.45, knockback: 4.6 },
+      campanian_punch: { damage: 15, range: 1.75, height: 0.85, startup: 0.12, active: 0.14, recovery: 0.48, knockback: 1.8 },
+      grandpa_push: { damage: 18, range: 1.55, height: 1.2, startup: 0.28, active: 0.2, recovery: 0.78, knockback: 3.1 }
+    },
+    spritePath: '/assets/sprites/big-antonio',
+    costumes: ['classico', 'chef', 'vacanza', 'casual']
+  },
+  'albi-sani': {
+    id: 'albi-sani', name: 'Albi-Sani', subtitle: 'In arrivo', available: false,
+    bio: 'Personaggio non ancora disponibile.', quote: 'Prossimamente.', moves: [],
+    stats: { power: 0, speed: 0, range: 0 }, attacks: {},
+    spritePath: '/assets/sprites/albi-sani', costumes: []
+  }
+};
+
+export function getFighter(id: CharacterId): FighterDefinition {
+  const item = ROSTER[id];
+  if (!item) throw new Error('Unknown fighter: ' + id);
+  return item;
+}

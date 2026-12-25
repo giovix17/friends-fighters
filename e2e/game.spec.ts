@@ -25,13 +25,13 @@ test('boots the 2.5D sprite arena and exposes working round controls', async ({ 
   const hasGiovanniAtlas = spriteAssetResponses.some(asset => asset.url.endsWith('/atlas.webp'));
   expect(hasGiovanniAtlas || spriteAssetResponses.filter(asset => asset.url.endsWith('.svg')).length === 16).toBe(true);
   await page.screenshot({path:'test-results/screenshots/main-menu.png',fullPage:true});
-  await page.getByRole('button',{name:'PERSONAGGI / COSTUMI'}).click();await expect(page.locator('#roster-name')).toContainText('GIOVANNI');await page.locator('[data-fighter="big-antonio"]').click();await expect(page.locator('#roster-description')).toContainText('1,80 m');await page.locator('#costume-select').selectOption('chef');
+  await page.getByRole('button',{name:'PERSONAGGI / COSTUMI'}).click();await expect(page.locator('#roster-name')).toContainText('GIOVANNI');await page.locator('[data-slot="player"]').click();await page.locator('[data-fighter="big-antonio"]').click();await expect(page.locator('.player-status .fighter-name')).toContainText('BIG ANTONIO');await expect(page.locator('#roster-description')).toContainText('Corporatura robusta');await page.locator('#costume-select').selectOption('chef');
   await expect(page.locator('#costume-select')).toHaveValue('chef');
   await expect(page.locator('#costume-status')).not.toHaveText('Costume base. Le varianti richiedono mesh modulari nel GLB aggiornato.');
-  await page.locator('#roster-back').click();
+  await page.locator('[data-slot="cpu"]').click();await page.locator('[data-fighter="giovanni"]').click();await expect(page.locator('.cpu-status .fighter-name')).toContainText('GIOVANNI');await page.locator('#roster-back').click();
   await page.getByRole('button',{name:'GIOCA'}).click();await expect(page.locator('#main-menu')).toBeHidden();await expect(page.locator('#game-canvas canvas')).toBeVisible();
-  await expect(page.locator('.player-status .fighter-name')).toContainText('GIOVANNI');
-  await expect(page.locator('.cpu-status .fighter-name')).toContainText('BIG ANTONIO');
+  await expect(page.locator('.player-status .fighter-name')).toContainText('BIG ANTONIO');
+  await expect(page.locator('.cpu-status .fighter-name')).toContainText('GIOVANNI');
   await expect(page.locator('#player-health')).toHaveCSS('width', /.+/);
   await page.screenshot({path:'test-results/screenshots/fight-start.png',fullPage:true});await page.keyboard.down('d');await page.waitForTimeout(1600);await page.keyboard.up('d');await page.keyboard.press('j');await page.keyboard.press('k');await page.screenshot({path:'test-results/screenshots/combat-vfx-hud.png',fullPage:true});
 
