@@ -28,6 +28,9 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  const albiSpriteResponses = await Promise.all(['idle','walk','run','punch','kick','special','hit','knockdown','victory'].map(pose => page.request.get(`/assets/sprites/albi-sani/${pose}.webp`)));
  expect(albiSpriteResponses.map(response => response.status())).toEqual([200,200,200,200,200,200,200,200,200]);
  expect(albiSpriteResponses.every(response => response.headers()['content-type']?.includes('image/webp'))).toBe(true);
+ const piazzaBackground = await page.request.get('/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
+ expect(piazzaBackground.status()).toBe(200);
+ expect(piazzaBackground.headers()['content-type']).toContain('image/webp');
  await expect(page.locator('.player-status .fighter-name')).toContainText('ALBI-SANI');
  await expect(page.locator('.cpu-status .fighter-name')).toContainText('GIOVANNI');
  await expect(page.locator('.player-status .fighter-name')).toContainText('ALBI-SANI');

@@ -7,7 +7,18 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
  group.add(new THREE.HemisphereLight(0xd8f2ff,0x74604b,2.25));
  const sun=new THREE.DirectionalLight(0xffedcf,3.1);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);group.add(sun);
  const seaGlow=new THREE.PointLight(0x76c9ed,22,28);seaGlow.position.set(0,5,-8);group.add(seaGlow);
- const sky=new THREE.Mesh(new THREE.PlaneGeometry(38,17),new THREE.MeshBasicMaterial({color:'#83c9ed'}));sky.position.set(0,8,-13);group.add(sky);
+ const backgroundTexture=new THREE.Texture();
+ backgroundTexture.colorSpace=THREE.SRGBColorSpace;
+ backgroundTexture.minFilter=THREE.LinearMipmapLinearFilter;
+ backgroundTexture.magFilter=THREE.LinearFilter;
+ if(typeof Image!=='undefined'){
+  const image=new Image();
+  image.onload=()=>{backgroundTexture.image=image;backgroundTexture.needsUpdate=true;};
+  image.src='/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp';
+ }
+ const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(38,19),new THREE.MeshBasicMaterial({map:backgroundTexture,toneMapped:false}));
+ backdrop.name='piazza-delle-ancore-illustrated-background';
+ backdrop.position.set(0,7.4,-13.1);backdrop.renderOrder=-2;group.add(backdrop);
  const sea=new THREE.Mesh(new THREE.PlaneGeometry(38,7),mat('#3e9fc2',.48));sea.position.set(0,1.9,-10.2);group.add(sea);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,18),mat('#e7d8b8'));floor.rotation.x=-Math.PI/2;floor.position.y=-.045;floor.receiveShadow=true;group.add(floor);
  for(let x=-13;x<=13;x+=2){const seam=new THREE.Mesh(new THREE.BoxGeometry(.025,.012,17),mat('#c6b99f'));seam.position.set(x,.012,0);group.add(seam);}
