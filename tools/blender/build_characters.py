@@ -25,8 +25,11 @@ def finish(obj,name,material,bevel=0):
     return obj
 
 def ellipsoid(name,loc,scale,material):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=16,radius=1,location=loc)
+    # Icosphere subdivision produces a more even sculptable surface than the old UV sphere.
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3,radius=1,location=loc)
     o=bpy.context.object; o.scale=scale; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    smooth=o.modifiers.new('Organic surface smoothing','SUBSURF'); smooth.levels=1
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
     for face in o.data.polygons: face.use_smooth=True
     return finish(o,name,material)
 
@@ -80,9 +83,11 @@ def build(kind):
     # Unified tailored torso surface: a continuous, smooth silhouette rather than stacked primitive blobs.
     def torso_surface():
         if g:
-            profile=[(.91,.34,.24),(1.00,.38,.27),(1.16,.43,.29),(1.34,.46,.29),(1.52,.47,.28),(1.68,.48,.27),(1.82,.38,.23),(1.91,.22,.18)]
+            # Compact athletic chef: defined shoulders, tapered waist and chest.
+            profile=[(.88,.31,.23),(.94,.38,.27),(1.04,.39,.27),(1.18,.40,.27),(1.34,.43,.28),(1.49,.47,.29),(1.64,.49,.28),(1.76,.43,.25),(1.86,.31,.21),(1.94,.20,.17)]
         else:
-            profile=[(.88,.49,.32),(.98,.58,.37),(1.12,.66,.42),(1.27,.70,.44),(1.42,.66,.42),(1.58,.62,.39),(1.73,.65,.36),(1.86,.55,.31),(1.94,.34,.23)]
+            # Big Antonio: broad shoulders, deep barrel chest and unmistakable rounded belly.
+            profile=[(.84,.43,.31),(.91,.52,.37),(1.02,.61,.43),(1.14,.68,.48),(1.27,.71,.50),(1.39,.69,.48),(1.52,.65,.43),(1.66,.65,.39),(1.78,.57,.34),(1.89,.38,.25),(1.96,.23,.18)]
         verts=[]; faces=[]; segments=48
         for z,rx,ry in profile:
             for i in range(segments):
@@ -123,17 +128,33 @@ def build(kind):
         rod('Thumb',(wrist[0],wrist[1]+.015,1.06),(thumb_x,wrist[1]+.075,1.015),.035,skin,.025)
     # Neck, head, ears, scalp, facial hair
     rod('Neck',(0,0,1.78),(0,0,2.0),.14,skin)
-    ellipsoid('Head',(0,.005,2.19),(.335,.30,.39),skin)
+    # Custom ring-built head: broad cranium, cheek transition and tapered jaw.
+    head_rings=[(1.98,.17,.18),(2.03,.23,.22),(2.10,.28,.25),(2.20,.315,.275),(2.32,.33,.285),(2.43,.31,.27),(2.52,.26,.23),(2.58,.16,.15)]
+    hv=[]; hf=[]; seg=48
+    for z,rx,ry in head_rings:
+        for i in range(seg):
+            a=2*math.pi*i/seg
+            hv.append((rx*math.cos(a),.015+ry*math.sin(a),z))
+    for ring in range(len(head_rings)-1):
+        for i in range(seg):
+            a=ring*seg+i; b=ring*seg+(i+1)%seg
+            hf.append((a,b,b+seg,a+seg))
+    hf.append(tuple(range(seg-1,-1,-1))); base=(len(head_rings)-1)*seg
+    hf.append(tuple(base+i for i in range(seg)))
+    hm=bpy.data.meshes.new('Sculpted head topology'); hm.from_pydata(hv,[],hf); hm.materials.append(skin)
+    ho=bpy.data.objects.new('Sculpted head',hm); bpy.context.collection.objects.link(ho)
+    for poly in hm.polygons: poly.use_smooth=True
+    hs=ho.modifiers.new('Head surface refinement','SUBSURF'); hs.levels=2
     for side in (-1,1): ellipsoid('Ear',(side*.33,0,2.19),(.075,.105,.12),skinlight)
     if g:
-        ellipsoid('Shaved crown',(0,-.015,2.43),(.33,.29,.12),skin)
+        ellipsoid('Shaved crown',(0,-.015,2.48),(.30,.26,.10),skin)
         ellipsoid('Full dark beard',(0,.16,2.00),(.285,.20,.25),beard)
         for side in (-1,1):
             ellipsoid('Beard cheek',(side*.19,.12,2.10),(.12,.14,.17),beard)
         ellipsoid('Moustache',(0,.29,2.17),(.20,.075,.065),beard)
         for side in (-1,1): torus('Silver hoop earring',(side*.37,.02,2.05),.055,.012,metal,(radians(90),0,0))
     else:
-        ellipsoid('Silver crown',(0,-.02,2.46),(.34,.30,.13),hair)
+        ellipsoid('Silver crown',(0,-.02,2.48),(.32,.27,.11),hair)
         for side in (-1,1):
             ellipsoid('White side hair',(side*.29,-.01,2.25),(.10,.22,.21),hair)
             for i in range(3): ellipsoid('Hair tuft',(side*(.27+i*.018),-.015,2.34-i*.055),(.055,.10,.09),hair)
