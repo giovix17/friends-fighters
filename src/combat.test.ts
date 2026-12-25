@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKS, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
+import { ATTACKS, canGuardAgainst, getHealthRatio, getWhiffRecovery, isFighterDefeated, sanitizeDelta, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
 
 describe('character signature move profiles', () => {
   it('defines distinct chef and Big Antonio attacks with tuned combat properties', () => {
@@ -191,5 +191,57 @@ describe('combat rules', () => {
     for (let i = 0; i < 100; i++) tickFighter(a, 0.02);
     expect(a.grounded).toBe(true);
     expect(a.z).toBe(0);
+  });
+});
+
+describe('defensive and simulation edge cases', () => {
+  it('normalizes health to a safe ratio', () => {
+    expect(getHealthRatio(createFighter(0, 1))).toBe(1);
+    const fighter = createFighter(0, 1); fighter.health = 35;
+    expect(getHealthRatio(fighter)).toBe(0.35);
+    fighter.health = 150; expect(getHealthRatio(fighter)).toBe(1);
+    fighter.health = Number.NaN; expect(getHealthRatio(fighter)).toBe(0);
+  });
+  it('detects defeated fighters including invalid health state', () => {
+    const fighter = createFighter(0, 1);
+    expect(isFighterDefeated(fighter)).toBe(false);
+    fighter.health = 0; expect(isFighterDefeated(fighter)).toBe(true);
+    fighter.health = Number.NaN; expect(isFighterDefeated(fighter)).toBe(true);
+  });
+  it('requires guard facing and positive guard meter', () => {
+    const attacker = createFighter(1, -1), defender = createFighter(0, 1);
+    defender.guarding = true;
+    expect(canGuardAgainst(attacker, defender)).toBe(true);
+    defender.facing = -1; expect(canGuardAgainst(attacker, defender)).toBe(false);
+    defender.facing = 1; defender.guardMeter = 0; expect(canGuardAgainst(attacker, defender)).toBe(false);
+    defender.guardMeter = 100; defender.health = 0; expect(canGuardAgainst(attacker, defender)).toBe(false);
+  });
+  it('assigns a meaningful recovery cost to every whiffed move', () => {
+    for (const kind of Object.keys(ATTACKS) as Array<keyof typeof ATTACKS>) {
+      expect(getWhiffRecovery(kind)).toBeGreaterThanOrEqual(0.12);
+      expect(getWhiffRecovery(kind)).toBeCloseTo(ATTACKS[kind].startup + ATTACKS[kind].active + ATTACKS[kind].recovery * 0.72);
+    }
+  });
+  it('sanitizes non-finite, negative and oversized frame deltas', () => {
+    expect(sanitizeDelta(Number.NaN)).toBe(0);
+    expect(sanitizeDelta(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(sanitizeDelta(-1)).toBe(0);
+    expect(sanitizeDelta(2)).toBe(0.05);
+    expect(sanitizeDelta(0.02)).toBe(0.02);
+  });
+  it('does not let defeated fighters jump or move', () => {
+    const fighter = createFighter(0, 1); fighter.health = 0;
+    moveFighter(fighter, 1, 1); jumpFighter(fighter);
+    expect(fighter.x).toBe(0); expect(fighter.grounded).toBe(true);
+  });
+  it('does not allow guarding to persist after guard break', () => {
+    const fighter = createFighter(0, 1); fighter.guarding = true; fighter.guardMeter = 1;
+    tickFighter(fighter, 0.1);
+    expect(fighter.guardMeter).toBe(0); expect(fighter.guarding).toBe(false);
+  });
+  it('keeps damage finite when multiplier is invalid', () => {
+    const a = createFighter(0, 1), b = createFighter(1, -1);
+    expect(applyAttack(a, b, 'punch', Number.NaN)).toBe(true);
+    expect(b.health).toBe(92);
   });
 });
