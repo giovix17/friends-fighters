@@ -433,10 +433,16 @@ def build(kind):
     bpy.ops.object.mode_set(mode='OBJECT') if rig.mode!='OBJECT' else None
     bpy.ops.object.select_all(action='DESELECT')
     merge_groups={}
+    merge_groups={}
+    modular_meshes=[]
     for obj in meshes:
         if obj.name=='Sculpted head' or obj.data.shape_keys: continue
         if obj.type!='MESH': continue
         for poly in obj.data.polygons: poly.use_smooth=True
+        # Keep each modular outfit as its own independently switchable glTF node.
+        if obj.name.startswith('costume_'):
+            modular_meshes.append(obj)
+            continue
         dec=obj.modifiers.new('Web budget decimation','DECIMATE')
         dec.ratio=0.22
         bpy.context.view_layer.objects.active=obj
@@ -454,7 +460,7 @@ def build(kind):
             rough=0.7; metallic=0.0
         key=(color,rough,metallic)
         merge_groups.setdefault(key,[]).append(obj)
-    optimized=[]
+    optimized=list(modular_meshes)
     for key,objects in merge_groups.items():
         if len(objects)==1: optimized.extend(objects); continue
         bpy.ops.object.select_all(action='DESELECT')
