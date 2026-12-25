@@ -134,6 +134,44 @@ cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1.12);
 
 const keys = new Set<string>();
+const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
+let audioContext: AudioContext | null = null;
+
+function playImpact(kind: AttackKind) {
+  try {
+    audioContext ??= new AudioContext();
+    if (audioContext.state === 'suspended') void audioContext.resume();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const now = audioContext.currentTime;
+    const base = kind === 'special' ? 95 : kind === 'kick' ? 145 : 210;
+    oscillator.type = kind === 'special' ? 'sawtooth' : 'triangle';
+    oscillator.frequency.setValueAtTime(base, now);
+    oscillator.frequency.exponentialRampToValueAtTime(42, now + 0.13);
+    gain.gain.setValueAtTime(kind === 'special' ? 0.2 : 0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (kind === 'special' ? 0.34 : 0.18));
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.36);
+  } catch {
+    // Audio is an enhancement; combat must remain playable if browser audio is unavailable.
+  }
+}
+
+function spawnImpact(x: number, y: number, z: number, kind: AttackKind) {
+  const material = new THREE.MeshBasicMaterial({
+    color: kind === 'special' ? '#fff0a8' : '#f5a64a',
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false
+  });
+  const mesh = new THREE.Mesh(new THREE.TorusGeometry(kind === 'special' ? 0.58 : 0.34, 0.035, 8, 28), material);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = Math.PI / 2;
+  scene.add(mesh);
+  impactEffects.push({ mesh, life: kind === 'special' ? 0.42 : 0.25 });
+}
 let elapsed = 0;
 let remaining = 60;
 let ended = false;
@@ -211,7 +249,7 @@ function animate() {
       if (distance > 1.55) moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * 0.62);
       else if (elapsed - lastCpuAttack > 1.15 && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
-        const cpuMove: AttackKind = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';\n        if (applyAttack(cpu, player, cpuMove)) { lastCpuAttack = elapsed; cpuAttackCount++; cpuPose = cpuMove === 'kick' ? -0.48 : cpuMove === 'special' ? 0.7 : 0.3; playerVisual.body.rotation.z = 0.2 * cpu.facing; }
+        const cpuMove: AttackKind = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';\n        if (applyAttack(cpu, player, cpuMove)) { lastCpuAttack = elapsed; cpuAttackCount++; cpuPose = cpuMove === 'kick' ? -0.48 : cpuMove === 'special' ? 0.7 : 0.3; playerVisual.body.rotation.z = 0.2 * cpu.facing; playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove); }
       }
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
@@ -231,6 +269,19 @@ function animate() {
       announce(winner, 'Premi R per un nuovo round', 999);
     }
     if (elapsed > messageUntil && !ended) message.classList.remove('visible');
+  }
+  for (let i = impactEffects.length - 1; i >= 0; i--) {
+    const effect = impactEffects[i];
+    effect.life -= delta;
+    const material = effect.mesh.material as THREE.MeshBasicMaterial;
+    material.opacity = Math.max(0, effect.life / 0.42);
+    effect.mesh.scale.multiplyScalar(1 + delta * 3.2);
+    if (effect.life <= 0) {
+      scene.remove(effect.mesh);
+      effect.mesh.geometry.dispose();
+      material.dispose();
+      impactEffects.splice(i, 1);
+    }
   }
   timer.textContent = String(Math.ceil(remaining)).padStart(2, '0');
   updateHealth('#player-health', '#player-health-text', player);
