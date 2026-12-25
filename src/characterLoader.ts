@@ -13,7 +13,6 @@ export interface LoadedCharacter {
 }
 
 export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
-const loader = new THREE.TextureLoader();
 const COSTUMES: Record<CharacterId, string[]> = {
   giovanni: ['chef', 'classico', 'casual', 'vacanza'],
   'big-antonio': ['classico', 'chef', 'vacanza', 'casual']
