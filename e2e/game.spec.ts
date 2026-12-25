@@ -10,12 +10,12 @@ test('boots the 3D arena and exposes working round controls', async ({ page }) =
   await expect(page.locator('.cpu-status .fighter-name')).toContainText('BIG ANTONIO');
   await expect(page.locator('#player-health')).toHaveCSS('width', /.+/);
 
-  await page.keyboard.press('KeyD');
-  await page.keyboard.press('KeyJ');
-  await page.keyboard.press('KeyK');
-  await page.keyboard.press('KeyL');
-  await page.keyboard.press('KeyW');
-  await page.keyboard.press('KeyR');
+  await page.keyboard.press('d');
+  await page.keyboard.press('j');
+  await page.keyboard.press('k');
+  await page.keyboard.press('l');
+  await page.keyboard.press('w');
+  await page.keyboard.press('r');
 
   await page.getByRole('button', { name: /RICOMINCIA/i }).click();
   await expect(page.locator('#round-timer')).toHaveText('60');
