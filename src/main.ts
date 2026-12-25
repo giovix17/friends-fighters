@@ -372,6 +372,7 @@ async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Pr
     const mixer = asset.mixer;
     const actions = asset.actions;
     loadedCharacters.push({ source: placeholder, model: modelRoot, mixer, actions, currentClip: 'Idle', setCostume: asset.setCostume });
+    asset.setCostume(id === 'giovanni' ? 'chef' : 'classico');
     characterMixers.push(mixer);
     const idle = actions.get('Idle');
     if (idle) idle.play();
