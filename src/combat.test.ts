@@ -49,7 +49,16 @@ describe('combat rules', () => {
     expect(b.health).toBe(0);
   });
 
-  it('keeps fighters from occupying the same horizontal space', () => {\n    const a = createFighter(0, 1);\n    const b = createFighter(0.2, -1);\n    resolveFighterOverlap(a, b);\n    expect(Math.abs(b.x - a.x)).toBeCloseTo(0.92);\n    expect(a.facing).toBe(1);\n    expect(b.facing).toBe(-1);\n  });\n\n  it('recognizes the signature punch-kick-special combo', () => {
+  it('keeps fighters from occupying the same horizontal space', () => {
+    const a = createFighter(0, 1);
+    const b = createFighter(0.2, -1);
+    resolveFighterOverlap(a, b);
+    expect(Math.abs(b.x - a.x)).toBeCloseTo(0.92);
+    expect(a.facing).toBe(1);
+    expect(b.facing).toBe(-1);
+  });
+
+  it('recognizes the signature punch-kick-special combo', () => {
     const combo = createComboState();
     expect(registerComboInput(combo, 'punch', 0)).toBe(1);
     expect(registerComboInput(combo, 'kick', 0.35)).toBeGreaterThan(1);
