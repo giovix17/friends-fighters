@@ -70,7 +70,7 @@ export function canHit(attacker: FighterState, defender: FighterState, kind: Att
   const verticalDistance = Math.abs(attacker.z - defender.z);
   const targetInFront = signedDistance >= 0.12 && signedDistance <= profile.range + 0.48;
   const verticalOverlap = verticalDistance <= profile.height;
-  return attacker.cooldown <= 0 && attacker.stun <= 0 &&
+  return attacker.health > 0 && attacker.cooldown <= 0 && attacker.stun <= 0 &&
     targetInFront && verticalOverlap && defender.health > 0 &&
     defender.invulnerable <= 0;
 }
