@@ -312,7 +312,8 @@ def build(kind):
         obj.parent=rig
         arm_mod=obj.modifiers.new('Character skin','ARMATURE'); arm_mod.object=rig
         names=['Root','Hips','Spine','Chest','Neck','Head','UpperArm.L','Forearm.L','UpperArm.R','Forearm.R','Thigh.L','Shin.L','Thigh.R','Shin.R']
-        for n in names: obj.vertex_groups.new(name=n)
+        for n in names:
+            if n not in obj.vertex_groups: obj.vertex_groups.new(name=n)
         # Smooth multi-bone weights from Gaussian distance fields along bone segments.
         segments={
           'Hips':((0,0,.78),(0,0,1.12)), 'Spine':((0,0,1.02),(0,0,1.48)),
