@@ -28,7 +28,10 @@ Open the Vite URL printed in the terminal.
 | Punch | J | PUGNO |
 | Kick | K | CALCIO |
 | Special | L | SUPER |
-| Restart | R | RICOMINCIA |
+| Pause / resume | P or Esc | Pause button |
+| Audio mute | M | Sound button |
+| CPU difficulty | 1 / 2 / 3 | Difficulty button |
+| Next round / new match | R | New Match button |
 
 Signature chain: **Punch → Kick → Special** within the combo window.
 
