@@ -15,6 +15,7 @@ export interface LoadedCharacter {
 export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'run', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
 const COSTUMES: Partial<Record<CharacterId, string[]>> = {
   giovanni: ['chef', 'classico', 'casual', 'vacanza'],
+  'albi-sani': ['classico'],
   'big-antonio': ['classico', 'chef', 'vacanza', 'casual']
 };
 
