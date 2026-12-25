@@ -280,24 +280,6 @@ const comboStatus = document.querySelector<HTMLDivElement>('#combo-status')!;
 const roundNumberLabel = document.querySelector<HTMLElement>('#round-number')!;
 const scoreLine = document.querySelector<HTMLElement>('#score-line')!;
 const difficultyButton = document.querySelector<HTMLButtonElement>('#difficulty')!;
-const databaseStatus = document.querySelector<HTMLDivElement>('#database-status');
-
-async function checkDatabase() {
-  if (!databaseStatus) return;
-  try {
-    const response = await fetch('/api/health', { headers: { Accept: 'application/json' } });
-    const result = await response.json() as { status?: string; database?: string };
-    const connected = response.ok && result.database === 'connected';
-    databaseStatus.classList.toggle('online', connected);
-    databaseStatus.classList.toggle('offline', !connected);
-    databaseStatus.querySelector('span')!.textContent = connected ? 'DATABASE CONNECTED' : 'DATABASE OFFLINE';
-  } catch {
-    databaseStatus.classList.remove('online');
-    databaseStatus.classList.add('offline');
-    databaseStatus.querySelector('span')!.textContent = 'DATABASE OFFLINE';
-  }
-}
-void checkDatabase();
 
 function announce(title: string, subtitle: string, duration = 1.2) {
   message.innerHTML = `<span>${title}</span><small>${subtitle}</small>`;
