@@ -86,87 +86,176 @@ interface FighterVisual {
   name: string;
 }
 function createFighterVisual(name: string, palette: { outfit: string; accent: string; skin: string; hair: string }): FighterVisual {
-  const root = new THREE.Group(), body = new THREE.Group();
+  const root = new THREE.Group();
+  const body = new THREE.Group();
   root.add(body);
-  const outfit = mat(palette.outfit), accent = mat(palette.accent), skin = mat(palette.skin), hair = mat(palette.hair);
-  const dark = mat('#24232a'), gold = mat('#d5a34d', 0.38), white = mat('#f3f0e9');
   const chef = name === 'Giovanni';
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(chef ? 0.43 : 0.53, chef ? 0.72 : 0.68, 6, 14), outfit);
-  torso.position.y = 1.48; torso.castShadow = true; body.add(torso);
+  const material = (color: string, roughness = 0.72, metalness = 0) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const outfit = material(palette.outfit, 0.82);
+  const accent = material(palette.accent, 0.78);
+  const skin = material(palette.skin, 0.9);
+  const hair = material(palette.hair, 0.95);
+  const dark = material('#20232b');
+  const white = material('#f4f1eb');
+  const metal = material('#b8c2ce', 0.3, 0.72);
+  const glasses = material(chef ? '#17191e' : '#1262bd', 0.28, 0.28);
+  const beard = material(chef ? '#30231f' : '#e5e2dc', 0.98);
+  const gold = material('#d2a04b', 0.32, 0.65);
+
+  const addMesh = (geometry: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent = body) => {
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const ellipsoid = (mat: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
+    const mesh = addMesh(new THREE.SphereGeometry(1, 24, 18), mat, x, y, z);
+    mesh.scale.set(sx, sy, sz);
+    return mesh;
+  };
+
+  // Silhouette and proportions follow the approved character sheet:
+  // Antonio is broad and heavy; Giovanni is leaner, compact and athletic.
+  const torso = addMesh(new THREE.CapsuleGeometry(chef ? 0.39 : 0.49, chef ? 0.7 : 0.62, 8, 18), outfit, 0, 1.48, 0);
+  torso.scale.set(chef ? 1 : 1.2, 1, chef ? 0.9 : 1.05);
   if (!chef) {
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 18), skin);
-    belly.scale.set(1.05, 0.82, 0.88); belly.position.set(0, 1.22, 0.12); belly.castShadow = true; body.add(belly);
-  } else {
+    ellipsoid(skin, 0, 1.18, 0.16, 0.57, 0.48, 0.54);
+    // Burgundy polo collar and short placket.
     for (const side of [-1, 1]) {
-      const collar = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 4), white);
-      collar.position.set(side * 0.2, 1.92, 0.32); collar.rotation.z = side * 0.5; collar.rotation.x = -0.2; body.add(collar);
+      const collar = addMesh(new THREE.ConeGeometry(0.17, 0.24, 4), outfit, side * 0.13, 1.91, 0.29);
+      collar.rotation.x = -0.5;
+      collar.rotation.z = side * 0.55;
+    }
+    addMesh(new THREE.BoxGeometry(0.055, 0.3, 0.025), dark, 0, 1.72, 0.43);
+    for (let y = 1.66; y <= 1.82; y += 0.12) ellipsoid(gold, 0.035, y, 0.455, 0.025, 0.025, 0.015);
+  } else {
+    // White chef jacket with a double-breasted front.
+    for (let y = 1.52; y <= 1.82; y += 0.15) {
+      ellipsoid(gold, -0.12, y, 0.37, 0.027, 0.027, 0.018);
+      ellipsoid(gold, 0.12, y - 0.06, 0.37, 0.027, 0.027, 0.018);
+    }
+    const collarL = addMesh(new THREE.ConeGeometry(0.18, 0.3, 4), white, -0.16, 1.91, 0.28);
+    const collarR = collarL.clone(); collarR.position.x = 0.16; collarR.rotation.z = Math.PI;
+    body.add(collarR);
+  }
+
+  // Clothing details: crossed apron straps, apron bib, pocket and waist tie.
+  if (chef) {
+    const bib = addMesh(new THREE.BoxGeometry(0.64, 0.72, 0.09), dark, 0, 1.31, 0.42);
+    bib.scale.set(1, 1, 1);
+    for (const side of [-1, 1]) {
+      const strap = addMesh(new THREE.BoxGeometry(0.075, 0.54, 0.07), dark, side * 0.23, 1.76, 0.34);
+      strap.rotation.z = side * -0.12;
+    }
+    addMesh(new THREE.BoxGeometry(0.28, 0.18, 0.025), material('#343943'), 0, 1.26, 0.48);
+    // Crossed utensils emblem.
+    const fork = addMesh(new THREE.BoxGeometry(0.035, 0.23, 0.025), metal, -0.055, 1.48, 0.49);
+    fork.rotation.z = -0.58;
+    const spoon = addMesh(new THREE.BoxGeometry(0.035, 0.23, 0.025), metal, 0.055, 1.48, 0.49);
+    spoon.rotation.z = 0.58;
+    ellipsoid(metal, 0.105, 1.56, 0.49, 0.055, 0.07, 0.018);
+    addMesh(new THREE.BoxGeometry(0.7, 0.075, 0.09), dark, 0, 0.99, 0.04);
+  } else {
+    // Distinctive tan suspenders with metal clips and a broad belt.
+    for (const side of [-1, 1]) {
+      const strap = addMesh(new THREE.BoxGeometry(0.105, 0.91, 0.075), material('#b89b69'), side * 0.29, 1.62, 0.43);
+      strap.rotation.z = side * -0.14;
+      addMesh(new THREE.BoxGeometry(0.14, 0.11, 0.035), metal, side * 0.29, 1.2, 0.49);
+    }
+    addMesh(new THREE.BoxGeometry(0.11, 0.82, 0.07), material('#b89b69'), 0, 1.65, -0.42);
+    const belt = addMesh(new THREE.BoxGeometry(1.02, 0.13, 0.64), dark, 0, 0.88, 0.02);
+    addMesh(new THREE.BoxGeometry(0.17, 0.15, 0.04), gold, 0, 0.88, 0.36);
+  }
+
+  // Head, neck and ears.
+  addMesh(new THREE.CylinderGeometry(0.16, 0.18, 0.22, 18), skin, 0, 2.12, 0);
+  ellipsoid(skin, 0, 2.49, 0.02, chef ? 0.36 : 0.39, chef ? 0.43 : 0.4, 0.34);
+  for (const side of [-1, 1]) {
+    ellipsoid(skin, side * 0.36, 2.48, 0.01, 0.075, 0.12, 0.075);
+  }
+
+  if (chef) {
+    // Close-shaved head, no chef hat: matches the approved portrait.
+    ellipsoid(hair, 0, 2.81, -0.015, 0.35, 0.12, 0.32);
+    // Full dark beard wrapping the jaw and chin.
+    ellipsoid(beard, 0, 2.27, 0.18, 0.32, 0.25, 0.22);
+    ellipsoid(beard, 0, 2.18, 0.17, 0.25, 0.17, 0.2);
+    ellipsoid(beard, -0.22, 2.34, 0.12, 0.12, 0.19, 0.15);
+    ellipsoid(beard, 0.22, 2.34, 0.12, 0.12, 0.19, 0.15);
+  } else {
+    // Short white hair around the sides and back, with a receding crown.
+    ellipsoid(hair, 0, 2.78, -0.12, 0.35, 0.12, 0.29);
+    for (const side of [-1, 1]) ellipsoid(hair, side * 0.31, 2.55, -0.015, 0.11, 0.23, 0.26);
+    // Large white beard, moustache and cheek volume.
+    ellipsoid(beard, 0, 2.25, 0.17, 0.33, 0.28, 0.23);
+    ellipsoid(beard, 0, 2.08, 0.14, 0.25, 0.2, 0.2);
+    ellipsoid(beard, -0.23, 2.36, 0.13, 0.13, 0.18, 0.16);
+    ellipsoid(beard, 0.23, 2.36, 0.13, 0.13, 0.18, 0.16);
+    ellipsoid(beard, -0.09, 2.39, 0.32, 0.13, 0.07, 0.07);
+    ellipsoid(beard, 0.09, 2.39, 0.32, 0.13, 0.07, 0.07);
+  }
+
+  // Nose, eyes and expressive brows.
+  ellipsoid(skin, 0, 2.47, 0.34, 0.07, 0.09, 0.085);
+  for (const side of [-1, 1]) {
+    ellipsoid(dark, side * 0.145, 2.54, 0.315, 0.045, 0.035, 0.025);
+    const brow = addMesh(new THREE.BoxGeometry(0.13, 0.035, 0.045), hair, side * 0.145, 2.63, 0.31);
+    brow.rotation.z = side * (chef ? -0.12 : 0.18);
+  }
+  addMesh(new THREE.BoxGeometry(0.13, 0.025, 0.025), dark, 0, 2.34, 0.365);
+
+  // Signature rectangular glasses, built from rims, bridge and temples.
+  for (const side of [-1, 1]) {
+    const frame = addMesh(new THREE.BoxGeometry(0.22, 0.145, 0.045), glasses, side * 0.145, 2.535, 0.36);
+    const lens = addMesh(new THREE.BoxGeometry(0.17, 0.105, 0.012), material('#8db6d2', 0.18, 0.08), side * 0.145, 2.535, 0.389);
+    (lens.material as THREE.MeshStandardMaterial).transparent = true;
+    (lens.material as THREE.MeshStandardMaterial).opacity = 0.22;
+    addMesh(new THREE.BoxGeometry(0.07, 0.035, 0.035), glasses, side * 0.145, 2.625, 0.36);
+    const temple = addMesh(new THREE.BoxGeometry(0.24, 0.025, 0.035), glasses, side * 0.36, 2.55, 0.12);
+    temple.rotation.y = side * -0.18;
+  }
+  addMesh(new THREE.BoxGeometry(0.08, 0.035, 0.04), glasses, 0, 2.55, 0.37);
+  if (chef) {
+    // Small silver hoop earrings on both ears.
+    for (const side of [-1, 1]) {
+      const hoop = addMesh(new THREE.TorusGeometry(0.065, 0.012, 8, 18), metal, side * 0.39, 2.39, 0.04);
+      hoop.rotation.y = Math.PI / 2;
     }
   }
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(chef ? 0.66 : 0.72, 0.76, 0.13), accent);
-  apron.position.set(0, 1.25, 0.43); apron.castShadow = true; body.add(apron);
-  const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.035), mat(chef ? '#76262b' : '#80612f'));
-  pocket.position.set(0, 1.28, 0.51); body.add(pocket);
-  for (const side of [-1, 1]) {
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 0.08), accent);
-    strap.position.set(side * 0.28, 1.72, 0.42); strap.rotation.z = side * -0.2; body.add(strap);
-  }
-  const head = new THREE.Mesh(new THREE.SphereGeometry(chef ? 0.37 : 0.42, 28, 20), skin);
-  head.position.y = 2.48; head.castShadow = true; body.add(head);
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(chef ? 0.39 : 0.43, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.48), hair);
-  hairCap.position.y = 2.59; body.add(hairCap);
-  if (chef) {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.31, 0.13, 24), white);
-    band.position.y = 2.82; body.add(band);
-    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 14), white);
-    hat.scale.set(1, 0.72, 0.92); hat.position.y = 3.02; body.add(hat);
-  } else {
-    const sideHair = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), hair);
-    sideHair.scale.set(0.8, 1.3, 0.7); sideHair.position.set(-0.32, 2.48, 0.02); body.add(sideHair);
-    const sideHairR = sideHair.clone(); sideHairR.position.x = 0.32; body.add(sideHairR);
-  }
-  const eyeGeo = new THREE.SphereGeometry(0.045, 12, 10), browGeo = new THREE.BoxGeometry(0.13, 0.035, 0.05);
-  for (const x of [-0.14, 0.14]) {
-    const eye = new THREE.Mesh(eyeGeo, dark); eye.position.set(x, 2.49, 0.345); body.add(eye);
-    const brow = new THREE.Mesh(browGeo, hair); brow.position.set(x, 2.59, 0.34); brow.rotation.z = x * (chef ? -0.45 : 0.35); body.add(brow);
-  }
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), skin);
-  nose.scale.set(0.8, 0.75, 0.8); nose.position.set(0, 2.4, 0.38); body.add(nose);
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.025), dark);
-  mouth.position.set(0, 2.31, 0.36); body.add(mouth);
-  if (!chef) {
-    const moustache = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), hair);
-    moustache.scale.set(1.8, 0.48, 0.45); moustache.position.set(0, 2.34, 0.39); body.add(moustache);
-  }
+
   const arms: THREE.Mesh[] = [];
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(chef ? 0.13 : 0.17, 0.52, 5, 12), skin);
-    arm.position.set(side * (chef ? 0.58 : 0.68), 1.56, 0.1); arm.rotation.z = side * -0.34;
-    arm.castShadow = true; body.add(arm); arms.push(arm);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.14, 0.12, 12), chef ? white : outfit);
-    cuff.rotation.z = Math.PI / 2; cuff.position.set(side * (chef ? 0.78 : 0.88), 1.32, 0.12); body.add(cuff);
-    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), chef ? white : skin);
-    fist.position.set(side * (chef ? 0.82 : 0.92), 1.25, 0.15); fist.castShadow = true; body.add(fist);
+    const upper = addMesh(new THREE.CapsuleGeometry(chef ? 0.13 : 0.17, 0.48, 6, 14), skin, side * (chef ? 0.55 : 0.68), 1.55, 0.06);
+    upper.rotation.z = side * -0.28;
+    arms.push(upper);
+    const cuff = addMesh(new THREE.CylinderGeometry(chef ? 0.14 : 0.17, chef ? 0.14 : 0.17, 0.12, 16), chef ? white : outfit, side * (chef ? 0.73 : 0.88), 1.31, 0.1);
+    cuff.rotation.z = Math.PI / 2;
+    const forearm = addMesh(new THREE.CapsuleGeometry(chef ? 0.12 : 0.16, 0.25, 5, 12), skin, side * (chef ? 0.78 : 0.93), 1.2, 0.12);
+    forearm.rotation.z = side * -0.12;
+    ellipsoid(chef ? skin : skin, side * (chef ? 0.81 : 0.96), 1.08, 0.14, 0.14, 0.13, 0.14);
   }
-  if (chef) {
-    for (let y = 1.55; y <= 1.78; y += 0.2) {
-      const button = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), gold);
-      button.position.set(0.12, y, 0.43); body.add(button);
-    }
-  } else {
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.13, 0.62), dark);
-    belt.position.set(0, 0.92, 0.05); body.add(belt);
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.04), gold);
-    buckle.position.set(0, 0.92, 0.38); body.add(buckle);
-  }
+
+  // Trousers, cuffs and bright sneakers.
   const legs: THREE.Mesh[] = [];
   for (const side of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(chef ? 0.17 : 0.21, 0.55, 5, 12), dark);
-    leg.position.set(side * 0.23, 0.48, 0); leg.castShadow = true; body.add(leg); legs.push(leg);
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), dark);
-    shoe.scale.set(1.2, 0.55, 1.5); shoe.position.set(side * 0.23, 0.12, 0.12); body.add(shoe);
+    const leg = addMesh(new THREE.CapsuleGeometry(chef ? 0.16 : 0.21, chef ? 0.53 : 0.58, 6, 14), dark, side * (chef ? 0.21 : 0.27), 0.47, 0);
+    legs.push(leg);
+    const cuff = addMesh(new THREE.CylinderGeometry(chef ? 0.16 : 0.21, chef ? 0.16 : 0.21, 0.1, 16), dark, side * (chef ? 0.21 : 0.27), 0.16, 0);
+    const shoe = ellipsoid(white, side * (chef ? 0.21 : 0.27), 0.12, 0.13, chef ? 0.2 : 0.23, 0.12, 0.34);
+    shoe.rotation.y = 0;
+    addMesh(new THREE.BoxGeometry(chef ? 0.3 : 0.34, 0.025, 0.42), material('#c6c6c4'), side * (chef ? 0.21 : 0.27), 0.045, 0.14);
   }
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(chef ? 0.72 : 0.86, 28), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.24 }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.015; root.add(shadow);
+
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(chef ? 0.72 : 0.94, 32),
+    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.26 })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.015;
+  root.add(shadow);
   scene.add(root);
   return { root, body, arms, legs, name };
 }
