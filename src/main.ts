@@ -89,7 +89,7 @@ interface FighterVisual {
   legs: THREE.Group[];
   name: string;
 }
-function createFighterVisual(name: string, palette: { outfit: string; accent: string; skin: string; hair: string }): FighterVisual {
+function createFighterVisual(name: string, _palette: { outfit: string; accent: string; skin: string; hair: string }): FighterVisual {
   const root = new THREE.Group();
   root.name = `fighter_anchor_${name.toLowerCase().replaceAll(' ', '-')}`;
   const body = new THREE.Group();
@@ -120,6 +120,8 @@ type SpriteFighterEntry = {
   model: THREE.Group;
   setCostume(name: string): boolean;
   setPose(pose: SpritePose): void;
+  currentPose: SpritePose;
+  lockUntil: number;
 };
 const loadedCharacters: SpriteFighterEntry[] = [];
 function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) {
@@ -134,6 +136,10 @@ function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) 
     clip === 'Hit' ? 'hit' :
     clip === 'Knockdown' ? 'knockdown' :
     clip === 'Victory' ? 'victory' : 'idle';
+  if ((pose === 'idle' || pose === 'walk') && !['idle', 'walk'].includes(entry.currentPose) && elapsed < entry.lockUntil) return;
+  if (entry.currentPose === pose) return;
+  entry.currentPose = pose;
+  entry.lockUntil = elapsed + (pose === 'special' ? 0.82 : pose === 'knockdown' || pose === 'victory' ? 99 : pose === 'hit' ? 0.34 : pose === 'punch' || pose === 'kick' ? 0.46 : 0);
   entry.setPose(pose);
 }
 const assetStatus = document.querySelector<HTMLElement>('#asset-status');
@@ -158,7 +164,7 @@ async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Pr
     const asset = await loadCharacter(id);
     asset.root.position.set(0, 0, 0);
     placeholder.add(asset.root);
-    loadedCharacters.push({ source: placeholder, model: asset.root, setCostume: asset.setCostume, setPose: asset.setPose });
+    loadedCharacters.push({ source: placeholder, model: asset.root, setCostume: asset.setCostume, setPose: asset.setPose, currentPose: 'idle', lockUntil: 0 });
     asset.setCostume(id === 'giovanni' ? 'chef' : 'classico');
     asset.setPose('idle');
     assetLoadResults[id] = { ok: true, message: '' };
@@ -254,7 +260,7 @@ function announce(title: string, subtitle: string, duration = 1.2) {
   message.classList.add('visible');
   messageUntil = elapsed + duration;
 }
-announce('FIGHT', 'Preparati allo scontro', 2.2);
+announce('FIGHT!', 'Preparati allo scontro', 2.2);
 
 const previousHealth:Record<string,number>={};
 function updateHealth(id:string,textId:string,fighter:FighterState){const bar=document.querySelector<HTMLDivElement>(id)!;const trail=document.querySelector<HTMLDivElement>(id==='#player-health'?'#player-health-trail':'#cpu-health-trail');const previous=previousHealth[id]??fighter.health;if(trail&&fighter.health<previous){trail.style.transition='none';trail.style.width=`${previous}%`;requestAnimationFrame(()=>{if(trail){trail.style.transition='';trail.style.width=`${fighter.health}%`;}});}else if(trail)trail.style.width=`${fighter.health}%`;previousHealth[id]=fighter.health;bar.style.width=`${fighter.health}%`;
