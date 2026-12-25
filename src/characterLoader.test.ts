@@ -8,8 +8,10 @@ describe('2.5D fighter sprite pipeline', () => {
 
   it.each(['giovanni', 'big-antonio'] as CharacterId[])('%s resolves costume-specific and shared sprite textures', (id) => {
     const paths = getSpriteAssetCandidates(id, 'special', id === 'giovanni' ? 'chef' : 'classico');
-    expect(paths[0]).toBe(`/assets/sprites/${id}/${id === 'giovanni' ? 'chef' : 'classico'}/special.png`);
-    expect(paths[1]).toBe(`/assets/sprites/${id}/special.png`);
+    expect(paths[0]).toBe(`/assets/sprites/${id}/${id === 'giovanni' ? 'chef' : 'classico'}/special.svg`);
+    expect(paths[1]).toBe(`/assets/sprites/${id}/${id === 'giovanni' ? 'chef' : 'classico'}/special.png`);
+    expect(paths[2]).toBe(`/assets/sprites/${id}/special.svg`);
+    expect(paths[3]).toBe(`/assets/sprites/${id}/special.png`);
     expect(paths.every((path) => !path.endsWith('.glb'))).toBe(true);
   });
 
