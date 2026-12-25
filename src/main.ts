@@ -471,7 +471,7 @@ async function loadStage(stageId:StageId){
 void loadStage('la-cucina');
 document.querySelector<HTMLSelectElement>('#stage-select')?.addEventListener('change',event=>void loadStage((event.currentTarget as HTMLSelectElement).value as StageId));
 
-const arcadeRoot=document.createElement('section');arcadeRoot.id='arcade-flow';arcadeRoot.className='arcade-flow';arcadeRoot.setAttribute('aria-live','polite');document.querySelector('.arena-frame')!.appendChild(arcadeRoot);
+const arcadeRoot=document.querySelector<HTMLElement>('#arcade-flow')!;
 let flow:UiFlowState=initialUiFlow;let chosenPlayer:CharacterId='giovanni',chosenCpu:CharacterId='big-antonio';let chosenStage:StageId='la-cucina';let vsTimer:number|undefined;let vsDeadline=0;
 function sendFlow(event:UiFlowEvent){flow=transitionUiFlow(flow,event);renderFlow();}
 function card(id:string,name:string,sub:string,disabled:boolean,selected:boolean,img?:string){return '<button class="arcade-choice'+(selected?' selected':'')+'" data-choice="'+id+'" '+(disabled?'disabled':'')+'>'+(img?'<img src="'+img+'" alt="">':'')+'<b>'+name+'</b><small>'+(disabled?'PROSSIMAMENTE':sub)+'</small></button>';}
