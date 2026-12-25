@@ -1,18 +1,28 @@
-# HANDOFF
+# HANDOFF — Friends Fighters 2.5D HD-Sprite
 
-## 1. Modifiche
-- Blender `build-characters.yml` run **51824386716 SUCCESS**: GLB rigenerati, validati, committati su `main` (commit `51f82d1418c639e0e5e00c327b7a32938b15f013`). Sei render PNG caricati nell'artifact [friends-fighters-character-renders](https://github.com/giovix17/friends-fighters/actions/runs/51824386716/artifacts/17864100623).
-- Giovanni: **23 mesh / 23.214 triangoli**; costumi `barba_lunga`, `casual`, `chef`, `streetwear`; morph `Neutral`, `Angry`, `Hit`, `Smirk`.
-- Big Antonio: **24 mesh / 25.020 triangoli**; costumi `chef`, `classico`, `vacanza`; morph `Neutral`, `Angry`, `Hit`, `Laugh`. Entrambi includono `Super` e le otto clip previste. `manifest.json` aggiornato.
-- Corretto il caricamento modulare: il loader riconosce i nodi costume anche quando sono Group glTF e usa il numero di risorse mesh GLB per il budget; i nomi delle mesh costumi sono allineati alle chiavi `costume_*`.
-- CI finale `51825048182` **SUCCESS** sul codice corretto: `npm test` (56 test), build e `npm run test:e2e` (2 test) PASS. I controlli E2E non hanno rilevato warning di budget, fallback `Super -> Special` o costumi/clip mancanti. [CI](https://github.com/giovix17/friends-fighters/actions/runs/51825048182).
-- Artifact Playwright con i tre screenshot `main-menu.png`, `fight-start.png`, `combat-vfx-hud.png`: [download](https://github.com/giovix17/friends-fighters/actions/runs/51825048182/artifacts/17863452243).
-- La CI precedente `51824801142` aveva evidenziato il problema di riconoscimento nodi e conteggio mesh; corretto e verificato dal run finale.
-- Vercel è collegato al repository, ma la creazione del deploy sul commit finale è stata rifiutata con **402 `api-deployments-free-per-day`** (limite giornaliero superato, retry dopo 24 ore). Ultimo deployment READY verificato, ma non aggiornato al commit finale: [friends-fighters-1w68aagai-giovix.vercel.app](https://friends-fighters-1w68aagai-giovix.vercel.app), commit `ec0a729`.
+## Stato
+Migrazione implementata su `feature/2.5d-hd-sprite-engine`. Non è ancora stata unita a `main`; la CI va considerata in attesa finché GitHub Actions non completa il run della PR.
 
-## 2. Problemi aperti
-- Deploy Vercel del commit finale non pubblicato per il limite API giornaliero; riprovare dopo 24 ore o dalla CLI Vercel autenticata.
-- QA visiva manuale in browser ancora necessaria: vestibilità/clipping dei costumi, deformazioni durante le animazioni, espressioni facciali e padella durante tutta la Super. I render Blender sono statici.
+## Modifiche implementate
+- Sostituito il loader GLB con `Three.Sprite` + `SpriteMaterial` e texture trasparenti.
+- Aggiunti 8 stati per personaggio: `idle`, `walk`, `punch`, `kick`, `special`, `hit`, `knockdown`, `victory`.
+- Aggiunti 16 asset SVG vettoriali 512 × 768 in `public/assets/sprites/{giovanni,big-antonio}/`. Il loader supporta anche override PNG specifici per costume e un fallback Canvas deterministico.
+- Conservata l'arena cucina 3D, la camera prospettica a FOV stretto, l'HUD, il sistema di combattimento e gli effetti hitstop/VFX esistenti.
+- Aggiunte ombre ellittiche sul pavimento, flipping orizzontale degli sprite, inquadratura più ravvicinata e limiti laterali della camera.
+- Integrato Rapier 3D: world, pavimento, limiti fissi del ring e collider cuboid cinematici per i due combattenti, sincronizzati con lo stato di combattimento.
+- Spostato DEBUG ASSET in basso a destra, lontano dal nome BIG ANTONIO; aggiunta animazione arcade pop alle scritte centrali.
+- Aggiunti test Vitest per il contratto di caricamento sprite e aggiornato il test Playwright per attendere lo stato HD SPRITE.
+- Rimossi i due GLB, il manifest GLB, gli script Blender di build/ispezione/render e il workflow `.github/workflows/build-characters.yml`.
 
-## 3. Prossimo passo
-- Dopo il ripristino della quota Vercel, pubblicare il commit `42e66f8` e verificare lo stato READY; completare quindi il controllo visivo interattivo dei due personaggi.
+## Verifiche e limiti noti
+- **Test non ancora eseguiti in questo ambiente.** La PR deve attivare `.github/workflows/ci.yml`, che esegue `npm test`, `npm run build` e `npm run test:e2e`. Non dichiarare PASS finché il run non è concluso.
+- Gli sprite SVG sono una prima passata vettoriale originale, non ancora l'illustrazione HD finale con rifinitura pittorica e frame intermedi.
+- I collider Rapier sono cinematici e mantengono un volume 3D e i confini dell'arena; le regole di danno/hitbox restano nel modulo `combat.ts`. Il collegamento puntuale delle hitbox ai frame attivi delle animazioni è un passaggio successivo.
+- Le varianti costume sono supportate dal loader; gli override grafici dedicati per ogni costume possono essere aggiunti in `sprites/{fighter}/{costume}/{pose}.png`.
+- Serve QA visiva in browser su desktop/mobile: dimensione sprite (target ~45% altezza viewport), leggibilità delle pose, clipping, profondità e ombre.
+
+## Prossimi passi
+1. Attendere e correggere eventuali errori della CI della PR.
+2. Rifinire gli sprite finali e aggiungere frame intermedi per walk/punch/kick/special.
+3. Collegare hitbox e hurtbox ai frame attivi delle animazioni e verificare i contatti Rapier.
+4. Eseguire QA visiva e solo dopo integrare la branch in `main`.
