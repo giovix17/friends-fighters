@@ -24,7 +24,7 @@ for cid,label,height in [('giovanni','Giovanni',1.72),('big-antonio','Big Antoni
                 names=mesh.get('extras',{}).get('targetNames',[])
                 morphs.update(names)
     animations=sorted(a.get('name','') for a in doc.get('animations',[]))
-    costumes=sorted({node.get('name','').split('_')[1].split('_')[0] for node in doc.get('nodes',[]) if node.get('name','').startswith('costume_')})
+    costumes=sorted({node.get('name','')[8:] for node in doc.get('nodes',[]) if node.get('name','').startswith('costume_')})
     entry={'id':cid,'displayName':label,'model':f'/assets/{cid}.glb','targetHeightMeters':height,
            'meshCount':len(mesh_nodes),'triangles':triangles,'costumes':costumes,
            'animations':animations,'morphTargets':sorted(morphs),'status':'generated-glb'}
