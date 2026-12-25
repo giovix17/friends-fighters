@@ -97,6 +97,8 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
   const skin = material(palette.skin, 0.9);
   const hair = material(palette.hair, 0.95);
   const dark = material('#20232b');
+  const trousers = material(chef ? '#20232b' : '#202a3b', 0.9);
+  const seam = material(chef ? '#d5d1c8' : '#d4b98c', 0.86);
   const white = material('#f4f1eb');
   const metal = material('#b8c2ce', 0.3, 0.72);
   const glasses = material(chef ? '#17191e' : '#1262bd', 0.28, 0.28);
@@ -122,7 +124,7 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
   const torso = addMesh(new THREE.CapsuleGeometry(chef ? 0.39 : 0.49, chef ? 0.7 : 0.62, 8, 18), outfit, 0, 1.48, 0);
   torso.scale.set(chef ? 1 : 1.2, 1, chef ? 0.9 : 1.05);
   if (!chef) {
-    ellipsoid(skin, 0, 1.18, 0.16, 0.57, 0.48, 0.54);
+    ellipsoid(outfit, 0, 1.18, 0.16, 0.57, 0.48, 0.54);
     // Burgundy polo collar and short placket.
     for (const side of [-1, 1]) {
       const collar = addMesh(new THREE.ConeGeometry(0.17, 0.24, 4), outfit, side * 0.13, 1.91, 0.29);
@@ -170,6 +172,27 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
     addMesh(new THREE.BoxGeometry(0.17, 0.15, 0.04), gold, 0, 0.88, 0.36);
   }
 
+  // Tailored garment finish: visible seams, pocket stitching and trouser creases.
+  if (chef) {
+    for (const side of [-1, 1]) {
+      const stitch = addMesh(new THREE.BoxGeometry(0.012, 0.48, 0.012), seam, side * 0.29, 1.3, 0.47);
+      stitch.position.z = 0.47;
+    }
+    addMesh(new THREE.BoxGeometry(0.3, 0.018, 0.018), seam, 0, 1.18, 0.49);
+    for (const side of [-1, 1]) {
+      const trouserSeam = addMesh(new THREE.BoxGeometry(0.018, 0.48, 0.018), material('#343944'), side * 0.21, 0.47, 0.19);
+      trouserSeam.rotation.z = side * 0.02;
+    }
+  } else {
+    // Polo placket, hem and stitched trouser pockets.
+    addMesh(new THREE.BoxGeometry(0.035, 0.31, 0.018), seam, -0.11, 1.53, 0.47);
+    addMesh(new THREE.BoxGeometry(0.74, 0.025, 0.018), seam, 0, 0.99, 0.46);
+    for (const side of [-1, 1]) {
+      const pocket = addMesh(new THREE.BoxGeometry(0.22, 0.16, 0.025), dark, side * 0.31, 0.76, 0.34);
+      pocket.rotation.z = side * -0.12;
+    }
+  }
+
   // Head, neck and ears.
   addMesh(new THREE.CylinderGeometry(0.16, 0.18, 0.22, 18), skin, 0, 2.12, 0);
   ellipsoid(skin, 0, 2.49, 0.02, chef ? 0.36 : 0.39, chef ? 0.43 : 0.4, 0.34);
@@ -179,7 +202,7 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
 
   if (chef) {
     // Close-shaved head, no chef hat: matches the approved portrait.
-    ellipsoid(hair, 0, 2.81, -0.015, 0.35, 0.12, 0.32);
+    // Exposed shaved scalp: no artificial hair cap on Giovanni.
     // Full dark beard wrapping the jaw and chin.
     ellipsoid(beard, 0, 2.27, 0.18, 0.32, 0.25, 0.22);
     ellipsoid(beard, 0, 2.18, 0.17, 0.25, 0.17, 0.2);
@@ -196,6 +219,23 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
     ellipsoid(beard, 0.23, 2.36, 0.13, 0.13, 0.18, 0.16);
     ellipsoid(beard, -0.09, 2.39, 0.32, 0.13, 0.07, 0.07);
     ellipsoid(beard, 0.09, 2.39, 0.32, 0.13, 0.07, 0.07);
+  }
+
+  // Sculpted beard locks give both faces a less toy-like silhouette.
+  for (let i = 0; i < 7; i++) {
+    const x = (i - 3) * 0.075;
+    const y = chef ? 2.24 - Math.abs(i - 3) * 0.018 : 2.2 - Math.abs(i - 3) * 0.02;
+    const lock = ellipsoid(beard, x, y, chef ? 0.345 : 0.35, 0.045, chef ? 0.13 : 0.15, 0.045);
+    lock.rotation.z = (i - 3) * 0.09;
+  }
+  if (!chef) {
+    // Short silver sideburns and crown strands, matching Antonio's white hairline.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const strand = ellipsoid(hair, side * (0.29 + i * 0.018), 2.62 - i * 0.055, -0.005, 0.055, 0.11, 0.12);
+        strand.rotation.z = side * 0.22;
+      }
+    }
   }
 
   // Nose, eyes and expressive brows.
@@ -230,6 +270,11 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
   for (const side of [-1, 1]) {
     const upper = addMesh(new THREE.CapsuleGeometry(chef ? 0.13 : 0.17, 0.48, 6, 14), skin, side * (chef ? 0.55 : 0.68), 1.55, 0.06);
     upper.rotation.z = side * -0.28;
+    // Visible short sleeves: white chef-jacket sleeves for Giovanni, burgundy polo sleeves for Antonio.
+    const sleeve = addMesh(new THREE.CapsuleGeometry(chef ? 0.145 : 0.19, 0.23, 6, 14), outfit, side * (chef ? 0.52 : 0.64), 1.66, 0.055);
+    sleeve.rotation.z = side * -0.28;
+    const sleeveEdge = addMesh(new THREE.CylinderGeometry(chef ? 0.145 : 0.19, chef ? 0.145 : 0.19, 0.045, 18), chef ? white : accent, side * (chef ? 0.64 : 0.77), 1.49, 0.08);
+    sleeveEdge.rotation.z = Math.PI / 2;
     arms.push(upper);
     const cuff = addMesh(new THREE.CylinderGeometry(chef ? 0.14 : 0.17, chef ? 0.14 : 0.17, 0.12, 16), chef ? white : outfit, side * (chef ? 0.73 : 0.88), 1.31, 0.1);
     cuff.rotation.z = Math.PI / 2;
@@ -241,12 +286,15 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
   // Trousers, cuffs and bright sneakers.
   const legs: THREE.Mesh[] = [];
   for (const side of [-1, 1]) {
-    const leg = addMesh(new THREE.CapsuleGeometry(chef ? 0.16 : 0.21, chef ? 0.53 : 0.58, 6, 14), dark, side * (chef ? 0.21 : 0.27), 0.47, 0);
+    const leg = addMesh(new THREE.CapsuleGeometry(chef ? 0.16 : 0.21, chef ? 0.53 : 0.58, 6, 14), trousers, side * (chef ? 0.21 : 0.27), 0.47, 0);
     legs.push(leg);
-    const cuff = addMesh(new THREE.CylinderGeometry(chef ? 0.16 : 0.21, chef ? 0.16 : 0.21, 0.1, 16), dark, side * (chef ? 0.21 : 0.27), 0.16, 0);
+    const cuff = addMesh(new THREE.CylinderGeometry(chef ? 0.16 : 0.21, chef ? 0.16 : 0.21, 0.1, 16), trousers, side * (chef ? 0.21 : 0.27), 0.16, 0);
     const shoe = ellipsoid(white, side * (chef ? 0.21 : 0.27), 0.12, 0.13, chef ? 0.2 : 0.23, 0.12, 0.34);
     shoe.rotation.y = 0;
     addMesh(new THREE.BoxGeometry(chef ? 0.3 : 0.34, 0.025, 0.42), material('#c6c6c4'), side * (chef ? 0.21 : 0.27), 0.045, 0.14);
+    for (let lace = 0; lace < 3; lace++) {
+      addMesh(new THREE.BoxGeometry(0.12, 0.012, 0.018), metal, side * (chef ? 0.21 : 0.27), 0.19 + lace * 0.025, 0.31 - lace * 0.055);
+    }
   }
 
   const shadow = new THREE.Mesh(
