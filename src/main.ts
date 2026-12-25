@@ -4,7 +4,7 @@ import { loadCharacter, type SpritePose } from './characterLoader';
 import { getFighter, type CharacterId } from './roster';
 import { getStage, type StageId } from './stages';
 import { initialSelection, selectFighter as updateSelection, selectStage as updateStage, type FighterSlot } from './selection';
-import { ATTACKS, applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
+import { applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
 await RAPIER.init();
@@ -36,34 +36,36 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 mount.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xc9d9ff, 0x33251e, 2.1));
+function buildLaCucinaStage() {
+ const group=new THREE.Group();group.name='arena-stage-la-cucina';
+group.add(new THREE.HemisphereLight(0xc9d9ff, 0x33251e, 2.1));
 const keyLight = new THREE.DirectionalLight(0xffe2bd, 3.2);
 keyLight.position.set(-5, 11, 8);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
-scene.add(keyLight);
-const rimLight=new THREE.PointLight(0x397dff,38,22);rimLight.position.set(5,5,-4);scene.add(rimLight);
-const warmFill=new THREE.PointLight(0xff6a3d,18,18);warmFill.position.set(-7,3.2,-2.5);scene.add(warmFill);
+group.add(keyLight);
+const rimLight=new THREE.PointLight(0x397dff,38,22);rimLight.position.set(5,5,-4);group.add(rimLight);
+const warmFill=new THREE.PointLight(0xff6a3d,18,18);warmFill.position.set(-7,3.2,-2.5);group.add(warmFill);
 const smokeCanvas=document.createElement('canvas');smokeCanvas.width=smokeCanvas.height=128;const smokeContext=smokeCanvas.getContext('2d');
 if(smokeContext){const gradient=smokeContext.createRadialGradient(64,64,3,64,64,62);gradient.addColorStop(0,'rgba(220,225,232,.28)');gradient.addColorStop(.42,'rgba(170,180,192,.14)');gradient.addColorStop(1,'rgba(130,140,155,0)');smokeContext.fillStyle=gradient;smokeContext.fillRect(0,0,128,128);}
 const smokeTexture=new THREE.CanvasTexture(smokeCanvas);smokeTexture.colorSpace=THREE.SRGBColorSpace;
 const stoveSmoke:Array<{sprite:THREE.Sprite;originX:number;phase:number}> = [];
-for(const [index,x] of [-7.9,-6.55,-5.2].entries()){const material=new THREE.SpriteMaterial({map:smokeTexture,color:'#cbd2dc',transparent:true,opacity:.12,depthWrite:false});const sprite=new THREE.Sprite(material);sprite.position.set(x,1.8,-4.55);sprite.scale.set(.82,1.2,1);scene.add(sprite);stoveSmoke.push({sprite,originX:x,phase:index*1.7});}
-const coolRim=new THREE.DirectionalLight(0x4c79ff,1.7);coolRim.position.set(7,5,-7);scene.add(coolRim);
+for(const [index,x] of [-7.9,-6.55,-5.2].entries()){const material=new THREE.SpriteMaterial({map:smokeTexture,color:'#cbd2dc',transparent:true,opacity:.12,depthWrite:false});const sprite=new THREE.Sprite(material);sprite.position.set(x,1.8,-4.55);sprite.scale.set(.82,1.2,1);group.add(sprite);stoveSmoke.push({sprite,originX:x,phase:index*1.7});}
+const coolRim=new THREE.DirectionalLight(0x4c79ff,1.7);coolRim.position.set(7,5,-7);group.add(coolRim);
 
 const mat = (color: string, roughness = 0.72, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 22), mat('#34343a'));
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.04;
 floor.receiveShadow = true;
-scene.add(floor);
+group.add(floor);
 
 function box(w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  scene.add(mesh);
+  group.add(mesh);
   return mesh;
 }
 
@@ -83,22 +85,28 @@ box(3.2, 0.9, 1.1, island, 6.6, 0.45, -4.6);
 box(3.3, 0.12, 1.2, mat('#a4a8ad', 0.25, 0.3), 6.6, 0.96, -4.6);
 // Cucina attrezzata: mensola, padelle, utensili e fornelli.
 box(8.5,0.12,0.32,mat('#747d8a',0.35),1.2,3.35,-6.1);
-for(let i=0;i<4;i++){const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.32,0.055,24),mat('#3c4654',0.28,0.75));pan.position.set(-1.6+i*0.85,2.92,-6.12);pan.castShadow=true;scene.add(pan);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.045,0.07),mat('#aeb6c1',0.3,0.8));handle.position.set(-1.15+i*0.85,2.92,-6.12);scene.add(handle);}
+for(let i=0;i<4;i++){const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.32,0.055,24),mat('#3c4654',0.28,0.75));pan.position.set(-1.6+i*0.85,2.92,-6.12);pan.castShadow=true;group.add(pan);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.045,0.07),mat('#aeb6c1',0.3,0.8));handle.position.set(-1.15+i*0.85,2.92,-6.12);group.add(handle);}
 box(5.2,0.16,0.52,mat('#9aa3ae',0.42),-6.5,2.55,-5.95);
-for(let i=0;i<3;i++){const burner=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.38,0.08,24),mat('#171b22',0.4,0.5));burner.position.set(-7.9+i*1.35,1.43,-4.6);scene.add(burner);const flame=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.035,6,24),new THREE.MeshBasicMaterial({color:'#ff843c',transparent:true,opacity:0.8}));flame.rotation.x=Math.PI/2;flame.position.set(-7.9+i*1.35,1.49,-4.6);scene.add(flame);}
-for(let i=0;i<3;i++){const utensil=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.025,0.75,8),mat('#b8c2ce',0.25,0.8));utensil.position.set(2.2+i*0.24,2.95,-6.08);utensil.rotation.z=(i-1)*0.14;scene.add(utensil);}
+for(let i=0;i<3;i++){const burner=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.38,0.08,24),mat('#171b22',0.4,0.5));burner.position.set(-7.9+i*1.35,1.43,-4.6);group.add(burner);const flame=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.035,6,24),new THREE.MeshBasicMaterial({color:'#ff843c',transparent:true,opacity:0.8}));flame.rotation.x=Math.PI/2;flame.position.set(-7.9+i*1.35,1.49,-4.6);group.add(flame);}
+for(let i=0;i<3;i++){const utensil=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.025,0.75,8),mat('#b8c2ce',0.25,0.8));utensil.position.set(2.2+i*0.24,2.95,-6.08);utensil.rotation.z=(i-1)*0.14;group.add(utensil);}
 for (let i = 0; i < 3; i++) {
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 16), mat('#a8afb9', 0.3));
   pot.position.set(5.7 + i * 0.85, 1.27, -4.6);
   pot.castShadow = true;
-  scene.add(pot);
+  group.add(pot);
 }
 for (let x = -5; x <= 5; x += 5) {
   const spot = new THREE.Mesh(new THREE.CircleGeometry(1.05, 32), new THREE.MeshBasicMaterial({ color: '#d58a45', transparent: true, opacity: 0.09 }));
   spot.rotation.x = -Math.PI / 2;
   spot.position.set(x, 0.006, 0);
-  scene.add(spot);
+  group.add(spot);
 }
+
+ return {group,stoveSmoke,smokeTexture};
+}
+let stageRuntime=buildLaCucinaStage();
+let stoveSmoke=stageRuntime.stoveSmoke;
+scene.add(stageRuntime.group);
 
 interface FighterVisual {
   root: THREE.Group;
@@ -150,7 +158,7 @@ const loadedCharacters: SpriteFighterEntry[] = [];
 const characterAssets = new Map<CharacterId, Awaited<ReturnType<typeof loadCharacter>>>();
 let selection = { ...initialSelection };
 let selectionBusy = false;
-let stageGroup: THREE.Group | null = null;
+let stageGroup: THREE.Group | null = stageRuntime.group;
 function playCharacterAnimation(name: CharacterId, clip: string) {
   const source = name === selection.player ? playerVisual.root : cpuVisual.root;
   const entry = loadedCharacters.find((item) => item.source === source);
@@ -350,18 +358,18 @@ function attack(kind: AttackKind) {
     }
     playerPendingSuper = kind === 'special' || kind === 'belly_burst';
     playerPendingAttack = kind;
-    playerWindup = ATTACKS[kind].startup;
+    playerWindup = getAttackProfile(kind,getFighter(selection.player).attacks).startup;
     playCharacterAnimation(selection.player, ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
     return;
   }
-  const multiplier = canHit(player, cpu, kind) ? registerComboInput(combo, kind, elapsed) : 1;
-  if (applyAttack(player, cpu, kind, multiplier)) {
-    player.cooldown = Math.max(0, player.cooldown - ATTACKS[kind].startup);
+  const multiplier = canHit(player, cpu, kind, getFighter(selection.player).attacks) ? registerComboInput(combo, kind, elapsed) : 1;
+  if (applyAttack(player, cpu, kind, multiplier, getFighter(selection.player).attacks)) {
+    player.cooldown = Math.max(0, player.cooldown - getAttackProfile(kind,getFighter(selection.player).attacks).startup);
     playerSuperMeter = chargeSuperMeter(playerSuperMeter, kind);
     comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
     comboStatusUntil = elapsed + 1.25;
     const heavyHit=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);cameraShake=heavyHit?0.38:['kick','grandpa_push'].includes(kind)?0.22:0.12;if(heavyHit)hitstopRemaining=Math.max(hitstopRemaining,kind==='special'||kind==='belly_burst'?0.068:0.052);if(kind==='special')cameraZoom=3.5;
-    playCharacterAnimation('giovanni', ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
+    playCharacterAnimation(selection.player, ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
     spawnSmear(playerVisual, player.facing);
     playerVisual.arms[1].rotation.x = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -1.05 : ['kick', 'grandpa_push'].includes(kind) ? -0.65 : -0.85;
     playerVisual.arms[0].rotation.x = 0.18;
@@ -374,7 +382,7 @@ function attack(kind: AttackKind) {
     if(kind==='special')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'chef');if(kind==='pan_spin')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'pan');if(kind==='forced_impact'||kind==='campanian_punch')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'impact');if(kind==='chef_grab')spawnImpact((player.x+cpu.x)/2,1.35,0.25,'chef_grab');
   } else if (player.cooldown <= 0) {
     announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
-    player.cooldown = Math.max(0, getWhiffRecovery(kind) - ATTACKS[kind].startup);
+    player.cooldown = Math.max(0, getWhiffRecovery(kind,getFighter(selection.player).attacks) - getAttackProfile(kind,getFighter(selection.player).attacks).startup);
   }
 }
 function resetRound() {
@@ -441,7 +449,20 @@ function syncFighterHud(){const p=getFighter(selection.player),c=getFighter(sele
 async function chooseFighter(id:CharacterId,slot:FighterSlot=selectedSlot){if(selectionBusy)return;const definition=getFighter(id);if(!definition.available)return;selectionBusy=true;try{const next=updateSelection(selection,slot,id);let asset=characterAssets.get(id);if(!asset){asset=await loadCharacter(id);characterAssets.set(id,asset);}const target=slot==='player'?playerVisual.root:cpuVisual.root;for(let index=loadedCharacters.length-1;index>=0;index--){const entry=loadedCharacters[index];if(entry.source===target||entry.model===asset.root){entry.source.remove(entry.model);loadedCharacters.splice(index,1);}}if(asset.root.parent)asset.root.parent.remove(asset.root);target.add(asset.root);const costume=definition.costumes[0]??'classico';asset.setCostume(costume);asset.setPose('idle');loadedCharacters.push({source:target,model:asset.root,setCostume:asset.setCostume,setPose:asset.setPose,currentPose:'idle',lockUntil:0});selection=next;selectedSlot=slot;rosterName.textContent=(definition.name+' · '+definition.subtitle).toUpperCase();rosterDescription.textContent=definition.bio;rosterQuote.textContent=definition.quote;rosterMoves.textContent=definition.moves.join(' · ');costumeSelect.innerHTML=definition.costumes.map(value=>'<option value="'+value+'">'+value.toUpperCase()+'</option>').join('');costumeSelect.value=costume;costumeStatus.textContent='Costume '+costume+' applicato.';document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.classList.toggle('selected',button.dataset.fighter===id));syncFighterHud();}catch(error){console.error('[Friends Fighters] Cambio personaggio non riuscito:',error);costumeStatus.textContent='Caricamento non riuscito.';}finally{selectionBusy=false;}}
 document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.addEventListener('click',()=>void chooseFighter(button.dataset.fighter as CharacterId)));
 document.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(button=>button.addEventListener('click',()=>{selectedSlot=button.dataset.slot as FighterSlot;document.querySelectorAll('[data-slot]').forEach(item=>item.classList.toggle('selected',item===button));}));
-async function loadStage(stageId:StageId){const definition=getStage(stageId);if(!definition.available)return;if(stageGroup)scene.remove(stageGroup);stageGroup=new THREE.Group();stageGroup.name='arena-stage-'+stageId;const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(30,14),new THREE.MeshBasicMaterial({color:definition.skyColor}));backdrop.position.set(0,4,-8);stageGroup.add(backdrop);scene.add(stageGroup);scene.background=new THREE.Color(definition.background);scene.fog=new THREE.Fog(definition.fog,18,38);const label=document.querySelector<HTMLElement>('.arena-label');if(label)label.innerHTML='STAGE 01 <b>'+definition.name.toUpperCase()+'</b>';selection=updateStage(selection,stageId);}
+async function loadStage(stageId:StageId){
+ const definition=getStage(stageId);if(!definition.available)return;
+ const nextStage=stageId==='la-cucina'?buildLaCucinaStage():null;if(!nextStage)return;
+ if(stageGroup){scene.remove(stageGroup);stageGroup.traverse(object=>{
+  if(object instanceof THREE.Mesh){object.geometry.dispose();const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>material.dispose());}
+  else if(object instanceof THREE.Sprite)object.material.dispose();
+ });}
+ stageRuntime.smokeTexture.dispose();stageRuntime=nextStage;stoveSmoke=nextStage.stoveSmoke;
+ stageGroup=nextStage.group;scene.add(stageGroup);
+ scene.background=new THREE.Color(definition.background);scene.fog=new THREE.Fog(definition.fog,18,38);
+ const label=document.querySelector<HTMLElement>('.arena-label');
+ if(label)label.innerHTML='STAGE 01 <b>'+definition.name.toUpperCase()+'</b>';
+ selection=updateStage(selection,stageId);
+}
 void loadStage('la-cucina');
 document.querySelector<HTMLSelectElement>('#stage-select')?.addEventListener('change',event=>void loadStage((event.currentTarget as HTMLSelectElement).value as StageId));
 document.querySelector<HTMLButtonElement>('#open-roster')!.addEventListener('click',()=>{rosterPanel.hidden=false;controlsPanel.hidden=true;});document.querySelector<HTMLButtonElement>('#open-controls')!.addEventListener('click',()=>{controlsPanel.hidden=false;rosterPanel.hidden=true;});
@@ -544,24 +565,24 @@ function animate() {
           cpuPendingAttack = null;
           lastCpuAttack = elapsed;
           cpuAttackCount++;
-          const cpuHit = applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1);
+          const cpuHit = applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1, getFighter(selection.cpu).attacks);
           if (cpuHit) {
-            cpu.cooldown = Math.max(0, cpu.cooldown - ATTACKS[cpuMove].startup);
-            playCharacterAnimation('giovanni', 'Hit');
+            cpu.cooldown = Math.max(0, cpu.cooldown - getAttackProfile(cpuMove,getFighter(selection.cpu).attacks).startup);
+            playCharacterAnimation(selection.player, 'Hit');
             playerVisual.body.rotation.z = 0.2 * cpu.facing;
             playerVisual.arms[0].rotation.x=-0.45;cameraShake=cpuMove==='belly_burst'?0.42:cpuMove==='campanian_punch'?0.27:0.2;if(['belly_burst','campanian_punch'].includes(cpuMove))hitstopRemaining=Math.max(hitstopRemaining,cpuMove==='belly_burst'?0.068:0.052);if(cpuMove==='belly_burst')cameraZoom=2.8;
             playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
             if (cpuMove === 'belly_burst') spawnSignatureEffect(cpu.x + cpu.facing * 1.1, -0.15, 'belly');
           } else {
             // A whiff still has recovery, so jumping away cannot bait an endless attack loop.
-            cpu.cooldown = Math.max(0, getWhiffRecovery(cpuMove) - ATTACKS[cpuMove].startup);
+            cpu.cooldown = Math.max(0, getWhiffRecovery(cpuMove,getFighter(selection.cpu).attacks) - getAttackProfile(cpuMove,getFighter(selection.cpu).attacks).startup);
           }
         }
       } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
         cpuPendingAttack = cpuAttackCount % 5 === 4 ? 'belly_burst' : cpuAttackCount % 3 === 0 ? 'campanian_punch' : 'grandpa_push';
-        cpuWindup = ATTACKS[cpuPendingAttack].startup;
-        playCharacterAnimation('big-antonio', cpuPendingAttack === 'belly_burst' ? 'Special' : cpuPendingAttack === 'grandpa_push' ? 'Kick' : 'Punch');
+        cpuWindup = getAttackProfile(cpuPendingAttack,getFighter(selection.cpu).attacks).startup;
+        playCharacterAnimation(selection.cpu, cpuPendingAttack === 'belly_burst' ? 'Special' : cpuPendingAttack === 'grandpa_push' ? 'Kick' : 'Punch');
         cpuVisual.arms[0].rotation.x = -0.55;
         announce('ATTENZIONE!', getFighter(selection.cpu).name+' prepara un attacco', 0.55);
       }
@@ -696,6 +717,6 @@ function resize() {
 }
 const resizeObserver = new ResizeObserver(resize);
 resizeObserver.observe(mount);
-window.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of smearEffects) (effect.sprite.material as THREE.Material).dispose(); impactFlashTexture.dispose(); smokeTexture.dispose(); for (const puff of stoveSmoke) (puff.sprite.material as THREE.Material).dispose(); for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
+window.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of smearEffects) (effect.sprite.material as THREE.Material).dispose(); impactFlashTexture.dispose(); stageRuntime.smokeTexture.dispose(); for (const puff of stoveSmoke) (puff.sprite.material as THREE.Material).dispose(); for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
 resize();
 animate();
