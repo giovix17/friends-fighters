@@ -160,6 +160,9 @@ def build(kind):
     def action(name,frames,pose_fn):
         bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=max(frames)
         bpy.ops.object.mode_set(mode='POSE') if rig.mode!='POSE' else None
+        rig.animation_data_create()
+        act_new=bpy.data.actions.new(name)
+        rig.animation_data.action=act_new
         for pb in rig.pose.bones: pb.rotation_mode='XYZ'
         for frame in frames:
             bpy.context.scene.frame_set(frame)
@@ -170,6 +173,9 @@ def build(kind):
         act=rig.animation_data.action; act.name=name
         for fc in act.fcurves:
             for kp in fc.keyframe_points: kp.interpolation='BEZIER'
+        track=rig.animation_data.nla_tracks.new(); track.name=name
+        track.strips.new(name,1,act)
+        rig.animation_data.action=None
         return act
     actions=[]
     def idle(f):
