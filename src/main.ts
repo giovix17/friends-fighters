@@ -206,14 +206,11 @@ function spawnImpact(x: number, y: number, z: number, kind: AttackKind) {
   impactEffects.push({ mesh, life: kind === 'special' ? 0.42 : 0.25 });
 }
 let elapsed = 0;
-let lastFrameTime = 0;
 let remaining = 60;
 let ended = false;
 let messageUntil = 2.2;
 let lastCpuAttack = 0;
 let cpuAttackCount = 0;
-let playerPose = 0;
-let cpuPose = 0;
 const combo = createComboState();
 const message = document.querySelector<HTMLDivElement>('#round-message')!;
 const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
@@ -264,7 +261,7 @@ function attack(kind: AttackKind) {
 function reset() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
-  remaining = 60; elapsed = 0; lastFrameTime = 0; ended = false; lastCpuAttack = 0; cpuAttackCount = 0; playerPose = 0; cpuPose = 0; Object.assign(combo, createComboState());
+  remaining = 60; elapsed = 0; ended = false; lastCpuAttack = 0; cpuAttackCount = 0; Object.assign(combo, createComboState());
   playerVisual.root.position.set(player.x, 0, 0);
   cpuVisual.root.position.set(cpu.x, 0, 0);
   announce('FIGHT', 'Che vinca il migliore', 2);
@@ -320,7 +317,7 @@ function animate() {
       else if (elapsed - lastCpuAttack > 1.15 && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
         const cpuMove: AttackKind = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';
-        if (applyAttack(cpu, player, cpuMove)) { lastCpuAttack = elapsed; cpuAttackCount++; cpuPose = cpuMove === 'kick' ? -0.48 : cpuMove === 'special' ? 0.7 : 0.3; playerVisual.body.rotation.z = 0.2 * cpu.facing; playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove); }
+        if (applyAttack(cpu, player, cpuMove)) { lastCpuAttack = elapsed; cpuAttackCount++; playerVisual.body.rotation.z = 0.2 * cpu.facing; playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove); }
       }
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
