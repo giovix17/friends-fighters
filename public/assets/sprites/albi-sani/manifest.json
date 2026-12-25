@@ -1,0 +1,65 @@
+{
+  "character": "albi-sani",
+  "source": "user-provided reference sheet",
+  "format": "WebP",
+  "canvas": [
+    512,
+    512
+  ],
+  "poses": {
+    "idle": {
+      "file": "idle.webp",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    },
+    "walk": {
+      "file": "walk.webp",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    },
+    "run": {
+      "file": "run.webp",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    },
+    "punch": {
+      "file": "punch.webp",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    },
+    "kick": {
+      "file": "kick.webp",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    },
+    "special": {
+      "file": "special.webp",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    },
+    "hit": {
+      "file": "hit.webp",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    },
+    "knockdown": {
+      "file": "knockdown.webp",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    },
+    "victory": {
+      "file": "victory.webp",
+      "width": 512,
+      "height": 512,
+      "alpha": true
+    }
+  }
+}
