@@ -27,6 +27,7 @@ def finish(obj,name,material,bevel=0):
 def ellipsoid(name,loc,scale,material):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=16,radius=1,location=loc)
     o=bpy.context.object; o.scale=scale; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    for face in o.data.polygons: face.use_smooth=True
     return finish(o,name,material)
 
 def cube(name,loc,scale,material,bevel=.035):
@@ -38,6 +39,7 @@ def rod(name,a,b,r,material,r2=None):
     a=Vector(a); b=Vector(b); d=b-a
     bpy.ops.mesh.primitive_cone_add(vertices=20,radius1=r if r2 is None else r2,radius2=r,depth=d.length,location=(a+b)/2)
     o=bpy.context.object; o.rotation_mode='QUATERNION'; o.rotation_quaternion=d.to_track_quat('Z','Y')
+    for face in o.data.polygons: face.use_smooth=True
     return finish(o,name,material,.015)
 
 def torus(name,loc,major,minor,material,rot=(0,0,0)):
@@ -55,9 +57,30 @@ def build(kind):
     glasses=mat('Black frames' if g else 'Blue frames',(.025,.03,.04) if g else (.025,.19,.52),.28,.25)
     gold=mat('Brass details',(.68,.48,.22),.34,.6); metal=mat('Steel',(.58,.64,.68),.3,.7)
     beige=mat('Suspender leather',(.58,.44,.25),.8)
-    # Torso and silhouette: the sheet's robust Antonio and compact athletic chef.
-    ellipsoid('Torso', (0,0,1.43),(.52,.34,.52) if g else (.69,.43,.57),shirt)
-    if not g: ellipsoid('Prominent belly',(0,.08,1.22),(.68,.40,.39),shirt)
+    # Unified tailored torso surface: a continuous, smooth silhouette rather than stacked primitive blobs.
+    def torso_surface():
+        if g:
+            profile=[(.91,.34,.24),(1.00,.38,.27),(1.16,.43,.29),(1.34,.46,.29),(1.52,.47,.28),(1.68,.48,.27),(1.82,.38,.23),(1.91,.22,.18)]
+        else:
+            profile=[(.88,.49,.32),(.98,.58,.37),(1.12,.66,.42),(1.27,.70,.44),(1.42,.66,.42),(1.58,.62,.39),(1.73,.65,.36),(1.86,.55,.31),(1.94,.34,.23)]
+        verts=[]; faces=[]; segments=48
+        for z,rx,ry in profile:
+            for i in range(segments):
+                a=2*math.pi*i/segments
+                verts.append((rx*math.cos(a),ry*math.sin(a),z))
+        for ring in range(len(profile)-1):
+            for i in range(segments):
+                a=ring*segments+i; b=ring*segments+(i+1)%segments
+                faces.append((a,b,b+segments,a+segments))
+        faces.append(tuple(range(segments-1,-1,-1)))
+        start=(len(profile)-1)*segments
+        faces.append(tuple(start+i for i in range(segments)))
+        mesh=bpy.data.meshes.new('Anatomical torso surface'); mesh.from_pydata(verts,[],faces); mesh.materials.append(shirt)
+        obj=bpy.data.objects.new('Continuous tailored torso',mesh); bpy.context.collection.objects.link(obj)
+        for poly in mesh.polygons: poly.use_smooth=True
+        sub=obj.modifiers.new('Silhouette refinement','SUBSURF'); sub.levels=2
+        return obj
+    torso_surface()
     # Legs, cuff hems, white sneakers
     for side in (-1,1):
         x=side*(.20 if g else .29)
@@ -70,7 +93,14 @@ def build(kind):
         shoulder=(side*(.43 if g else .57),0,1.66); elbow=(side*(.62 if g else .83),.015,1.36); wrist=(side*(.68 if g else .94),.09,1.10)
         rod('Short sleeve',shoulder,elbow,.145 if g else .19,shirt,.16 if g else .21)
         rod('Forearm',elbow,wrist,.105 if g else .145,skin,.13 if g else .17)
-        ellipsoid('Fist',(wrist[0],wrist[1]+.015,1.04),(.13,.12,.13),skinlight)
+        ellipsoid('Palm',(wrist[0],wrist[1]+.015,1.04),(.12,.105,.115),skinlight)
+        for finger in range(4):
+            fx=wrist[0]+(finger-1.5)*.047
+            top=1.005-abs(finger-1.5)*.012
+            rod('Finger',(fx,wrist[1]+.075,top),(fx,wrist[1]+.105,top-.075),.022,skin,.018)
+            ellipsoid('Knuckle',(fx,wrist[1]+.077,top),(.026,.025,.024),skinlight)
+        thumb_x=wrist[0] + (-.13 if side<0 else .13)
+        rod('Thumb',(wrist[0],wrist[1]+.015,1.06),(thumb_x,wrist[1]+.075,1.015),.035,skin,.025)
     # Neck, head, ears, scalp, facial hair
     rod('Neck',(0,0,1.78),(0,0,2.0),.14,skin)
     ellipsoid('Head',(0,.005,2.19),(.335,.30,.39),skin)
@@ -91,10 +121,21 @@ def build(kind):
         for side in (-1,1): ellipsoid('Beard cheek',(side*.20,.12,2.13),(.13,.14,.18),beard)
         ellipsoid('White moustache',(0,.29,2.17),(.22,.075,.07),beard)
     # Facial planes, eyes, brows, rectangular prescription glasses
-    ellipsoid('Nose',(0,.29,2.19),(.06,.075,.085),skinlight)
+    ellipsoid('Nose bridge',(0,.285,2.225),(.043,.075,.105),skin)
+    ellipsoid('Nose tip',(0,.345,2.185),(.068,.065,.052),skinlight)
+    for side in (-1,1): ellipsoid('Nostril',(side*.035,.385,2.165),(.018,.012,.012),mat('Nostril shadow',(.20,.10,.075),.95))
+    ellipsoid('Upper lip',(0,.326,2.105),(.105,.026,.025),beard)
+    ellipsoid('Lower lip',(0,.319,2.078),(.075,.018,.018),skinlight)
     for side in (-1,1):
-        ellipsoid('Eye',(side*.13,.282,2.25),(.035,.025,.025),mat('Eye dark',(.025,.02,.018),.3))
-        cube('Eyebrow',(side*.13,.30,2.315),(.14,.035,.035),beard,.01)
+        ellipsoid('Ear inner fold',(side*.355,.065,2.19),(.018,.035,.065),skin)
+    for side in (-1,1):
+        ellipsoid('Eye socket',(side*.13,.274,2.255),(.073,.035,.052),skin)
+        ellipsoid('Eye white',(side*.13,.304,2.255),(.052,.026,.032),mat('Eye ivory',(.93,.90,.83),.35))
+        ellipsoid('Iris',(side*.13,.328,2.255),(.022,.012,.025),mat('Iris warm brown',(.22,.12,.07),.28))
+        ellipsoid('Pupil',(side*.13,.337,2.255),(.010,.008,.016),mat('Pupil',(.012,.01,.009),.2))
+        ellipsoid('Eye catchlight',(side*.13-.006,.344,2.266),(.006,.004,.006),mat('Catchlight',(1,1,1),.15))
+        rod('Upper eyelid',(side*.19,.315,2.274),(side*.075,.315,2.284),.012,skinlight)
+        cube('Eyebrow',(side*.13,.30,2.315),(.15,.04,.045),beard,.014)
         cube('Glasses rim',(side*.135,.315,2.245),(.205,.045,.145),glasses,.025)
         cube('Lens',(side*.135,.341,2.245),(.16,.012,.105),mat('Lens tint',(.18,.28,.36),.18,.08),.01)
         cube('Glasses temple',(side*.29,.12,2.25),(.20,.025,.03),glasses,.01)
