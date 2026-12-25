@@ -295,6 +295,7 @@ let cpuWindup = 0;
 let cpuPendingAttack: AttackKind | null = null;
 let playerWindup = 0;
 let playerPendingAttack: AttackKind | null = null;
+let playerPendingSuper = false;
 let resolvingPlayerAttack = false;
 let cameraShake=0;let hitstopRemaining=0;let cameraZoom=0;
 let cpuDifficulty: 'easy' | 'normal' | 'hard' = 'normal';
@@ -339,6 +340,7 @@ function attack(kind: AttackKind) {
     if (remaining === null) { announce('SUPER NON CARICA', 'Colpisci con pugni e calci per riempire la barra', 0.8); return; }
     playerSuperMeter = remaining;
     }
+    playerPendingSuper = kind === 'special' || kind === 'belly_burst';
     playerPendingAttack = kind;
     playerWindup = ATTACKS[kind].startup;
     playCharacterAnimation('giovanni', ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
@@ -346,6 +348,7 @@ function attack(kind: AttackKind) {
   }
   const multiplier = canHit(player, cpu, kind) ? registerComboInput(combo, kind, elapsed) : 1;
   if (applyAttack(player, cpu, kind, multiplier)) {
+    player.cooldown = Math.max(0, player.cooldown - ATTACKS[kind].startup);
     playerSuperMeter = chargeSuperMeter(playerSuperMeter, kind);
     comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
     comboStatusUntil = elapsed + 1.25;
@@ -363,13 +366,13 @@ function attack(kind: AttackKind) {
     if(kind==='special')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'chef');if(kind==='pan_spin')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'pan');if(kind==='forced_impact'||kind==='campanian_punch')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'impact');if(kind==='chef_grab')spawnImpact((player.x+cpu.x)/2,1.35,0.25,'chef_grab');
   } else if (player.cooldown <= 0) {
     announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
-    player.cooldown = getWhiffRecovery(kind);
+    player.cooldown = Math.max(0, getWhiffRecovery(kind) - ATTACKS[kind].startup);
   }
 }
 function resetRound() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
-  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; playerWindup = 0; playerPendingAttack = null; resolvingPlayerAttack = false; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
+  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; playerWindup = 0; playerPendingAttack = null; playerPendingSuper = false; resolvingPlayerAttack = false; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
   playerSuperMeter = 0;
   for (const entry of loadedCharacters) { entry.currentPose = 'idle'; entry.lockUntil = 0; entry.setPose('idle'); }
   roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
@@ -494,12 +497,15 @@ function animate() {
     const distance = Math.abs(cpu.x - player.x);
     if (playerPendingAttack) {
       if (player.health <= 0 || cpu.health <= 0 || player.stun > 0) {
+        if (playerPendingSuper) playerSuperMeter = 100;
+        playerPendingSuper = false;
         playerPendingAttack = null;
         playerWindup = 0;
       } else {
         playerWindup -= delta;
         if (playerWindup <= 0) {
           const playerMove = playerPendingAttack;
+          playerPendingSuper = false;
           playerPendingAttack = null;
           playerWindup = 0;
           resolvingPlayerAttack = true;
@@ -524,6 +530,7 @@ function animate() {
           cpuAttackCount++;
           const cpuHit = applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1);
           if (cpuHit) {
+            cpu.cooldown = Math.max(0, cpu.cooldown - ATTACKS[cpuMove].startup);
             playCharacterAnimation('giovanni', 'Hit');
             playerVisual.body.rotation.z = 0.2 * cpu.facing;
             playerVisual.arms[0].rotation.x=-0.45;cameraShake=cpuMove==='belly_burst'?0.42:cpuMove==='campanian_punch'?0.27:0.2;if(['belly_burst','campanian_punch'].includes(cpuMove))hitstopRemaining=Math.max(hitstopRemaining,cpuMove==='belly_burst'?0.068:0.052);if(cpuMove==='belly_burst')cameraZoom=2.8;
@@ -531,13 +538,13 @@ function animate() {
             if (cpuMove === 'belly_burst') spawnSignatureEffect(cpu.x + cpu.facing * 1.1, -0.15, 'belly');
           } else {
             // A whiff still has recovery, so jumping away cannot bait an endless attack loop.
-            cpu.cooldown = getWhiffRecovery(cpuMove);
+            cpu.cooldown = Math.max(0, getWhiffRecovery(cpuMove) - ATTACKS[cpuMove].startup);
           }
         }
       } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
         cpuPendingAttack = cpuAttackCount % 5 === 4 ? 'belly_burst' : cpuAttackCount % 3 === 0 ? 'campanian_punch' : 'grandpa_push';
-        cpuWindup = cpuPendingAttack === 'belly_burst' ? 0.48 : 0.28;
+        cpuWindup = ATTACKS[cpuPendingAttack].startup;
         cpuVisual.arms[0].rotation.x = -0.55;
         announce('ATTENZIONE!', 'Big Antonio prepara un attacco', 0.55);
       }
