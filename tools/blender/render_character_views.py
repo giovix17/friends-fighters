@@ -15,7 +15,7 @@ for filename in ('giovanni.glb','big-antonio.glb'):
     if not os.path.isfile(path): raise FileNotFoundError(path)
     clear_scene()
     bpy.ops.import_scene.gltf(filepath=path)
-    bpy.context.scene.render.engine='BLENDER_EEVEE_NEXT'
+    bpy.context.scene.render.engine='BLENDER_EEVEE'
     scene=bpy.context.scene
     scene.render.resolution_x=900
     scene.render.resolution_y=900
