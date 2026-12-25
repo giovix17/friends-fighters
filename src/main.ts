@@ -316,12 +316,14 @@ cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1.04);
 
 const characterMixers: THREE.AnimationMixer[] = [];
-const loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group; mixer: THREE.AnimationMixer; actions: Map<string, THREE.AnimationAction> }> = [];
+const loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group; mixer: THREE.AnimationMixer; actions: Map<string, THREE.AnimationAction>; currentClip: string }> = [];
 function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) {
   const entry = loadedCharacters.find((item) => item.source === (name === 'giovanni' ? playerVisual.root : cpuVisual.root));
   if (!entry) return;
+  if (entry.currentClip === clip) return;
   const next = entry.actions.get(clip);
   if (!next) return;
+  entry.currentClip = clip;
   for (const action of entry.actions.values()) if (action !== next && action.isRunning()) action.fadeOut(0.08);
   next.reset().fadeIn(0.08).play();
   next.setLoop(clip === 'Idle' || clip === 'Walk' ? THREE.LoopRepeat : THREE.LoopOnce, clip === 'Idle' || clip === 'Walk' ? Infinity : 1);
@@ -348,7 +350,7 @@ async function loadFinalCharacter(url: string, placeholder: THREE.Group): Promis
     const mixer = new THREE.AnimationMixer(gltf.scene);
     const actions = new Map<string, THREE.AnimationAction>();
     for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
-    loadedCharacters.push({ source: placeholder, model: modelRoot, mixer, actions });
+    loadedCharacters.push({ source: placeholder, model: modelRoot, mixer, actions, currentClip: 'Idle' });
     characterMixers.push(mixer);
     const idle = actions.get('Idle') ?? actions.values().next().value;
     idle?.play();
