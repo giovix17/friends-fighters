@@ -17,7 +17,18 @@ test('boots the 3D arena and exposes working round controls', async ({ page }) =
   await page.keyboard.press('w');
   await page.keyboard.press('r');
 
-  await page.getByRole('button', { name: /RICOMINCIA/i }).click();
+  await expect(page.locator('#round-number')).toHaveText('01');
+  await expect(page.locator('#score-line')).toHaveText('0 — 0');
+
+  await page.getByRole('button', { name: /Metti in pausa/i }).click();
+  await expect(page.locator('#round-message span')).toHaveText('PAUSA');
+  await page.getByRole('button', { name: /Riprendi partita/i }).click();
+  await page.getByRole('button', { name: /Disattiva audio/i }).click();
+  await expect(page.getByRole('button', { name: /Attiva audio/i })).toBeVisible();
+  await page.getByRole('button', { name: /Attiva audio/i }).click();
+
+  await page.getByRole('button', { name: /NUOVO MATCH/i }).click();
   await expect(page.locator('#round-timer')).toHaveText('60');
+  await expect(page.locator('#round-number')).toHaveText('01');
   expect(pageErrors).toEqual([]);
 });
