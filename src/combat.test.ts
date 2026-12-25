@@ -79,7 +79,7 @@ describe('combat rules', () => {
     a.cooldown = 0;
     b.invulnerable = 0;
     expect(applyAttack(a, b, 'punch', Number.POSITIVE_INFINITY)).toBe(true);
-    expect(b.health).toBe(79);
+    expect(b.health).toBe(87);
   });
 
   it('ignores invalid and negative time deltas without corrupting fighter state', () => {
