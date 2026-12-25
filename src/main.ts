@@ -464,7 +464,8 @@ function animate() {
     playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);
     cpuVisual.body.rotation.z = THREE.MathUtils.damp(cpuVisual.body.rotation.z, 0, 10, delta);
     for (const arm of playerVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
-    for (const arm of cpuVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
+    if (cpuPendingAttack) cpuVisual.arms[0].rotation.x = -0.62;
+    else for (const arm of cpuVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
     const walk = Math.sin(elapsed * 10) * 0.08;
     playerVisual.legs[0].rotation.x = keys.size ? walk : 0;
     playerVisual.legs[1].rotation.x = keys.size ? -walk : 0;
