@@ -157,6 +157,9 @@ def build(kind):
             else: n='Spine'
             obj.vertex_groups[n].add([v.index],1.0,'REPLACE')
     # Actions: readable looping clips and attacks with keyed body language.
+    bpy.ops.object.select_all(action='DESELECT')
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active=rig
     def action(name,frames,pose_fn):
         bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=max(frames)
         bpy.ops.object.mode_set(mode='POSE') if rig.mode!='POSE' else None
