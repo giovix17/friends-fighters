@@ -66,19 +66,19 @@ Implemented in source:
 - 3D kitchen scene with lights, shadows, props and camera tracking.
 - Two provisional fighter meshes, HUD, health bars, timer and round end/restart.
 - Keyboard and touch movement/attacks, jump, CPU approach/attack behavior.
-- Punch, kick and special profiles, range/facing/vertical hit checks, hit stun, invulnerability window, knockback and a signature combo chain.
+- Punch, kick and special profiles, range/facing/vertical hit checks, hit stun, invulnerability window, knockback, body separation and a signature combo chain.\n- Procedural impact sound effects and hit-ring visual effects.
 - PostgreSQL schema, local Docker Compose database and read-only roster/health API.
 - Unit and browser test suites.
 
 Not yet release-ready:
 - The fighters are placeholder meshes, not faithful likeness models of Giovanni and Big Antonio. No final sculpt, facial likeness, production rig or authored animation set has been delivered.
 - Rapier is a declared dependency but is not yet driving the live fighter bodies or collision resolution. Current combat hit checks are game-logic hit volumes.
-- No final animation blending, cinematic supers, sound design, particles, character select, save-game flow, authentication, public hosted database, online play or production deployment.
+- No final animation blending, cinematic supers, authored sound design, production particle effects, character select, save-game flow, authentication, public hosted database, online play or production deployment.
 - No successful CI run or real-browser verification has yet been observed in this working session. Do not treat the browser suite as passed until GitHub Actions reports green.
 
 ## Character asset pipeline
 
-Final models must be authored and reviewed in Blender, rigged, and exported as optimized GLB files with consistent scale, material slots and named animation clips. See public/assets/README.md and public/assets/manifest.json. Do not replace placeholder geometry until each GLB has been loaded and visually checked in the game scene.
+The runtime now attempts to load public/assets/giovanni.glb and public/assets/big-antonio.glb automatically, retaining the provisional meshes when those files are absent. Final models must be authored and reviewed in Blender, rigged, and exported as optimized GLB files with consistent scale, material slots and named animation clips. Any loaded GLB uses its first idle-like animation clip until the animation controller is expanded. See public/assets/README.md and public/assets/manifest.json. Do not replace placeholder geometry until each GLB has been loaded and visually checked in the game scene.
 
 ## Security
 
