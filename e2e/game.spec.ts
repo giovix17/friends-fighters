@@ -1,14 +1,20 @@
 import { expect, test } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
 
 test('boots the 3D arena and exposes working round controls', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
 
+  await mkdir('test-results/screenshots',{recursive:true});
   await page.goto('/');
-  await expect(page.locator('#game-canvas canvas')).toBeVisible();
+  await expect(page.locator('#main-menu')).toBeVisible();
+  await page.screenshot({path:'test-results/screenshots/main-menu.png',fullPage:true});
+  await page.getByRole('button',{name:'PERSONAGGI / COSTUMI'}).click();await expect(page.locator('#roster-name')).toContainText('GIOVANNI');await page.locator('[data-fighter="big-antonio"]').click();await expect(page.locator('#roster-description')).toContainText('1,80 m');await page.locator('#roster-back').click();
+  await page.getByRole('button',{name:'GIOCA'}).click();await expect(page.locator('#main-menu')).toBeHidden();await expect(page.locator('#game-canvas canvas')).toBeVisible();
   await expect(page.locator('.player-status .fighter-name')).toContainText('GIOVANNI');
   await expect(page.locator('.cpu-status .fighter-name')).toContainText('BIG ANTONIO');
   await expect(page.locator('#player-health')).toHaveCSS('width', /.+/);
+  await page.screenshot({path:'test-results/screenshots/fight-start.png',fullPage:true});await page.keyboard.down('d');await page.waitForTimeout(1600);await page.keyboard.up('d');await page.keyboard.press('j');await page.keyboard.press('k');await page.screenshot({path:'test-results/screenshots/combat-vfx-hud.png',fullPage:true});
 
   await page.keyboard.press('d');
   await page.keyboard.press('j');
@@ -39,7 +45,7 @@ test('boots the 3D arena and exposes working round controls', async ({ page }) =
 
 test('keeps touch controls usable on a narrow phone viewport', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
-  await page.goto('/');
+  await page.goto('/');await page.getByRole('button',{name:'GIOCA'}).click();
   await expect(page.locator('#game-canvas canvas')).toBeVisible();
   for (const key of ['a', 'd', 'w', 'j', 'k', 'l']) {
     await expect(page.locator(`[data-key="${key}"]`)).toBeVisible();
