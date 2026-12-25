@@ -159,3 +159,14 @@ export function resolveFighterOverlap(a: FighterState, b: FighterState, minimumD
   a.facing = direction as 1 | -1;
   b.facing = (-direction) as 1 | -1;
 }
+
+export function chargeSuperMeter(current: number, kind: AttackKind): number {
+  const safe = Number.isFinite(current) ? Math.max(0, Math.min(100, current)) : 0;
+  const gain = kind === 'punch' ? 22 : kind === 'kick' ? 34 : 0;
+  return Math.min(100, safe + gain);
+}
+
+export function spendSuperMeter(current: number): number | null {
+  const safe = Number.isFinite(current) ? Math.max(0, Math.min(100, current)) : 0;
+  return safe >= 100 ? safe - 100 : null;
+}
