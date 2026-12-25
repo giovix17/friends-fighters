@@ -7,10 +7,15 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
  group.add(new THREE.HemisphereLight(0xd8f2ff,0x74604b,2.25));
  const sun=new THREE.DirectionalLight(0xffedcf,3.1);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);group.add(sun);
  const seaGlow=new THREE.PointLight(0x76c9ed,22,28);seaGlow.position.set(0,5,-8);group.add(seaGlow);
- const backgroundTexture=new THREE.TextureLoader().load('/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
+ const backgroundTexture=new THREE.Texture();
  backgroundTexture.colorSpace=THREE.SRGBColorSpace;
  backgroundTexture.minFilter=THREE.LinearMipmapLinearFilter;
  backgroundTexture.magFilter=THREE.LinearFilter;
+ if(typeof Image!=='undefined'){
+  const image=new Image();
+  image.onload=()=>{backgroundTexture.image=image;backgroundTexture.needsUpdate=true;};
+  image.src='/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp';
+ }
  const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(38,19),new THREE.MeshBasicMaterial({map:backgroundTexture,toneMapped:false}));
  backdrop.name='piazza-delle-ancore-illustrated-background';
  backdrop.position.set(0,7.4,-13.1);backdrop.renderOrder=-2;group.add(backdrop);
