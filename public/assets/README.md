@@ -1,21 +1,56 @@
-# Character sprite assets
+# Asset readiness — Sprint 3
 
-Friends Fighters uses a 2.5D rendering pipeline: the kitchen, lighting, camera and collision world remain 3D, while fighters are transparent high-resolution 2D sprites.
+This document is the acceptance checklist for the two currently locked content items. No character art, stage textures, or environment layers are fabricated in this branch.
 
-## Sprite contract
+## Albi-Sani — fighter asset package
 
-Each fighter has eight pose textures, stored as vector SVG at 512 × 768 (transparent background):
+**Runtime contract currently implemented:** `src/characterLoader.ts` defines eight `SpritePose` values: `idle`, `walk`, `punch`, `kick`, `special`, `hit`, `knockdown`, and `victory`. The current loader does not yet support a ninth pose.
 
-- `sprites/giovanni/{idle,walk,punch,kick,special,hit,knockdown,victory}.svg`
-- `sprites/big-antonio/{idle,walk,punch,kick,special,hit,knockdown,victory}.svg`
+**Required delivery (nine poses):** provide nine transparent, consistently framed pose images for Albi-Sani at the same canvas dimensions and visual scale as the existing fighter sprites (the existing asset guide specifies 512 × 768):
+- [ ] `public/assets/sprites/albi-sani/idle.svg`
+- [ ] `public/assets/sprites/albi-sani/walk.svg`
+- [ ] `public/assets/sprites/albi-sani/punch.svg`
+- [ ] `public/assets/sprites/albi-sani/kick.svg`
+- [ ] `public/assets/sprites/albi-sani/special.svg`
+- [ ] `public/assets/sprites/albi-sani/hit.svg`
+- [ ] `public/assets/sprites/albi-sani/knockdown.svg`
+- [ ] `public/assets/sprites/albi-sani/victory.svg`
+- [ ] Ninth pose: **to be agreed and named before delivery**. It is intentionally not guessed here. Once named, add it to `SpritePose`, `SPRITE_POSES`, atlas indexing (if used), animation transitions, and tests before considering the nine-pose package integrated.
 
-Optional PNG overrides can be placed in a costume-specific folder (`sprites/{fighter}/{costume}/{pose}.png`) or beside the shared SVG files. The loader prefers costume-specific art, then shared art, and finally a deterministic Canvas fallback so the game never blocks on a missing texture.
+**Optional atlas:** `public/assets/sprites/albi-sani/atlas.webp`. If supplied, use the same explicit atlas contract as the loader: 4 columns × 2 rows for the currently supported eight poses. A nine-pose atlas requires a documented grid/index update; do not silently assume a layout.
 
-## Runtime
+**Integration gate**
+- [ ] Add/confirm the ninth pose contract in code and tests.
+- [ ] Validate transparent backgrounds, consistent framing, readable silhouette, and pose naming.
+- [ ] Add all nine files; no placeholder or generated substitute is accepted as final art.
+- [ ] Add optional atlas only if it matches the documented grid and pose order.
+- [ ] Enable `albi-sani` in `src/roster.ts` only after assets and runtime support are verified.
+- [ ] Verify asset loading and fallback behavior with Vitest and Playwright.
 
-- Three.js `Sprite` + transparent `SpriteMaterial`; no fighter GLB is loaded.
-- Ground shadows remain 3D meshes on the kitchen floor.
-- Rapier/arena collision integration is independent from the visual sprite layer.
-- Pose transitions are driven by combat states; hitstop and impact VFX remain in the arena renderer.
+## Piazza delle Ancore — stage package
 
-Blender character generation and GLB inspection/render workflows have been retired. Do not add GLB dependencies to the fighter runtime.
+The stage is registered as unavailable in `src/stages.ts`. There is currently no `public/assets/stages` directory in the repository. The following supplied-authored assets and implementation are required; filenames below define the proposed contract and should be confirmed when the actual package is delivered.
+
+**Environment layers / textures**
+- [ ] `public/assets/stages/piazza-delle-ancore/background.webp` — distant skyline / sea backdrop.
+- [ ] `public/assets/stages/piazza-delle-ancore/midground.webp` — buildings, quay and fixed architectural elements.
+- [ ] `public/assets/stages/piazza-delle-ancore/foreground.webp` — foreground framing elements, with transparency where needed.
+- [ ] `public/assets/stages/piazza-delle-ancore/ground.webp` — walkable floor / quay texture.
+- [ ] `public/assets/stages/piazza-delle-ancore/lighting` references or authored texture maps, if required by the final material design.
+- [ ] Confirm dimensions, color space, alpha handling, tiling, texture licensing/provenance, and target file sizes.
+
+**Three.js builder / runtime**
+- [ ] Add a dedicated stage builder module (suggested: `src/stages/piazzaDelleAncore.ts`) that loads the supplied textures and builds the scene layers.
+- [ ] Define world scale, playable bounds, floor/collision geometry, camera framing, lighting, fog and spawn positions.
+- [ ] Ensure the stage builder disposes geometries, materials and textures correctly.
+- [ ] Integrate the builder through the stage selection/loading path; preserve the existing `la-cucina` fallback.
+- [ ] Add tests for stage registration, asset paths, loader failures and collision bounds.
+- [ ] Enable `piazza-delle-ancore` only after the actual assets and builder pass visual and gameplay checks.
+
+## Cloudflare static deployment base
+
+`wrangler.jsonc` points Cloudflare Workers Static Assets at the Vite output directory `./dist`. Build locally/CI with `npm run build` before deployment. No paid service, database, Durable Object, or external binding is introduced by this configuration.
+
+Deployment command (after Cloudflare authentication and project-name review): `npx wrangler deploy`.
+
+The application currently contains a server package and database scripts; this configuration only prepares the static Vite client output. It does not migrate or deploy the Express/database backend.

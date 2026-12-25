@@ -1,9 +1,9 @@
 name: CI
 on:
   push:
-    branches: [main, feature/roster-stage-selection, feature/arcade-flow-vs]
+    branches: [main, feature/roster-stage-selection, feature/arcade-flow-vs, feature/cloudflare-asset-prep]
   pull_request:
-    branches: [main, feature/roster-stage-selection, feature/arcade-flow-vs]
+    branches: [main, feature/roster-stage-selection, feature/arcade-flow-vs, feature/cloudflare-asset-prep]
   workflow_dispatch:
 permissions:
   contents: read
