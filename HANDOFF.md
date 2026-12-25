@@ -1,21 +1,18 @@
 # HANDOFF
 
 ## 1. Modifiche
-- Pipeline Blender `build-characters.yml` run **51824386716 SUCCESS**: rigenerati e validati i GLB, rendering completato e asset/manifest committati su `main` nel commit `51f82d1418c639e0e5e00c327b7a32938b15f013`. [Run](https://github.com/giovix17/friends-fighters/actions/runs/51824386716) · [Commit](https://github.com/giovix17/friends-fighters/commit/51f82d1418c639e0e5e00c327b7a32938b15f013).
-- Artifact Blender `friends-fighters-character-renders` ID `17864100623`: **6 PNG** caricati — Giovanni front/three-quarter/profile e Big Antonio front/three-quarter/profile. [Artifact](https://github.com/giovix17/friends-fighters/actions/runs/51824386716/artifacts/17864100623).
-- `public/assets/giovanni.glb` su `main`: **23 mesh, 23.214 triangoli**, animazioni `Hit`, `Idle`, `Kick`, `Punch`, `Special`, `Super`, `Victory`, `Walk`; morph `Neutral`, `Angry`, `Hit`, `Smirk`; costumi `costume_barba_lunga`, `costume_casual`, `costume_chef`, `costume_streetwear`.
-- `public/assets/big-antonio.glb` su `main`: **24 mesh, 25.020 triangoli**, stesse otto animazioni; morph `Neutral`, `Angry`, `Hit`, `Laugh`; costumi `costume_chef`, `costume_classico`, `costume_vacanza`.
-- `manifest.json` aggiornato con le statistiche misurate. Budget GLB rispettato: entrambi sotto 30 mesh e 30.000 triangoli.
-- Corretto il problema rilevato dal nuovo controllo E2E: le risorse mesh dei costumi avevano nomi diversi dai nodi `costume_*`, perciò Three.js non le riconosceva; inoltre il loader contava le primitive Mesh duplicate invece delle risorse GLB. Ora il builder nomina le risorse `costume_*` e il loader conta i nomi mesh univoci.
-- Aggiunta al CI la pubblicazione dell'artifact Playwright `friends-fighters-playwright-screenshots` e al test E2E il controllo esplicito di warning budget, fallback `Super -> Special` e costumi/clip mancanti.
-- Run CI `51824062737` sul commit pre-correzione ha fallito correttamente il nuovo controllo: ha rilevato 36/35 primitive Mesh, costumi non riconosciuti e warning budget. Questo ha guidato la correzione sopra. [Run](https://github.com/giovix17/friends-fighters/actions/runs/51824062737).
-- CI sul commit finale con GLB rigenerati deve essere verificata: questo aggiornamento di HANDOFF su `main` attiva un nuovo run `ci.yml`. La CI precedente `51823785108` era SUCCESS ma non includeva ancora l'asserzione sui warning asset. [CI precedente](https://github.com/giovix17/friends-fighters/actions/runs/51823785108).
-- Vercel: progetto `friends-fighters` collegato al repository Git `giovix17/friends-fighters`; deployment sul commit asset `51f82d1` da verificare dopo il push documentale.
+- Blender `build-characters.yml` run **51824386716 SUCCESS**: GLB rigenerati, validati, committati su `main` (commit `51f82d1418c639e0e5e00c327b7a32938b15f013`). Sei render PNG caricati nell'artifact [friends-fighters-character-renders](https://github.com/giovix17/friends-fighters/actions/runs/51824386716/artifacts/17864100623).
+- Giovanni: **23 mesh / 23.214 triangoli**; costumi `barba_lunga`, `casual`, `chef`, `streetwear`; morph `Neutral`, `Angry`, `Hit`, `Smirk`.
+- Big Antonio: **24 mesh / 25.020 triangoli**; costumi `chef`, `classico`, `vacanza`; morph `Neutral`, `Angry`, `Hit`, `Laugh`. Entrambi includono `Super` e le otto clip previste. `manifest.json` aggiornato.
+- Corretto il caricamento modulare: il loader riconosce i nodi costume anche quando sono Group glTF e usa il numero di risorse mesh GLB per il budget; i nomi delle mesh costumi sono allineati alle chiavi `costume_*`.
+- CI finale `51825048182` **SUCCESS** sul codice corretto: `npm test` (56 test), build e `npm run test:e2e` (2 test) PASS. I controlli E2E non hanno rilevato warning di budget, fallback `Super -> Special` o costumi/clip mancanti. [CI](https://github.com/giovix17/friends-fighters/actions/runs/51825048182).
+- Artifact Playwright con i tre screenshot `main-menu.png`, `fight-start.png`, `combat-vfx-hud.png`: [download](https://github.com/giovix17/friends-fighters/actions/runs/51825048182/artifacts/17863452243).
+- La CI precedente `51824801142` aveva evidenziato il problema di riconoscimento nodi e conteggio mesh; corretto e verificato dal run finale.
+- Vercel è collegato al repository, ma la creazione del deploy sul commit finale è stata rifiutata con **402 `api-deployments-free-per-day`** (limite giornaliero superato, retry dopo 24 ore). Ultimo deployment READY verificato, ma non aggiornato al commit finale: [friends-fighters-1w68aagai-giovix.vercel.app](https://friends-fighters-1w68aagai-giovix.vercel.app), commit `ec0a729`.
 
 ## 2. Problemi aperti
-- Verificare che la CI attivata da questo commit termini SUCCESS con `npm test`, `npm run build` e `npm run test:e2e`. Il test ora fallisce se compaiono warning di budget, fallback `Super -> Special` o costumi/clip mancanti.
-- Verificare l'artifact Playwright con i tre screenshot `main-menu.png`, `fight-start.png` e `combat-vfx-hud.png`.
-- QA visiva manuale ancora necessaria nel browser: qualità/vestibilità dei costumi, clipping e skinning durante il movimento, espressioni facciali e visibilità della padella durante tutta la Super. I sei render Blender sono viste statiche e non sostituiscono il controllo in-game.
+- Deploy Vercel del commit finale non pubblicato per il limite API giornaliero; riprovare dopo 24 ore o dalla CLI Vercel autenticata.
+- QA visiva manuale in browser ancora necessaria: vestibilità/clipping dei costumi, deformazioni durante le animazioni, espressioni facciali e padella durante tutta la Super. I render Blender sono statici.
 
 ## 3. Prossimo passo
-- Confermare la CI finale e il relativo artifact Playwright, poi verificare che Vercel abbia pubblicato il commit aggiornato in stato READY. Eseguire il QA visivo interattivo sui due personaggi prima del rilascio definitivo.
+- Dopo il ripristino della quota Vercel, pubblicare il commit `42e66f8` e verificare lo stato READY; completare quindi il controllo visivo interattivo dei due personaggi.
