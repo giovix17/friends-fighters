@@ -545,6 +545,7 @@ function animate() {
         cpu.facing = player.x > cpu.x ? 1 : -1;
         cpuPendingAttack = cpuAttackCount % 5 === 4 ? 'belly_burst' : cpuAttackCount % 3 === 0 ? 'campanian_punch' : 'grandpa_push';
         cpuWindup = ATTACKS[cpuPendingAttack].startup;
+        playCharacterAnimation('big-antonio', cpuPendingAttack === 'belly_burst' ? 'Special' : cpuPendingAttack === 'grandpa_push' ? 'Kick' : 'Punch');
         cpuVisual.arms[0].rotation.x = -0.55;
         announce('ATTENZIONE!', 'Big Antonio prepara un attacco', 0.55);
       }
