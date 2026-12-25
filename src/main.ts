@@ -314,6 +314,7 @@ function resetRound() {
   Object.assign(cpu, createFighter(3, -1));
   remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
   playerSuperMeter = 0;
+  for (const entry of loadedCharacters) { entry.currentPose = 'idle'; entry.lockUntil = 0; entry.setPose('idle'); }
   roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
   scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
   comboStatus.textContent = '';
