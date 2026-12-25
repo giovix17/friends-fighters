@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "characters": [
+    {
+      "id": "giovanni",
+      "displayName": "Giovanni",
+      "model": null,
+      "rig": null,
+      "animations": [],
+      "status": "placeholder-mesh",
+      "notes": "Final likeness model requires source photographs and a sculpted, rigged GLB asset."
+    },
+    {
+      "id": "big-antonio",
+      "displayName": "Big Antonio",
+      "model": null,
+      "rig": null,
+      "animations": [],
+      "status": "placeholder-mesh",
+      "notes": "Final likeness model requires source photographs and a sculpted, rigged GLB asset."
+    }
+  ]
+}
