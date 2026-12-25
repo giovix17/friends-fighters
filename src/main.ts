@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { applyAttack, canHit, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
+import { ATTACKS, applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
 const mount = document.querySelector<HTMLDivElement>('#game-canvas');
@@ -376,12 +376,12 @@ function playImpact(kind: AttackKind) {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
     const now = audioContext.currentTime;
-    const base = kind === 'special' ? 95 : kind === 'kick' ? 145 : 210;
-    oscillator.type = kind === 'special' ? 'sawtooth' : 'triangle';
+    const isHeavy = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind);\n    const base = isHeavy ? 95 : ['kick', 'grandpa_push'].includes(kind) ? 145 : 210;
+    oscillator.type = isHeavy ? 'sawtooth' : 'triangle';
     oscillator.frequency.setValueAtTime(base, now);
     oscillator.frequency.exponentialRampToValueAtTime(42, now + 0.13);
-    gain.gain.setValueAtTime(kind === 'special' ? 0.2 : 0.11, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (kind === 'special' ? 0.34 : 0.18));
+    gain.gain.setValueAtTime(isHeavy ? 0.2 : 0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (isHeavy ? 0.34 : 0.18));
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
     oscillator.start(now);
@@ -393,16 +393,16 @@ function playImpact(kind: AttackKind) {
 
 function spawnImpact(x: number, y: number, z: number, kind: AttackKind) {
   const material = new THREE.MeshBasicMaterial({
-    color: kind === 'special' ? '#fff0a8' : '#f5a64a',
+    color: ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? '#fff0a8' : '#f5a64a',
     transparent: true,
     opacity: 0.9,
     depthWrite: false
   });
-  const mesh = new THREE.Mesh(new THREE.TorusGeometry(kind === 'special' ? 0.58 : 0.34, 0.035, 8, 28), material);
+  const mesh = new THREE.Mesh(new THREE.TorusGeometry(['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? 0.58 : 0.34, 0.035, 8, 28), material);
   mesh.position.set(x, y, z);
   mesh.rotation.y = Math.PI / 2;
   scene.add(mesh);
-  impactEffects.push({ mesh, life: kind === 'special' ? 0.42 : 0.25 });
+  impactEffects.push({ mesh, life: ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? 0.42 : 0.25 });
 }
 
 function spawnSignatureEffect(x: number, z: number, kind: 'chef' | 'belly') {
@@ -503,19 +503,19 @@ function attack(kind: AttackKind) {
     playerSuperMeter = chargeSuperMeter(playerSuperMeter, kind);
     comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
     comboStatusUntil = elapsed + 1.25;
-    cameraShake = kind === 'special' ? 0.28 : kind === 'kick' ? 0.18 : 0.1;
+    cameraShake = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? 0.28 : ['kick', 'grandpa_push'].includes(kind) ? 0.18 : 0.1;
     playCharacterAnimation('giovanni', ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
-    playerVisual.arms[1].rotation.x = kind === 'special' ? -1.05 : kind === 'kick' ? -0.65 : -0.85;
+    playerVisual.arms[1].rotation.x = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -1.05 : ['kick', 'grandpa_push'].includes(kind) ? -0.65 : -0.85;
     playerVisual.arms[0].rotation.x = 0.18;
-    announce(kind === 'special' ? 'CHEF’S KISS!' : kind === 'kick' ? 'CALCIO!' : 'COLPO!', 'Attacco a segno', 0.55);
+    const moveNames: Record<AttackKind, string> = { punch: 'PUGNO!', kick: 'CALCIO!', special: 'SUPER CHEF!', chef_grab: 'PRESA DELLO CHEF!', pan_spin: 'PADELLA ROTANTE!', forced_impact: 'IMPATTAMENTO FORZATO!', belly_burst: 'PANCIA D’URTO!', campanian_punch: 'PUGNO CAMPANO!', grandpa_push: 'SPINTA DEL NONNO!' };\n    announce(moveNames[kind], 'Attacco a segno', 0.65);
     cpuVisual.body.rotation.z = -0.22 * player.facing;
-    playerVisual.body.rotation.z = kind === 'kick' ? -0.42 * player.facing : kind === 'special' ? -0.3 * player.facing : -0.18 * player.facing;
+    playerVisual.body.rotation.z = ['kick', 'grandpa_push'].includes(kind) ? -0.42 * player.facing : ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -0.3 * player.facing : -0.18 * player.facing;
     playImpact(kind);
     spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
-    if (kind === 'special' || kind === 'pan_spin') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'chef');
+    if (kind === 'special' || kind === 'pan_spin') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'chef');\n    if (kind === 'forced_impact') spawnSignatureEffect(player.x + player.facing * 1.15, 0.3, 'belly');
   } else if (player.cooldown <= 0) {
     announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
-    player.cooldown = 0.18;
+    player.cooldown = getWhiffRecovery(kind);
   }
 }
 function resetRound() {
@@ -574,7 +574,7 @@ function setDifficulty(level: 'easy' | 'normal' | 'hard') {
   announce('DIFFICOLTÀ', level === 'easy' ? 'Allenamento rilassato' : level === 'hard' ? 'La CPU non farà sconti' : 'Sfida equilibrata', 1);
 }
 difficultyButton.addEventListener('click', () => setDifficulty(cpuDifficulty === 'easy' ? 'normal' : cpuDifficulty === 'normal' ? 'hard' : 'easy'));
-window.addEventListener('blur', () => { keys.clear(); player.guarding = false; });
+window.addEventListener('blur', () => { keys.clear(); player.guarding = false; });\nwindow.addEventListener('pagehide', () => { keys.clear(); player.guarding = false; });\nrenderer.domElement.addEventListener('webglcontextlost', (event) => { event.preventDefault(); keys.clear(); if (!paused && !ended) togglePause(); });
 document.addEventListener('visibilitychange', () => {
   keys.clear();
   if (document.hidden && !paused && !ended) togglePause();
@@ -615,13 +615,13 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
     else if (key === 's') player.guarding = true;
     else keys.add(key);
   });
-  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, () => { keys.delete(key); if (key === 's') player.guarding = false; });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { keys.delete(key); if (key === 's') player.guarding = false; });
 });
 
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now() / 1000;
-  const delta = Math.min(0.04, Math.max(0, now - lastFrameTime));
+  const delta = sanitizeDelta(now - lastFrameTime, 0.04);
   lastFrameTime = now;
   if (!paused) elapsed += delta;
   for (const mixer of characterMixers) if (!paused) mixer.update(delta);
@@ -659,7 +659,7 @@ function animate() {
             if (cpuMove === 'belly_burst') spawnSignatureEffect(cpu.x + cpu.facing * 1.1, -0.15, 'belly');
           } else {
             // A whiff still has recovery, so jumping away cannot bait an endless attack loop.
-            cpu.cooldown = cpuMove === 'belly_burst' ? 1.35 : 0.48;
+            cpu.cooldown = getWhiffRecovery(cpuMove);
           }
         }
       } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
@@ -756,6 +756,6 @@ function resize() {
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
 }
-new ResizeObserver(resize).observe(mount);
+const resizeObserver = new ResizeObserver(resize);\nresizeObserver.observe(mount);\nwindow.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
 resize();
 animate();
