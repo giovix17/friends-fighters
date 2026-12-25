@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { loadCharacter, type CharacterId, type SpritePose } from './characterLoader';
-import { applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
+import { ATTACKS, applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
 await RAPIER.init();
@@ -293,6 +293,9 @@ let lastCpuAttack = 0;
 let cpuAttackCount = 0;
 let cpuWindup = 0;
 let cpuPendingAttack: AttackKind | null = null;
+let playerWindup = 0;
+let playerPendingAttack: AttackKind | null = null;
+let resolvingPlayerAttack = false;
 let cameraShake=0;let hitstopRemaining=0;let cameraZoom=0;
 let cpuDifficulty: 'easy' | 'normal' | 'hard' = 'normal';
 let playerSuperMeter = 0;
@@ -329,10 +332,17 @@ function updateHealth(id:string,textId:string,fighter:FighterState){const bar=do
 }
 function attack(kind: AttackKind) {
   if (ended || paused) return;
-  if (kind === 'special' || kind === 'belly_burst') {
+  if (!resolvingPlayerAttack) {
+    if (playerPendingAttack || player.cooldown > 0 || player.stun > 0) return;
+    if (kind === 'special' || kind === 'belly_burst') {
     const remaining = spendSuperMeter(playerSuperMeter);
     if (remaining === null) { announce('SUPER NON CARICA', 'Colpisci con pugni e calci per riempire la barra', 0.8); return; }
     playerSuperMeter = remaining;
+    }
+    playerPendingAttack = kind;
+    playerWindup = ATTACKS[kind].startup;
+    playCharacterAnimation('giovanni', ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
+    return;
   }
   const multiplier = canHit(player, cpu, kind) ? registerComboInput(combo, kind, elapsed) : 1;
   if (applyAttack(player, cpu, kind, multiplier)) {
@@ -359,7 +369,7 @@ function attack(kind: AttackKind) {
 function resetRound() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
-  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
+  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; playerWindup = 0; playerPendingAttack = null; resolvingPlayerAttack = false; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
   playerSuperMeter = 0;
   for (const entry of loadedCharacters) { entry.currentPose = 'idle'; entry.lockUntil = 0; entry.setPose('idle'); }
   roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
@@ -482,6 +492,22 @@ function animate() {
     tickFighter(player, delta); tickFighter(cpu, delta);
     resolveFighterOverlap(player, cpu);
     const distance = Math.abs(cpu.x - player.x);
+    if (playerPendingAttack) {
+      if (player.health <= 0 || cpu.health <= 0 || player.stun > 0) {
+        playerPendingAttack = null;
+        playerWindup = 0;
+      } else {
+        playerWindup -= delta;
+        if (playerWindup <= 0) {
+          const playerMove = playerPendingAttack;
+          playerPendingAttack = null;
+          playerWindup = 0;
+          resolvingPlayerAttack = true;
+          attack(playerMove);
+          resolvingPlayerAttack = false;
+        }
+      }
+    }
     if (cpu.health > 0 && player.health > 0) {
       if (distance > 1.55) {
         moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * (cpuDifficulty === 'easy' ? 0.48 : cpuDifficulty === 'hard' ? 0.78 : 0.62));
