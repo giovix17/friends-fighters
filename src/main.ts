@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { loadCharacter, type CharacterId, type SpritePose } from './characterLoader';
+import { loadCharacter, type SpritePose } from './characterLoader';
+import { ROSTER, getFighter, type CharacterId } from './roster';
+import { getStage, type StageId } from './stages';
+import { initialSelection, selectFighter as updateSelection, selectStage as updateStage, type FighterSlot } from './selection';
 import { ATTACKS, applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
@@ -144,8 +147,12 @@ type SpriteFighterEntry = {
   lockUntil: number;
 };
 const loadedCharacters: SpriteFighterEntry[] = [];
-function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) {
-  const source = name === 'giovanni' ? playerVisual.root : cpuVisual.root;
+const characterAssets = new Map<CharacterId, Awaited<ReturnType<typeof loadCharacter>>>();
+let selection = { ...initialSelection };
+let selectionBusy = false;
+let stageGroup: THREE.Group | null = null;
+function playCharacterAnimation(name: CharacterId, clip: string) {
+  const source = name === selection.player ? playerVisual.root : cpuVisual.root;
   const entry = loadedCharacters.find((item) => item.source === source);
   if (!entry) return;
   const pose: SpritePose =
@@ -184,6 +191,7 @@ async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Pr
     const asset = await loadCharacter(id);
     asset.root.position.set(0, 0, 0);
     placeholder.add(asset.root);
+    characterAssets.set(id, asset);
     loadedCharacters.push({ source: placeholder, model: asset.root, setCostume: asset.setCostume, setPose: asset.setPose, currentPose: 'idle', lockUntil: 0 });
     asset.setCostume(id === 'giovanni' ? 'chef' : 'classico');
     asset.setPose('idle');
@@ -343,7 +351,7 @@ function attack(kind: AttackKind) {
     playerPendingSuper = kind === 'special' || kind === 'belly_burst';
     playerPendingAttack = kind;
     playerWindup = ATTACKS[kind].startup;
-    playCharacterAnimation('giovanni', ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
+    playCharacterAnimation(selection.player, ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
     return;
   }
   const multiplier = canHit(player, cpu, kind) ? registerComboInput(combo, kind, elapsed) : 1;
@@ -427,14 +435,19 @@ function setDifficulty(level: 'easy' | 'normal' | 'hard') {
 }
 difficultyButton.addEventListener('click', () => setDifficulty(cpuDifficulty === 'easy' ? 'normal' : cpuDifficulty === 'normal' ? 'hard' : 'easy'));
 const mainMenu=document.querySelector<HTMLElement>('#main-menu')!;const rosterPanel=document.querySelector<HTMLElement>('#roster-panel')!;const controlsPanel=document.querySelector<HTMLElement>('#controls-panel')!;
-const rosterName=document.querySelector<HTMLElement>('#roster-name')!;const rosterDescription=document.querySelector<HTMLElement>('#roster-description')!;const rosterQuote=document.querySelector<HTMLElement>('#roster-quote')!;const rosterMoves=document.querySelector<HTMLElement>('#roster-moves')!;const costumeSelect=document.querySelector<HTMLSelectElement>('#costume-select')!;const costumeStatus=document.querySelector<HTMLElement>('#costume-status')!;let selectedFighter:CharacterId='giovanni';
-const fighterInfo:Record<CharacterId,{name:string;description:string;quote:string;moves:string}>={giovanni:{name:'GIOVANNI · IL CUOCO',description:'1,72 m · Agile e atletico · Ju-Jitsu, prese e combo ravvicinate',quote:'«Fidati, so quello che faccio!»',moves:'Presa dello Chef · Padella Rotante · Impattamento Forzato<br/>Super: Ragù Esplosivo'},'big-antonio':{name:'BIG ANTONIO · IL MATTATORE',description:'1,80 m · Corporatura robusta · Pancia e Pugni, potenza e controllo dello spazio',quote:'«E mo\' te sistemo io...»',moves:'Pancia d\'Urto · Pugno Campano · Spinta del Nonno<br/>Super: Pancia Devastante'}};
-function chooseFighter(id:CharacterId){selectedFighter=id;const info=fighterInfo[id];rosterName.textContent=info.name;rosterDescription.textContent=info.description;rosterQuote.textContent=info.quote;rosterMoves.innerHTML=info.moves;document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach((button)=>button.classList.toggle('selected',button.dataset.fighter===id));const defaultCostume=id==='giovanni'?'chef':'classico';costumeSelect.value=defaultCostume;const selected=loadedCharacters.find((entry)=>entry.source===(id==='giovanni'?playerVisual.root:cpuVisual.root));const ok=selected?.setCostume(defaultCostume)??false;costumeStatus.textContent=ok?'Costume '+defaultCostume+' applicato.':'Caricamento delle varianti sprite…';}
-document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach((button)=>button.addEventListener('click',()=>chooseFighter(button.dataset.fighter as CharacterId)));
+const rosterName=document.querySelector<HTMLElement>('#roster-name')!;const rosterDescription=document.querySelector<HTMLElement>('#roster-description')!;const rosterQuote=document.querySelector<HTMLElement>('#roster-quote')!;const rosterMoves=document.querySelector<HTMLElement>('#roster-moves')!;const costumeSelect=document.querySelector<HTMLSelectElement>('#costume-select')!;const costumeStatus=document.querySelector<HTMLElement>('#costume-status')!;let selectedSlot:FighterSlot='player';
+const playerHudName=document.querySelector<HTMLElement>('.player-status .fighter-name')!;const cpuHudName=document.querySelector<HTMLElement>('.cpu-status .fighter-name')!;
+function syncFighterHud(){const p=getFighter(selection.player),c=getFighter(selection.cpu);playerHudName.innerHTML=p.name.toUpperCase()+' <small>'+p.subtitle.toUpperCase()+'</small>';cpuHudName.innerHTML=c.name.toUpperCase()+' <small>'+c.subtitle.toUpperCase()+'</small>';}
+async function chooseFighter(id:CharacterId,slot:FighterSlot=selectedSlot){if(selectionBusy)return;const definition=getFighter(id);if(!definition.available)return;selectionBusy=true;try{const next=updateSelection(selection,slot,id);let asset=characterAssets.get(id);if(!asset){asset=await loadCharacter(id);characterAssets.set(id,asset);}const target=slot==='player'?playerVisual.root:cpuVisual.root;const previous=loadedCharacters.find(entry=>entry.source===target);if(previous){target.remove(previous.model);loadedCharacters.splice(loadedCharacters.indexOf(previous),1);}if(asset.root.parent)asset.root.parent.remove(asset.root);target.add(asset.root);const costume=definition.costumes[0]??'classico';asset.setCostume(costume);asset.setPose('idle');loadedCharacters.push({source:target,model:asset.root,setCostume:asset.setCostume,setPose:asset.setPose,currentPose:'idle',lockUntil:0});selection=next;selectedSlot=slot;rosterName.textContent=(definition.name+' · '+definition.subtitle).toUpperCase();rosterDescription.textContent=definition.bio;rosterQuote.textContent=definition.quote;rosterMoves.textContent=definition.moves.join(' · ');costumeSelect.innerHTML=definition.costumes.map(value=>'<option value="'+value+'">'+value.toUpperCase()+'</option>').join('');costumeSelect.value=costume;costumeStatus.textContent='Costume '+costume+' applicato.';document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.classList.toggle('selected',button.dataset.fighter===id));syncFighterHud();}catch(error){console.error('[Friends Fighters] Cambio personaggio non riuscito:',error);costumeStatus.textContent='Caricamento non riuscito.';}finally{selectionBusy=false;}}
+document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.addEventListener('click',()=>void chooseFighter(button.dataset.fighter as CharacterId)));
+document.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(button=>button.addEventListener('click',()=>{selectedSlot=button.dataset.slot as FighterSlot;document.querySelectorAll('[data-slot]').forEach(item=>item.classList.toggle('selected',item===button));}));
+async function loadStage(stageId:StageId){const definition=getStage(stageId);if(!definition.available)return;if(stageGroup)scene.remove(stageGroup);stageGroup=new THREE.Group();stageGroup.name='arena-stage-'+stageId;const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(30,14),new THREE.MeshBasicMaterial({color:definition.skyColor}));backdrop.position.set(0,4,-8);stageGroup.add(backdrop);scene.add(stageGroup);scene.background=new THREE.Color(definition.background);scene.fog=new THREE.Fog(definition.fog,18,38);const label=document.querySelector<HTMLElement>('.arena-label');if(label)label.innerHTML='STAGE 01 <b>'+definition.name.toUpperCase()+'</b>';selection=updateStage(selection,stageId);}
+void loadStage('la-cucina');
+document.querySelector<HTMLSelectElement>('#stage-select')?.addEventListener('change',event=>void loadStage((event.currentTarget as HTMLSelectElement).value as StageId));
 document.querySelector<HTMLButtonElement>('#open-roster')!.addEventListener('click',()=>{rosterPanel.hidden=false;controlsPanel.hidden=true;});document.querySelector<HTMLButtonElement>('#open-controls')!.addEventListener('click',()=>{controlsPanel.hidden=false;rosterPanel.hidden=true;});
 document.querySelector<HTMLButtonElement>('#roster-back')!.addEventListener('click',()=>{rosterPanel.hidden=true;});document.querySelector<HTMLButtonElement>('#controls-back')!.addEventListener('click',()=>{controlsPanel.hidden=true;});
 document.querySelector<HTMLButtonElement>('#menu-difficulty')!.addEventListener('click',(event)=>{const next=cpuDifficulty==='easy'?'normal':cpuDifficulty==='normal'?'hard':'easy';setDifficulty(next);(event.currentTarget as HTMLButtonElement).textContent=next==='easy'?'FACILE':next==='hard'?'DIFFICILE':'NORMALE';});
-costumeSelect.addEventListener('change',()=>{const selected=loadedCharacters.find((entry)=>entry.source===(selectedFighter==='giovanni'?playerVisual.root:cpuVisual.root));const ok=selected?.setCostume(costumeSelect.value)??false;costumeStatus.textContent=ok?'Costume '+costumeSelect.value+' applicato.':'Variante non presente: richiede una texture sprite dedicata per costume_'+costumeSelect.value+'.';});
+costumeSelect.addEventListener('change',()=>{const selected=loadedCharacters.find((entry)=>entry.source===(selectedSlot==='player'?playerVisual.root:cpuVisual.root));const ok=selected?.setCostume(costumeSelect.value)??false;costumeStatus.textContent=ok?'Costume '+costumeSelect.value+' applicato.':'Variante non presente: richiede una texture sprite dedicata per costume_'+costumeSelect.value+'.';});
 document.querySelector<HTMLButtonElement>('#start-game')!.addEventListener('click',()=>{mainMenu.hidden=true;resetMatch();});
 window.addEventListener('blur', () => { keys.clear(); player.guarding = false; });
 window.addEventListener('pagehide', () => { keys.clear(); player.guarding = false; });
@@ -526,7 +539,7 @@ function animate() {
         cpuWindup -= delta;
         if (cpuWindup <= 0) {
           const cpuMove = cpuPendingAttack;
-          playCharacterAnimation('big-antonio', cpuMove === 'belly_burst' ? 'Special' : cpuMove === 'grandpa_push' ? 'Kick' : 'Punch');
+          playCharacterAnimation(selection.cpu, cpuMove === 'belly_burst' ? 'Special' : cpuMove === 'grandpa_push' ? 'Kick' : 'Punch');
           spawnSmear(cpuVisual, cpu.facing);
           cpuPendingAttack = null;
           lastCpuAttack = elapsed;
@@ -550,7 +563,7 @@ function animate() {
         cpuWindup = ATTACKS[cpuPendingAttack].startup;
         playCharacterAnimation('big-antonio', cpuPendingAttack === 'belly_burst' ? 'Special' : cpuPendingAttack === 'grandpa_push' ? 'Kick' : 'Punch');
         cpuVisual.arms[0].rotation.x = -0.55;
-        announce('ATTENZIONE!', 'Big Antonio prepara un attacco', 0.55);
+        announce('ATTENZIONE!', getFighter(selection.cpu).name+' prepara un attacco', 0.55);
       }
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
@@ -577,7 +590,7 @@ function animate() {
     cpuVisual.legs[1].rotation.x = distance > 1.6 ? -walk * 0.7 : 0;
     if (remaining <= 0 || player.health <= 0 || cpu.health <= 0) {
       ended = true;
-      const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? 'GIOVANNI VINCE!' : 'BIG ANTONIO VINCE!';
+      const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? getFighter(selection.player).name.toUpperCase()+' VINCE!' : getFighter(selection.cpu).name.toUpperCase()+' VINCE!';
       if (player.health > cpu.health) playerRounds++;
       else if (cpu.health > player.health) cpuRounds++;
       scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;

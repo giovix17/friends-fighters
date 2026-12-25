@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-
-export type CharacterId = 'big-antonio' | 'giovanni';
+import type { CharacterId } from './roster';
+export type { CharacterId } from './roster';
 export type SpritePose = 'idle' | 'walk' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
 
 export interface LoadedCharacter {
@@ -207,6 +207,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
       // Preserve custom PNG art when available; the material tint differentiates selectable fallback costumes.
       const tint = normalized === 'vacanza' ? '#fff0c8' : normalized === 'casual' ? '#d5e0ff' : '#ffffff';
       material.color.set(tint);
+      if (normalized !== 'chef' && normalized !== 'classico') console.info(`[Friends Fighters] Costume ${id}/${normalized}: tint applicato, texture dedicata non disponibile.`);
       return true;
     },
     dispose() {

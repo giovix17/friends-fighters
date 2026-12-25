@@ -1,107 +1,43 @@
 # Friends Fighters
-
-Friends Fighters is a browser-based 3D fighting game project built with TypeScript and Three.js. The first target is a single-player arcade fight against CPU opponents in a kitchen arena.
+Friends Fighters è un picchiaduro 2.5D giocabile nel browser, realizzato con TypeScript, Three.js e Rapier. La migrazione grafica HD basata su sprite è già integrata in `main`; il branch `feature/roster-stage-selection` aggiunge la selezione data-driven di personaggi e arena.
 
 ## Stack
+- Vite + TypeScript, Three.js e sprite HD 2.5D.
+- Rapier 3D per world, pavimento, limiti dell'arena e corpi cinematici.
+- Vitest e Playwright Chromium.
+- PostgreSQL locale opzionale tramite Docker Compose ed Express API.
 
-- Vite + TypeScript
-- Three.js real-time 3D rendering
-- Rapier 3D dependency reserved for the next rigid-body integration pass; current combat hit checks are deterministic gameplay-space hit volumes, not a fully simulated physics system.
-- Vitest unit tests and Playwright Chromium smoke tests
-- Local PostgreSQL 17 through Docker Compose, with a small Express API
-
-## Run the game
-
+## Avvio
 ```bash
 npm install
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal.
+## Controlli
+| Azione | Tasti |
+|---|---|
+| Movimento / salto | A-D / W |
+| Guardia | S / Shift |
+| Pugno / calcio / super | J / K / L |
+| Pausa / audio | P / M |
+| Nuovo round | R |
 
-## Controls
+## Selezione
+`src/roster.ts` definisce Giovanni e Big Antonio come disponibili e Albi-Sani come slot non ancora disponibile. `src/stages.ts` definisce La Cucina e Piazza delle Ancore (non ancora disponibile). La selezione distingue gli slot Player e CPU; i personaggi non disponibili non vengono caricati.
 
-| Action | Keyboard | Touch |
-|---|---|---|
-| Move | A / D or ← / → | ◀ / ▶ |
-| Jump | W or ↑ | SALTO |
-| Defense / guard | Hold S or Shift | DIFESA (hold) |
-| Punch | J | PUGNO |
-| Kick | K | CALCIO |
-| Special | L | SUPER |
-| Pause / resume | P or Esc | Pause button |
-| Audio mute | M | Sound button |
-| CPU difficulty | 1 / 2 / 3 | Difficulty button |
-| Next round / new match | R | New Match button |
+I costumi usano le texture sprite disponibili e, dove manca una texture dedicata, un tint materiale esplicitamente segnalato. Non sono presenti asset inventati per personaggi o stage futuri.
 
-Signature chain: **Punch → Kick → Special** within the combo window.
-
-## Local PostgreSQL and API
-
-This setup is local and free; it does not create a hosted database or incur a cloud subscription.
-
-```bash
-cp .env.example .env
-# Change POSTGRES_PASSWORD and DATABASE_URL in .env to the same strong local password.
-npm run db:up
-npm run db:setup
-npm run dev:server
-```
-
-The Vite dev server proxies /api to the local API at 127.0.0.1:3001.
-
-- GET /api/health checks the database connection.
-- GET /api/fighters reads the roster from PostgreSQL.
-
-## Quality checks
-
+## Qualità
 ```bash
 npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e
 ```
+GitHub Actions esegue test unitari, TypeScript, build Vite e Playwright su main e sul branch di lavoro roster/stage.
 
-GitHub Actions runs unit tests, TypeScript checks, a production build and Chromium browser smoke tests on pushes and pull requests to main.
-
-## Current implementation status
-
-Implemented in source:
-- 3D kitchen scene with lights, shadows, props and camera tracking.
-- Character-specific procedural fighter models, HUD, health bars, timer, pause, sound toggle, CPU difficulty and best-of-three match flow.
-- Keyboard and touch movement/attacks/jump, telegraphed CPU attacks, three difficulty levels and impact feedback.
-- Punch, kick and special profiles, range/facing/vertical hit checks, hit stun, invulnerability window, knockback, body separation and a signature combo chain.
-- Directional guard with a regenerating guard meter, reduced frontal damage, guard break and slower movement while defending.
-- Procedural impact sound effects and hit-ring visual effects.
-- PostgreSQL schema, local Docker Compose database and read-only roster/health API.
-- Unit and browser test suites.
-
-Not yet release-ready:
-- The fighters are placeholder meshes, not faithful likeness models of Giovanni and Big Antonio. No final sculpt, facial likeness, production rig or authored animation set has been delivered.
-- Rapier is a declared dependency but is not yet driving the live fighter bodies or collision resolution. Current combat hit checks are game-logic hit volumes.
-- No final animation blending, cinematic supers, authored sound design, production particle effects, character select, save-game flow, authentication, public hosted database, online play or production deployment.
-- GitHub Actions has completed a successful unit-test, TypeScript build and Chromium browser-test run for an earlier playable revision. Subsequent gameplay changes are being re-verified; check the latest run before treating the current head as release-verified.
-
-## Character asset pipeline
-
-- Blender source: `tools/blender/build_characters.py` generates both rigged GLBs and now authors a dedicated `Super` action plus facial shape keys (`Neutral`, `Angry`, `Hit`, and the character-specific `Laugh` / `Smirk`).
-- `tools/blender/inspect_glb.py` measures mesh nodes, triangles, animation clips and morph targets, writes `public/assets/manifest.json`, and fails the pipeline if a model exceeds 30 meshes / 30,000 triangles or misses required clips/morphs.
-- `tools/blender/render_character_views.py` produces front, three-quarter and profile PNG review renders.
-- GitHub Actions workflow `.github/workflows/build-characters.yml` installs Blender, regenerates GLBs, validates budgets, refreshes the manifest, renders review images, commits generated GLBs/manifest and uploads renders as a 14-day artifact. Run it from Actions with **Build and publish 3D fighter assets → Run workflow**; it also runs when Blender pipeline files change on `main`.
-- The current committed GLBs have not yet been regenerated by this updated pipeline. Their manifest values therefore remain the previously committed asset description until the workflow completes successfully.
-- Important remaining asset work: the requested fully modular costume sets, the hand-attached Giovanni pan prop, continuous organic garment/body sculpting, and progressive smooth skin weights are not yet implemented/verified in the Blender source. Do not treat the character assets as final until those are delivered, the workflow passes, and the six review renders are visually inspected.
-
-
-The runtime now attempts to load public/assets/giovanni.glb and public/assets/big-antonio.glb automatically, retaining the provisional meshes when those files are absent. Final models must be authored and reviewed in Blender, rigged, and exported as optimized GLB files with consistent scale, material slots and named animation clips. Any loaded GLB uses its first idle-like animation clip until the animation controller is expanded. See public/assets/README.md and public/assets/manifest.json. Do not replace placeholder geometry until each GLB has been loaded and visually checked in the game scene.
-
-## Security
-
-The API currently binds to localhost and is intended for local development. Do not expose it publicly without authentication, authorization, rate limiting, production secrets management and backups.
-
-## Project principles
-
-- Distinguish implemented features, placeholders and unverified work.
-- No paid infrastructure without explicit approval.
-- Keep combat rules testable independently of rendering.
-
-See [IMPROVEMENTS.md](./IMPROVEMENTS.md) for the detailed implementation register and remaining release gaps.
+## Stato reale
+- Migrazione 2.5D HD sprite già presente su `main`; non è più attivo un workflow GLB/Blender.
+- Arena La Cucina procedurale, HUD, combattimento, controlli tastiera/touch e test automatizzati.
+- Nessun multiplayer online o deployment di produzione; nessun asset per Albi-Sani o Piazza delle Ancore.
+- Rapier mantiene volumi cinematici e limiti del ring; la risoluzione dei colpi resta gestita dalla logica di combattimento.

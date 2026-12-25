@@ -1,0 +1,8 @@
+export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani';
+export interface FighterDefinition { id:CharacterId; name:string; subtitle:string; available:boolean; bio:string; quote:string; moves:readonly string[]; stats:Readonly<{power:number;speed:number;range:number}>; spritePath:string; atlasPath?:string; costumes:readonly string[]; }
+export const ROSTER:Readonly<Record<CharacterId,FighterDefinition>>={
+ giovanni:{id:'giovanni',name:'Giovanni',subtitle:'Il Cuoco',available:true,bio:'Agile e atletico · Ju-Jitsu, prese e combo ravvicinate',quote:'«Fidati, so quello che faccio!»',moves:['Presa dello Chef','Padella Rotante','Impattamento Forzato','Ragù Esplosivo'],stats:{power:7,speed:9,range:7},spritePath:'/assets/sprites/giovanni',atlasPath:'/assets/sprites/giovanni/atlas.webp',costumes:['chef','classico','casual','vacanza']},
+ 'big-antonio':{id:'big-antonio',name:'Big Antonio',subtitle:'Il Mattatore',available:true,bio:'Corporatura robusta · Potenza e controllo dello spazio',quote:'«E mo’ te sistemo io...»',moves:['Pancia d’Urto','Pugno Campano','Spinta del Nonno','Pancia Devastante'],stats:{power:10,speed:5,range:9},spritePath:'/assets/sprites/big-antonio',costumes:['classico','chef','vacanza','casual']},
+ 'albi-sani':{id:'albi-sani',name:'Albi-Sani',subtitle:'In arrivo',available:false,bio:'Personaggio non ancora disponibile.',quote:'Prossimamente.',moves:[],stats:{power:0,speed:0,range:0},spritePath:'/assets/sprites/albi-sani',costumes:[]}
+};
+export function getFighter(id:CharacterId):FighterDefinition {const item=ROSTER[id];if(!item)throw new Error('Unknown fighter: '+id);return item;}
