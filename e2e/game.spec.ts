@@ -25,6 +25,9 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
+ const albiSpriteResponses = await Promise.all(['idle','walk','run','punch','kick','special','hit','knockdown','victory'].map(pose => page.request.get(`/assets/sprites/albi-sani/${pose}.webp`)));
+ expect(albiSpriteResponses.map(response => response.status())).toEqual([200,200,200,200,200,200,200,200,200]);
+ expect(albiSpriteResponses.every(response => response.headers()['content-type']?.includes('image/webp'))).toBe(true);
  await expect(page.locator('.player-status .fighter-name')).toContainText('ALBI-SANI');
  await expect(page.locator('.cpu-status .fighter-name')).toContainText('GIOVANNI');
  await expect(page.locator('.player-status .fighter-name')).toContainText('ALBI-SANI');
