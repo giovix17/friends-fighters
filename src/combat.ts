@@ -78,7 +78,8 @@ export function canHit(attacker: FighterState, defender: FighterState, kind: Att
 export function applyAttack(attacker: FighterState, defender: FighterState, kind: AttackKind, multiplier = 1): boolean {
   if (!canHit(attacker, defender, kind)) return false;
   const profile = ATTACKS[kind];
-  defender.health = Math.max(0, defender.health - Math.round(profile.damage * multiplier));
+  const safeMultiplier = Number.isFinite(multiplier) ? Math.max(0, Math.min(2, multiplier)) : 1;
+  defender.health = Math.max(0, Math.min(100, defender.health - Math.round(profile.damage * safeMultiplier)));
   defender.stun = kind === 'special' ? 0.7 : kind === 'kick' ? 0.32 : 0.2;
   defender.knockback = profile.knockback * attacker.facing;
   defender.invulnerable = 0.28;
@@ -87,6 +88,7 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
 }
 
 export function tickFighter(fighter: FighterState, delta: number): void {
+  delta = Number.isFinite(delta) ? Math.max(0, delta) : 0;
   fighter.cooldown = Math.max(0, fighter.cooldown - delta);
   fighter.stun = Math.max(0, fighter.stun - delta);
   fighter.invulnerable = Math.max(0, fighter.invulnerable - delta);
@@ -106,6 +108,8 @@ export function tickFighter(fighter: FighterState, delta: number): void {
 }
 
 export function moveFighter(fighter: FighterState, direction: number, delta: number): void {
+  direction = Number.isFinite(direction) ? Math.max(-1, Math.min(1, direction)) : 0;
+  delta = Number.isFinite(delta) ? Math.max(0, delta) : 0;
   if (fighter.stun > 0 || fighter.health <= 0) return;
   fighter.x = Math.max(-5.4, Math.min(5.4, fighter.x + direction * 4.2 * delta));
   if (direction !== 0) fighter.facing = direction > 0 ? 1 : -1;
