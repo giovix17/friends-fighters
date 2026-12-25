@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadCharacter, type CharacterId } from './characterLoader';
+import { loadCharacter, type CharacterId, type SpritePose } from './characterLoader';
 import { applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
@@ -11,8 +11,8 @@ scene.background = new THREE.Color('#171a22');
 scene.fog = new THREE.Fog('#171a22', 18, 38);
 
 const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-camera.position.set(0, 7.2, 17.8);
-camera.lookAt(0, 2.1, 0);
+camera.position.set(0, 4.65, 13.2);
+camera.lookAt(0, 1.48, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -85,232 +85,28 @@ for (let x = -5; x <= 5; x += 5) {
 interface FighterVisual {
   root: THREE.Group;
   body: THREE.Group;
-  arms: THREE.Mesh[];
-  legs: THREE.Mesh[];
+  arms: THREE.Group[];
+  legs: THREE.Group[];
   name: string;
 }
 function createFighterVisual(name: string, palette: { outfit: string; accent: string; skin: string; hair: string }): FighterVisual {
   const root = new THREE.Group();
+  root.name = `fighter_anchor_${name.toLowerCase().replaceAll(' ', '-')}`;
   const body = new THREE.Group();
   root.add(body);
-  const chef = name === 'Giovanni';
-  const material = (color: string, roughness = 0.72, metalness = 0) =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  const outfit = material(palette.outfit, 0.82);
-  const accent = material(palette.accent, 0.78);
-  const skin = material(palette.skin, 0.9);
-  const hair = material(palette.hair, 0.95);
-  const dark = material('#20232b');
-  const trousers = material(chef ? '#20232b' : '#202a3b', 0.9);
-  const seam = material(chef ? '#d5d1c8' : '#d4b98c', 0.86);
-  const white = material('#f4f1eb');
-  const metal = material('#b8c2ce', 0.3, 0.72);
-  const glasses = material(chef ? '#17191e' : '#1262bd', 0.28, 0.28);
-  const beard = material(chef ? '#30231f' : '#e5e2dc', 0.98);
-  const gold = material('#d2a04b', 0.32, 0.65);
-
-  const addMesh = (geometry: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent = body) => {
-    const mesh = new THREE.Mesh(geometry, mat);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
-  const ellipsoid = (mat: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
-    const mesh = addMesh(new THREE.SphereGeometry(1, 24, 18), mat, x, y, z);
-    mesh.scale.set(sx, sy, sz);
-    return mesh;
-  };
-
-  // Silhouette and proportions follow the approved character sheet:
-  // Antonio is broad and heavy; Giovanni is leaner, compact and athletic.
-  const torso = addMesh(new THREE.CapsuleGeometry(chef ? 0.39 : 0.49, chef ? 0.7 : 0.62, 8, 18), outfit, 0, 1.48, 0);
-  torso.scale.set(chef ? 1 : 1.2, 1, chef ? 0.9 : 1.05);
-  if (!chef) {
-    ellipsoid(outfit, 0, 1.18, 0.16, 0.57, 0.48, 0.54);
-    // Burgundy polo collar and short placket.
-    for (const side of [-1, 1]) {
-      const collar = addMesh(new THREE.ConeGeometry(0.17, 0.24, 4), outfit, side * 0.13, 1.91, 0.29);
-      collar.rotation.x = -0.5;
-      collar.rotation.z = side * 0.55;
-    }
-    addMesh(new THREE.BoxGeometry(0.055, 0.3, 0.025), dark, 0, 1.72, 0.43);
-    for (let y = 1.66; y <= 1.82; y += 0.12) ellipsoid(gold, 0.035, y, 0.455, 0.025, 0.025, 0.015);
-  } else {
-    // White chef jacket with a double-breasted front.
-    for (let y = 1.52; y <= 1.82; y += 0.15) {
-      ellipsoid(gold, -0.12, y, 0.37, 0.027, 0.027, 0.018);
-      ellipsoid(gold, 0.12, y - 0.06, 0.37, 0.027, 0.027, 0.018);
-    }
-    const collarL = addMesh(new THREE.ConeGeometry(0.18, 0.3, 4), white, -0.16, 1.91, 0.28);
-    const collarR = collarL.clone(); collarR.position.x = 0.16; collarR.rotation.z = Math.PI;
-    body.add(collarR);
-  }
-
-  // Clothing details: crossed apron straps, apron bib, pocket and waist tie.
-  if (chef) {
-    const bib = addMesh(new THREE.BoxGeometry(0.64, 0.72, 0.09), dark, 0, 1.31, 0.42);
-    bib.scale.set(1, 1, 1);
-    for (const side of [-1, 1]) {
-      const strap = addMesh(new THREE.BoxGeometry(0.075, 0.54, 0.07), dark, side * 0.23, 1.76, 0.34);
-      strap.rotation.z = side * -0.12;
-    }
-    addMesh(new THREE.BoxGeometry(0.28, 0.18, 0.025), material('#343943'), 0, 1.26, 0.48);
-    // Crossed utensils emblem.
-    const fork = addMesh(new THREE.BoxGeometry(0.035, 0.23, 0.025), metal, -0.055, 1.48, 0.49);
-    fork.rotation.z = -0.58;
-    const spoon = addMesh(new THREE.BoxGeometry(0.035, 0.23, 0.025), metal, 0.055, 1.48, 0.49);
-    spoon.rotation.z = 0.58;
-    ellipsoid(metal, 0.105, 1.56, 0.49, 0.055, 0.07, 0.018);
-    addMesh(new THREE.BoxGeometry(0.7, 0.075, 0.09), dark, 0, 0.99, 0.04);
-  } else {
-    // Distinctive tan suspenders with metal clips and a broad belt.
-    for (const side of [-1, 1]) {
-      const strap = addMesh(new THREE.BoxGeometry(0.105, 0.91, 0.075), material('#b89b69'), side * 0.29, 1.62, 0.43);
-      strap.rotation.z = side * -0.14;
-      addMesh(new THREE.BoxGeometry(0.14, 0.11, 0.035), metal, side * 0.29, 1.2, 0.49);
-    }
-    addMesh(new THREE.BoxGeometry(0.11, 0.82, 0.07), material('#b89b69'), 0, 1.65, -0.42);
-    addMesh(new THREE.BoxGeometry(1.02, 0.13, 0.64), dark, 0, 0.88, 0.02);
-    addMesh(new THREE.BoxGeometry(0.17, 0.15, 0.04), gold, 0, 0.88, 0.36);
-  }
-
-  // Tailored garment finish: visible seams, pocket stitching and trouser creases.
-  if (chef) {
-    for (const side of [-1, 1]) {
-      addMesh(new THREE.BoxGeometry(0.012, 0.48, 0.012), seam, side * 0.29, 1.3, 0.47);
-    }
-    addMesh(new THREE.BoxGeometry(0.3, 0.018, 0.018), seam, 0, 1.18, 0.49);
-    for (const side of [-1, 1]) {
-      const trouserSeam = addMesh(new THREE.BoxGeometry(0.018, 0.48, 0.018), material('#343944'), side * 0.21, 0.47, 0.19);
-      trouserSeam.rotation.z = side * 0.02;
-    }
-  } else {
-    // Polo placket, hem and stitched trouser pockets.
-    addMesh(new THREE.BoxGeometry(0.035, 0.31, 0.018), seam, -0.11, 1.53, 0.47);
-    addMesh(new THREE.BoxGeometry(0.74, 0.025, 0.018), seam, 0, 0.99, 0.46);
-    for (const side of [-1, 1]) {
-      const pocket = addMesh(new THREE.BoxGeometry(0.22, 0.16, 0.025), dark, side * 0.31, 0.76, 0.34);
-      pocket.rotation.z = side * -0.12;
-    }
-  }
-
-  // Head, neck and ears.
-  addMesh(new THREE.CylinderGeometry(0.16, 0.18, 0.22, 18), skin, 0, 2.12, 0);
-  ellipsoid(skin, 0, 2.49, 0.02, chef ? 0.36 : 0.39, chef ? 0.43 : 0.4, 0.34);
-  for (const side of [-1, 1]) {
-    ellipsoid(skin, side * 0.36, 2.48, 0.01, 0.075, 0.12, 0.075);
-  }
-
-  if (chef) {
-    // Close-shaved head, no chef hat: matches the approved portrait.
-    // Exposed shaved scalp: no artificial hair cap on Giovanni.
-    // Full dark beard wrapping the jaw and chin.
-    ellipsoid(beard, 0, 2.27, 0.18, 0.32, 0.25, 0.22);
-    ellipsoid(beard, 0, 2.18, 0.17, 0.25, 0.17, 0.2);
-    ellipsoid(beard, -0.22, 2.34, 0.12, 0.12, 0.19, 0.15);
-    ellipsoid(beard, 0.22, 2.34, 0.12, 0.12, 0.19, 0.15);
-  } else {
-    // Short white hair around the sides and back, with a receding crown.
-    ellipsoid(hair, 0, 2.78, -0.12, 0.35, 0.12, 0.29);
-    for (const side of [-1, 1]) ellipsoid(hair, side * 0.31, 2.55, -0.015, 0.11, 0.23, 0.26);
-    // Large white beard, moustache and cheek volume.
-    ellipsoid(beard, 0, 2.25, 0.17, 0.33, 0.28, 0.23);
-    ellipsoid(beard, 0, 2.08, 0.14, 0.25, 0.2, 0.2);
-    ellipsoid(beard, -0.23, 2.36, 0.13, 0.13, 0.18, 0.16);
-    ellipsoid(beard, 0.23, 2.36, 0.13, 0.13, 0.18, 0.16);
-    ellipsoid(beard, -0.09, 2.39, 0.32, 0.13, 0.07, 0.07);
-    ellipsoid(beard, 0.09, 2.39, 0.32, 0.13, 0.07, 0.07);
-  }
-
-  // Sculpted beard locks give both faces a less toy-like silhouette.
-  for (let i = 0; i < 7; i++) {
-    const x = (i - 3) * 0.075;
-    const y = chef ? 2.24 - Math.abs(i - 3) * 0.018 : 2.2 - Math.abs(i - 3) * 0.02;
-    const lock = ellipsoid(beard, x, y, chef ? 0.345 : 0.35, 0.045, chef ? 0.13 : 0.15, 0.045);
-    lock.rotation.z = (i - 3) * 0.09;
-  }
-  if (!chef) {
-    // Short silver sideburns and crown strands, matching Antonio's white hairline.
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const strand = ellipsoid(hair, side * (0.29 + i * 0.018), 2.62 - i * 0.055, -0.005, 0.055, 0.11, 0.12);
-        strand.rotation.z = side * 0.22;
-      }
-    }
-  }
-
-  // Nose, eyes and expressive brows.
-  ellipsoid(skin, 0, 2.47, 0.34, 0.07, 0.09, 0.085);
-  for (const side of [-1, 1]) {
-    ellipsoid(dark, side * 0.145, 2.54, 0.315, 0.045, 0.035, 0.025);
-    const brow = addMesh(new THREE.BoxGeometry(0.13, 0.035, 0.045), hair, side * 0.145, 2.63, 0.31);
-    brow.rotation.z = side * (chef ? -0.12 : 0.18);
-  }
-  addMesh(new THREE.BoxGeometry(0.13, 0.025, 0.025), dark, 0, 2.34, 0.365);
-
-  // Signature rectangular glasses, built from rims, bridge and temples.
-  for (const side of [-1, 1]) {
-    addMesh(new THREE.BoxGeometry(0.22, 0.145, 0.045), glasses, side * 0.145, 2.535, 0.36);
-    const lens = addMesh(new THREE.BoxGeometry(0.17, 0.105, 0.012), material('#8db6d2', 0.18, 0.08), side * 0.145, 2.535, 0.389);
-    (lens.material as THREE.MeshStandardMaterial).transparent = true;
-    (lens.material as THREE.MeshStandardMaterial).opacity = 0.22;
-    addMesh(new THREE.BoxGeometry(0.07, 0.035, 0.035), glasses, side * 0.145, 2.625, 0.36);
-    const temple = addMesh(new THREE.BoxGeometry(0.24, 0.025, 0.035), glasses, side * 0.36, 2.55, 0.12);
-    temple.rotation.y = side * -0.18;
-  }
-  addMesh(new THREE.BoxGeometry(0.08, 0.035, 0.04), glasses, 0, 2.55, 0.37);
-  if (chef) {
-    // Small silver hoop earrings on both ears.
-    for (const side of [-1, 1]) {
-      const hoop = addMesh(new THREE.TorusGeometry(0.065, 0.012, 8, 18), metal, side * 0.39, 2.39, 0.04);
-      hoop.rotation.y = Math.PI / 2;
-    }
-  }
-
-  const arms: THREE.Mesh[] = [];
-  for (const side of [-1, 1]) {
-    const upper = addMesh(new THREE.CapsuleGeometry(chef ? 0.13 : 0.17, 0.48, 6, 14), skin, side * (chef ? 0.55 : 0.68), 1.55, 0.06);
-    upper.rotation.z = side * -0.28;
-    // Visible short sleeves: white chef-jacket sleeves for Giovanni, burgundy polo sleeves for Antonio.
-    const sleeve = addMesh(new THREE.CapsuleGeometry(chef ? 0.145 : 0.19, 0.23, 6, 14), outfit, side * (chef ? 0.52 : 0.64), 1.66, 0.055);
-    sleeve.rotation.z = side * -0.28;
-    const sleeveEdge = addMesh(new THREE.CylinderGeometry(chef ? 0.145 : 0.19, chef ? 0.145 : 0.19, 0.045, 18), chef ? white : accent, side * (chef ? 0.64 : 0.77), 1.49, 0.08);
-    sleeveEdge.rotation.z = Math.PI / 2;
-    arms.push(upper);
-    const cuff = addMesh(new THREE.CylinderGeometry(chef ? 0.14 : 0.17, chef ? 0.14 : 0.17, 0.12, 16), chef ? white : outfit, side * (chef ? 0.73 : 0.88), 1.31, 0.1);
-    cuff.rotation.z = Math.PI / 2;
-    const forearm = addMesh(new THREE.CapsuleGeometry(chef ? 0.12 : 0.16, 0.25, 5, 12), skin, side * (chef ? 0.78 : 0.93), 1.2, 0.12);
-    forearm.rotation.z = side * -0.12;
-    ellipsoid(chef ? skin : skin, side * (chef ? 0.81 : 0.96), 1.08, 0.14, 0.14, 0.13, 0.14);
-  }
-
-  // Trousers, cuffs and bright sneakers.
-  const legs: THREE.Mesh[] = [];
-  for (const side of [-1, 1]) {
-    const leg = addMesh(new THREE.CapsuleGeometry(chef ? 0.16 : 0.21, chef ? 0.53 : 0.58, 6, 14), trousers, side * (chef ? 0.21 : 0.27), 0.47, 0);
-    legs.push(leg);
-    addMesh(new THREE.CylinderGeometry(chef ? 0.16 : 0.21, chef ? 0.16 : 0.21, 0.1, 16), trousers, side * (chef ? 0.21 : 0.27), 0.16, 0);
-    const shoe = ellipsoid(white, side * (chef ? 0.21 : 0.27), 0.12, 0.13, chef ? 0.2 : 0.23, 0.12, 0.34);
-    shoe.rotation.y = 0;
-    addMesh(new THREE.BoxGeometry(chef ? 0.3 : 0.34, 0.025, 0.42), material('#c6c6c4'), side * (chef ? 0.21 : 0.27), 0.045, 0.14);
-    for (let lace = 0; lace < 3; lace++) {
-      addMesh(new THREE.BoxGeometry(0.12, 0.012, 0.018), metal, side * (chef ? 0.21 : 0.27), 0.19 + lace * 0.025, 0.31 - lace * 0.055);
-    }
-  }
-
+  // Sprite animation is texture-driven; empty pivots preserve the combat animation hooks.
+  const arms = [new THREE.Group(), new THREE.Group()];
+  const legs = [new THREE.Group(), new THREE.Group()];
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(chef ? 0.72 : 0.94, 32),
-    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.26 })
+    new THREE.CircleGeometry(name === 'Giovanni' ? 0.72 : 0.94, 40),
+    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.34, depthWrite: false })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.015;
+  shadow.position.y = 0.018;
   root.add(shadow);
   scene.add(root);
   return { root, body, arms, legs, name };
 }
-
 const player = createFighter(-3, 1);
 const cpu = createFighter(3, -1);
 const playerVisual = createFighterVisual('Giovanni', { outfit: '#f0eee8', accent: '#24262d', skin: '#d6a17d', hair: '#30231f' });
@@ -319,78 +115,67 @@ playerVisual.root.position.x = player.x;
 cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1);
 
-const characterMixers: THREE.AnimationMixer[] = [];
-const loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group; mixer: THREE.AnimationMixer; actions: Map<string, THREE.AnimationAction>; currentClip: string; setCostume(name: string): boolean }> = [];
+type SpriteFighterEntry = {
+  source: THREE.Group;
+  model: THREE.Group;
+  setCostume(name: string): boolean;
+  setPose(pose: SpritePose): void;
+};
+const loadedCharacters: SpriteFighterEntry[] = [];
 function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) {
-  const entry = loadedCharacters.find((item) => item.source === (name === 'giovanni' ? playerVisual.root : cpuVisual.root));
+  const source = name === 'giovanni' ? playerVisual.root : cpuVisual.root;
+  const entry = loadedCharacters.find((item) => item.source === source);
   if (!entry) return;
-  const requestedClip = clip === 'Special' || clip === 'Super' ? (entry.actions.has('Super') ? 'Super' : 'Special') : clip;
-  if ((requestedClip === 'Idle' || requestedClip === 'Walk') && entry.currentClip !== 'Idle' && entry.currentClip !== 'Walk' && entry.actions.get(entry.currentClip)?.isRunning()) return;
-  // Apply prop visibility only after the active-attack guard, so per-frame Idle requests
-  // cannot hide the pan while Special/Super is still playing.
-  if (name === 'giovanni') {
-    const showPan = requestedClip === 'Special' || requestedClip === 'Super';
-    entry.model.traverse((object) => {
-      if (object.name === 'Ragù pan bowl' || object.name === 'Ragù pan handle') object.visible = showPan;
-    });
-  }
-  if (entry.currentClip === requestedClip) return;
-  const next = entry.actions.get(requestedClip);
-  if (!next) { console.warn(`[Friends Fighters] Animazione "${requestedClip}" non disponibile per ${name}`); return; }
-  entry.currentClip = requestedClip;
-  for (const action of entry.actions.values()) if (action !== next && action.isRunning()) action.fadeOut(0.08);
-  next.reset().fadeIn(0.08).play();
-  if ((clip === 'Special' || clip === 'Super') && !entry.actions.has('Super') && requestedClip === 'Special') { next.timeScale=1.28; console.info(`[Friends Fighters] ${name}: clip Super assente; fallback su Special (speed ×1,28) e VFX potenziati. Rigenerare il GLB con Super dedicata.`); } else next.timeScale=1;
-  next.setLoop(requestedClip === 'Idle' || requestedClip === 'Walk' ? THREE.LoopRepeat : THREE.LoopOnce, requestedClip === 'Idle' || requestedClip === 'Walk' ? Infinity : 1);
-  if (requestedClip !== 'Idle' && requestedClip !== 'Walk') next.clampWhenFinished = true;
+  const pose: SpritePose =
+    clip === 'Walk' ? 'walk' :
+    clip === 'Punch' ? 'punch' :
+    clip === 'Kick' ? 'kick' :
+    clip === 'Special' || clip === 'Super' ? 'special' :
+    clip === 'Hit' ? 'hit' :
+    clip === 'Knockdown' ? 'knockdown' :
+    clip === 'Victory' ? 'victory' : 'idle';
+  entry.setPose(pose);
 }
 const assetStatus = document.querySelector<HTMLElement>('#asset-status');
 const assetLoadResults: Partial<Record<CharacterId, { ok: boolean; message: string }>> = {};
 function setAssetStatus(message: string, failed = false) {
-  if (assetStatus) { assetStatus.textContent = message; assetStatus.classList.toggle('error', failed); assetStatus.classList.toggle('ok', !failed); }
+  if (assetStatus) {
+    assetStatus.textContent = message;
+    assetStatus.classList.toggle('error', failed);
+    assetStatus.classList.toggle('ok', !failed);
+  }
 }
 function refreshAssetStatus() {
   const entries = Object.entries(assetLoadResults);
   const failures = entries.filter(([, result]) => result && !result.ok);
   const successes = entries.filter(([, result]) => result?.ok);
-  if (failures.length) setAssetStatus(`ERRORE CARICAMENTO GLB: ${failures.map(([id, result]) => `${id} · ${result?.message}`).join(' | ')}`, true);
-  else if (successes.length === 2) setAssetStatus('Asset GLB: OK · 2/2');
-  else setAssetStatus(`Caricamento asset GLB… ${successes.length}/2`);
+  if (failures.length) setAssetStatus(`ERRORE SPRITE: ${failures.map(([id, result]) => `${id} · ${result?.message}`).join(' | ')}`, true);
+  else if (successes.length === 2) setAssetStatus('HD SPRITE: OK · 2/2');
+  else setAssetStatus(`Caricamento HD Sprite… ${successes.length}/2`);
 }
 async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Promise<void> {
-  placeholder.visible = false;
   try {
     const asset = await loadCharacter(id);
-    const modelRoot = asset.root;
-    if (id === 'giovanni') modelRoot.traverse((object) => {
-      if (object.name === 'Ragù pan bowl' || object.name === 'Ragù pan handle') object.visible = false;
-    });
-    modelRoot.position.copy(placeholder.position);
-    modelRoot.rotation.copy(placeholder.rotation);
-    modelRoot.scale.set(1, 1, 1);
-    scene.add(modelRoot);
-    const mixer = asset.mixer;
-    const actions = asset.actions;
-    loadedCharacters.push({ source: placeholder, model: modelRoot, mixer, actions, currentClip: 'Idle', setCostume: asset.setCostume });
+    asset.root.position.set(0, 0, 0);
+    placeholder.add(asset.root);
+    loadedCharacters.push({ source: placeholder, model: asset.root, setCostume: asset.setCostume, setPose: asset.setPose });
     asset.setCostume(id === 'giovanni' ? 'chef' : 'classico');
-    characterMixers.push(mixer);
-    const idle = actions.get('Idle');
-    if (idle) idle.play();
+    asset.setPose('idle');
     assetLoadResults[id] = { ok: true, message: '' };
     refreshAssetStatus();
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    console.error(`[Friends Fighters] ERRORE CARICAMENTO GLB ${id}:`, error);
+    console.error(`[Friends Fighters] ERRORE CARICAMENTO SPRITE ${id}:`, error);
     assetLoadResults[id] = { ok: false, message: reason };
     refreshAssetStatus();
   }
 }
-setAssetStatus('Caricamento asset GLB…');
+setAssetStatus('Caricamento HD Sprite…');
 void Promise.all([
   loadFinalCharacter('giovanni', playerVisual.root),
   loadFinalCharacter('big-antonio', cpuVisual.root)
 ]).then(refreshAssetStatus);
- 
+
 const keys = new Set<string>();
 const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
 const signatureEffects: Array<{ group: THREE.Group; life: number; duration: number; kind: 'chef' | 'belly' | 'pan' | 'impact' }> = [];
@@ -563,12 +348,12 @@ difficultyButton.addEventListener('click', () => setDifficulty(cpuDifficulty ===
 const mainMenu=document.querySelector<HTMLElement>('#main-menu')!;const rosterPanel=document.querySelector<HTMLElement>('#roster-panel')!;const controlsPanel=document.querySelector<HTMLElement>('#controls-panel')!;
 const rosterName=document.querySelector<HTMLElement>('#roster-name')!;const rosterDescription=document.querySelector<HTMLElement>('#roster-description')!;const rosterQuote=document.querySelector<HTMLElement>('#roster-quote')!;const rosterMoves=document.querySelector<HTMLElement>('#roster-moves')!;const costumeSelect=document.querySelector<HTMLSelectElement>('#costume-select')!;const costumeStatus=document.querySelector<HTMLElement>('#costume-status')!;let selectedFighter:CharacterId='giovanni';
 const fighterInfo:Record<CharacterId,{name:string;description:string;quote:string;moves:string}>={giovanni:{name:'GIOVANNI · IL CUOCO',description:'1,72 m · Agile e atletico · Ju-Jitsu, prese e combo ravvicinate',quote:'«Fidati, so quello che faccio!»',moves:'Presa dello Chef · Padella Rotante · Impattamento Forzato<br/>Super: Ragù Esplosivo'},'big-antonio':{name:'BIG ANTONIO · IL MATTATORE',description:'1,80 m · Corporatura robusta · Pancia e Pugni, potenza e controllo dello spazio',quote:'«E mo\' te sistemo io...»',moves:'Pancia d\'Urto · Pugno Campano · Spinta del Nonno<br/>Super: Pancia Devastante'}};
-function chooseFighter(id:CharacterId){selectedFighter=id;const info=fighterInfo[id];rosterName.textContent=info.name;rosterDescription.textContent=info.description;rosterQuote.textContent=info.quote;rosterMoves.innerHTML=info.moves;document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach((button)=>button.classList.toggle('selected',button.dataset.fighter===id));const defaultCostume=id==='giovanni'?'chef':'classico';costumeSelect.value=defaultCostume;const selected=loadedCharacters.find((entry)=>entry.source===(id==='giovanni'?playerVisual.root:cpuVisual.root));const ok=selected?.setCostume(defaultCostume)??false;costumeStatus.textContent=ok?'Costume '+defaultCostume+' applicato.':'Caricamento delle varianti GLB…';}
+function chooseFighter(id:CharacterId){selectedFighter=id;const info=fighterInfo[id];rosterName.textContent=info.name;rosterDescription.textContent=info.description;rosterQuote.textContent=info.quote;rosterMoves.innerHTML=info.moves;document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach((button)=>button.classList.toggle('selected',button.dataset.fighter===id));const defaultCostume=id==='giovanni'?'chef':'classico';costumeSelect.value=defaultCostume;const selected=loadedCharacters.find((entry)=>entry.source===(id==='giovanni'?playerVisual.root:cpuVisual.root));const ok=selected?.setCostume(defaultCostume)??false;costumeStatus.textContent=ok?'Costume '+defaultCostume+' applicato.':'Caricamento delle varianti sprite…';}
 document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach((button)=>button.addEventListener('click',()=>chooseFighter(button.dataset.fighter as CharacterId)));
 document.querySelector<HTMLButtonElement>('#open-roster')!.addEventListener('click',()=>{rosterPanel.hidden=false;controlsPanel.hidden=true;});document.querySelector<HTMLButtonElement>('#open-controls')!.addEventListener('click',()=>{controlsPanel.hidden=false;rosterPanel.hidden=true;});
 document.querySelector<HTMLButtonElement>('#roster-back')!.addEventListener('click',()=>{rosterPanel.hidden=true;});document.querySelector<HTMLButtonElement>('#controls-back')!.addEventListener('click',()=>{controlsPanel.hidden=true;});
 document.querySelector<HTMLButtonElement>('#menu-difficulty')!.addEventListener('click',(event)=>{const next=cpuDifficulty==='easy'?'normal':cpuDifficulty==='normal'?'hard':'easy';setDifficulty(next);(event.currentTarget as HTMLButtonElement).textContent=next==='easy'?'FACILE':next==='hard'?'DIFFICILE':'NORMALE';});
-costumeSelect.addEventListener('change',()=>{const selected=loadedCharacters.find((entry)=>entry.source===(selectedFighter==='giovanni'?playerVisual.root:cpuVisual.root));const ok=selected?.setCostume(costumeSelect.value)??false;costumeStatus.textContent=ok?'Costume '+costumeSelect.value+' applicato.':'Variante non presente: richiede un nuovo GLB con mesh costume_'+costumeSelect.value+'.';});
+costumeSelect.addEventListener('change',()=>{const selected=loadedCharacters.find((entry)=>entry.source===(selectedFighter==='giovanni'?playerVisual.root:cpuVisual.root));const ok=selected?.setCostume(costumeSelect.value)??false;costumeStatus.textContent=ok?'Costume '+costumeSelect.value+' applicato.':'Variante non presente: richiede una texture sprite dedicata per costume_'+costumeSelect.value+'.';});
 document.querySelector<HTMLButtonElement>('#start-game')!.addEventListener('click',()=>{mainMenu.hidden=true;resetMatch();});
 window.addEventListener('blur', () => { keys.clear(); player.guarding = false; });
 window.addEventListener('pagehide', () => { keys.clear(); player.guarding = false; });
@@ -622,12 +407,6 @@ function animate() {
   const now = performance.now() / 1000;
   const frameDelta=sanitizeDelta(now-lastFrameTime,0.04);lastFrameTime=now;hitstopRemaining=Math.max(0,hitstopRemaining-frameDelta);const delta=hitstopRemaining>0?0:frameDelta;
   if (!paused) elapsed += delta;
-  for (const mixer of characterMixers) if (!paused) mixer.update(delta);
-  for (const character of loadedCharacters) {
-    character.model.position.copy(character.source.position);
-    character.model.rotation.copy(character.source.rotation);
-    character.model.scale.set(1, 1, 1);
-  }
   if (!ended && !paused) {
     remaining = Math.max(0, remaining - delta);
     player.guarding = (keys.has('s') || keys.has('shift')) && player.guardMeter > 0;
@@ -670,8 +449,8 @@ function animate() {
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
     cpuVisual.root.position.set(cpu.x, cpu.z, -0.15);
-    playerVisual.root.rotation.y = player.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
-    cpuVisual.root.rotation.y = cpu.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
+    playerVisual.root.scale.x = player.facing === 1 ? 1 : -1;
+    cpuVisual.root.scale.x = cpu.facing === 1 ? 1 : -1;
     playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);
     cpuVisual.body.rotation.z = THREE.MathUtils.damp(cpuVisual.body.rotation.z, 0, 10, delta);
     for (const arm of playerVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
@@ -749,8 +528,8 @@ function animate() {
   const targetX = (player.x + cpu.x) / 2;
   cameraShake = Math.max(0, cameraShake - delta * 1.8);
   camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta) + Math.sin(elapsed * 83) * cameraShake;
-  camera.position.y = 7.2 + Math.cos(elapsed * 71) * cameraShake * 0.32;
-  cameraZoom=THREE.MathUtils.damp(cameraZoom,0,4.5,frameDelta);camera.fov=THREE.MathUtils.damp(camera.fov,36-cameraZoom,5,frameDelta);camera.updateProjectionMatrix();camera.lookAt(targetX*0.12,1.85,0);
+  camera.position.y = 4.65 + Math.cos(elapsed * 71) * cameraShake * 0.32;
+  cameraZoom=THREE.MathUtils.damp(cameraZoom,0,4.5,frameDelta);camera.fov=THREE.MathUtils.damp(camera.fov,36-cameraZoom,5,frameDelta);camera.updateProjectionMatrix();camera.position.x=THREE.MathUtils.clamp(camera.position.x,-4.2,4.2);camera.lookAt(THREE.MathUtils.clamp(targetX*0.12,-3.6,3.6),1.48,0);
   renderer.render(scene, camera);
 }
 
