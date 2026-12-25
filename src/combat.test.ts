@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { applyAttack, canHit, createFighter, jumpFighter, moveFighter, tickFighter } from './combat';
+import { applyAttack, canHit, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, tickFighter } from './combat';
 
 describe('combat rules', () => {
   it('creates fighters with full health and opposing positions', () => {
     expect(createFighter(-3, 1)).toMatchObject({ health: 100, x: -3, facing: 1, grounded: true });
   });
-  it('only hits within range and while facing the opponent', () => {
+
+  it('uses facing, horizontal range and vertical separation for hit checks', () => {
     const a = createFighter(0, 1);
     const b = createFighter(1, -1);
     expect(canHit(a, b, 'punch')).toBe(true);
@@ -14,20 +15,48 @@ describe('combat rules', () => {
     b.x = 1;
     a.facing = -1;
     expect(canHit(a, b, 'punch')).toBe(false);
+    a.facing = 1;
+    b.z = 2.2;
+    expect(canHit(a, b, 'punch')).toBe(false);
   });
-  it('applies damage and enforces attack cooldown', () => {
+
+  it('applies damage, knockback, hit stun and recovery', () => {
     const a = createFighter(0, 1);
     const b = createFighter(1, -1);
     expect(applyAttack(a, b, 'kick')).toBe(true);
     expect(b.health).toBe(87);
+    expect(b.stun).toBeGreaterThan(0);
+    expect(b.knockback).toBeGreaterThan(0);
     expect(applyAttack(a, b, 'punch')).toBe(false);
   });
+
+  it('prevents repeated hits during the defender hit-protection window', () => {
+    const a = createFighter(0, 1);
+    const b = createFighter(1, -1);
+    expect(applyAttack(a, b, 'special')).toBe(true);
+    a.cooldown = 0;
+    expect(applyAttack(a, b, 'special')).toBe(false);
+  });
+
   it('never allows health to drop below zero', () => {
     const a = createFighter(0, 1);
     const b = createFighter(1, -1);
-    for (let i = 0; i < 5; i++) { a.cooldown = 0; applyAttack(a, b, 'special'); }
+    for (let i = 0; i < 8; i++) {
+      a.cooldown = 0;
+      b.invulnerable = 0;
+      applyAttack(a, b, 'special');
+    }
     expect(b.health).toBe(0);
   });
+
+  it('recognizes the signature punch-kick-special combo', () => {
+    const combo = createComboState();
+    expect(registerComboInput(combo, 'punch', 0)).toBe(1);
+    expect(registerComboInput(combo, 'kick', 0.35)).toBeGreaterThan(1);
+    expect(registerComboInput(combo, 'special', 0.7)).toBe(1.5);
+    expect(combo.sequence).toHaveLength(0);
+  });
+
   it('clamps movement and supports jump landing', () => {
     const a = createFighter(5.3, 1);
     moveFighter(a, 1, 1);
