@@ -148,8 +148,8 @@ def build(kind):
     # Exportable facial morph targets (glTF blend shapes).
     bpy.context.view_layer.objects.active=ho
     ho.select_set(True)
-    bpy.ops.object.shape_key_add(from_mix=False)
-    ho.data.shape_keys.key_blocks[-1].name='Neutral'
+    bpy.ops.object.shape_key_add(from_mix=False)  # Basis
+    neutral=ho.shape_key_add(name='Neutral')
     angry=ho.shape_key_add(name='Angry')
     hit=ho.shape_key_add(name='Hit')
     extra=ho.shape_key_add(name='Laugh' if not g else 'Laugh')
