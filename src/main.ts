@@ -5,6 +5,7 @@ import { getFighter, ROSTER, type CharacterId } from './roster';
 import { STAGES } from './stages';
 import { initialUiFlow, transitionUiFlow, type UiFlowState, type UiFlowEvent } from './uiFlow';
 import { getStage, type StageId } from './stages';
+import { buildPiazzaDelleAncoreStage } from './stages/piazzaDelleAncore';
 import { initialSelection, selectFighter as updateSelection, selectStage as updateStage, type FighterSlot } from './selection';
 import { applyAttack, canHit, createComboState, getAttackProfile, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
@@ -106,7 +107,8 @@ for (let x = -5; x <= 5; x += 5) {
 
  return {group,stoveSmoke,smokeTexture};
 }
-let stageRuntime=buildLaCucinaStage();
+type StageRuntime = { group: THREE.Group; stoveSmoke: Array<{sprite: THREE.Sprite; originX: number; phase: number}>; smokeTexture: THREE.Texture; animate?: (timeSeconds: number) => void };
+let stageRuntime: StageRuntime=buildLaCucinaStage();
 let stoveSmoke=stageRuntime.stoveSmoke;
 scene.add(stageRuntime.group);
 
@@ -161,12 +163,15 @@ const characterAssets = new Map<CharacterId, Awaited<ReturnType<typeof loadChara
 let selection = { ...initialSelection };
 let selectionBusy = false;
 let fightActive = false;
+let playerVelocity = 0;
+let cpuVelocity = 0;
 let stageGroup: THREE.Group | null = stageRuntime.group;
 function playCharacterAnimation(name: CharacterId, clip: string) {
   const source = name === selection.player ? playerVisual.root : cpuVisual.root;
   const entry = loadedCharacters.find((item) => item.source === source);
   if (!entry) return;
   const pose: SpritePose =
+    clip === 'Run' ? 'run' :
     clip === 'Walk' ? 'walk' :
     clip === 'Punch' ? 'punch' :
     clip === 'Kick' ? 'kick' :
@@ -456,7 +461,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>b
 document.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(button=>button.addEventListener('click',()=>{selectedSlot=button.dataset.slot as FighterSlot;document.querySelectorAll('[data-slot]').forEach(item=>item.classList.toggle('selected',item===button));}));
 async function loadStage(stageId:StageId){
  const definition=getStage(stageId);if(!definition.available)return;
- const nextStage=stageId==='la-cucina'?buildLaCucinaStage():null;if(!nextStage)return;
+ const nextStage: StageRuntime=stageId==='la-cucina'?buildLaCucinaStage():buildPiazzaDelleAncoreStage();
  if(stageGroup){scene.remove(stageGroup);stageGroup.traverse(object=>{
   if(object instanceof THREE.Mesh){object.geometry.dispose();const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>material.dispose());}
   else if(object instanceof THREE.Sprite)object.material.dispose();
@@ -481,9 +486,9 @@ function renderFlow(){
  const back='<button class="arcade-back" data-action="back">← INDIETRO</button>';
  if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions"><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" disabled>MULTIPLAYER <small>IN ARRIVO</small></button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 PLAYER · VS CPU · BEST OF THREE</p>';
  else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>PLAYER VS CPU</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">FACILE / NORMALE / DIFFICILE</button></p>';
- else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?f.spritePath+'/idle.svg':undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
+ else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available&&f.id!=='albi-sani'?f.spritePath+'/idle.svg':undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
  else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,'ARENA',!s.available,chosenStage===s.id)).join('')+'</div>';
- else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter"><img src="'+a.spritePath+'/idle.svg" alt="'+a.name+'"><b>'+a.name.toUpperCase()+'</b><small>PLAYER</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter"><img src="'+b.spritePath+'/idle.svg" alt="'+b.name+'"><b>'+b.name.toUpperCase()+'</b><small>CPU</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
+ else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+(a.id==='albi-sani'?'<div class="vs-fallback">AS</div>':'<img src="'+a.spritePath+'/idle.svg" alt="'+a.name+'">')+'<b>'+a.name.toUpperCase()+'</b><small>PLAYER</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+(b.id==='albi-sani'?'<div class="vs-fallback">AS</div>':'<img src="'+b.spritePath+'/idle.svg" alt="'+b.name+'">')+'<b>'+b.name.toUpperCase()+'</b><small>CPU</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
  else if(flow.screen==='result')p.innerHTML='<p class="arcade-eyebrow">MATCH TERMINATO</p><h2>RIVINCITA?</h2><button class="arcade-primary wide" data-action="rematch">REMATCH</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>';
  else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note">Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L<br>Mosse U / I / O · Pausa P</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
  arcadeRoot.appendChild(p);
@@ -561,9 +566,12 @@ function animate() {
   const frameDelta=sanitizeDelta(now-lastFrameTime,0.04);lastFrameTime=now;hitstopRemaining=Math.max(0,hitstopRemaining-frameDelta);const delta=hitstopRemaining>0?0:frameDelta;
   if (fightActive && !paused) elapsed += delta;
   if (fightActive && !ended && !paused) {
+    playerVelocity = 0; cpuVelocity = 0;
     remaining = Math.max(0, remaining - delta);
     player.guarding = (keys.has('s') || keys.has('shift')) && player.guardMeter > 0;
+    const playerXBefore = player.x;
     moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta * (player.guarding ? 0.35 : 1));
+    playerVelocity = delta > 0 ? Math.abs(player.x - playerXBefore) / delta : 0;
     tickFighter(player, delta); tickFighter(cpu, delta);
     resolveFighterOverlap(player, cpu);
     const distance = Math.abs(cpu.x - player.x);
@@ -591,7 +599,9 @@ function animate() {
         cpuPendingAttack = null;
         cpuWindup = 0;
       } else if (distance > 1.55) {
+        const cpuXBefore = cpu.x;
         moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * (cpuDifficulty === 'easy' ? 0.48 : cpuDifficulty === 'hard' ? 0.78 : 0.62));
+        cpuVelocity = delta > 0 ? Math.abs(cpu.x - cpuXBefore) / delta : 0;
         cpuPendingAttack = null;
         cpuWindup = 0;
       } else if (cpuPendingAttack) {
@@ -641,8 +651,8 @@ function animate() {
     if (cpuPendingAttack) cpuVisual.arms[0].rotation.x = -0.62;
     else for (const arm of cpuVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
     const walk = Math.sin(elapsed * 10) * 0.08;
-    playCharacterAnimation('giovanni', keys.has('a') || keys.has('d') || keys.has('arrowleft') || keys.has('arrowright') ? 'Walk' : 'Idle');
-    playCharacterAnimation('big-antonio', distance > 1.6 ? 'Walk' : 'Idle');
+    playCharacterAnimation(selection.player, playerVelocity > 3.2 ? 'Run' : playerVelocity > 0.12 ? 'Walk' : 'Idle');
+    playCharacterAnimation(selection.cpu, cpuVelocity > 3.2 ? 'Run' : cpuVelocity > 0.12 ? 'Walk' : 'Idle');
     playerVisual.legs[0].rotation.x = keys.size ? walk : 0;
     playerVisual.legs[1].rotation.x = keys.size ? -walk : 0;
     cpuVisual.legs[0].rotation.x = distance > 1.6 ? walk * 0.7 : 0;
@@ -744,6 +754,7 @@ function animate() {
     // Rapier keeps 3D fighter volumes and ring bounds in sync with the authoritative combat state.
     physicsWorld.contactPair(playerPhysicsCollider, cpuPhysicsCollider, () => { /* reserved for frame-synchronized hit/hurtbox diagnostics */ });
   }
+  stageRuntime.animate?.(now);
   renderer.render(scene, camera);
 }
 

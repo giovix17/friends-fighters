@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CharacterId } from './roster';
 export type { CharacterId } from './roster';
-export type SpritePose = 'idle' | 'walk' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
+export type SpritePose = 'idle' | 'walk' | 'run' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
 
 export interface LoadedCharacter {
   id: CharacterId;
@@ -12,13 +12,15 @@ export interface LoadedCharacter {
   dispose(): void;
 }
 
-export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
+export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'run', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
 const COSTUMES: Partial<Record<CharacterId, string[]>> = {
   giovanni: ['chef', 'classico', 'casual', 'vacanza'],
+  'albi-sani': ['classico'],
   'big-antonio': ['classico', 'chef', 'vacanza', 'casual']
 };
 
 function palette(id: CharacterId, costume: string) {
+  if (id === 'albi-sani') return { shirt: '#eef7fb', trim: '#8de8f2', pants: '#263c58', skin: '#f0d7c8', beard: '#d9f4f7' };
   if (id === 'giovanni') {
     if (costume === 'casual') return { shirt: '#293d61', trim: '#d8b77c', pants: '#202a3b', skin: '#d6a17d', beard: '#30231f' };
     if (costume === 'vacanza') return { shirt: '#e5b64f', trim: '#fff0c8', pants: '#3c6b70', skin: '#d6a17d', beard: '#30231f' };
@@ -39,13 +41,14 @@ function createFallbackTexture(id: CharacterId, pose: SpritePose, costume: strin
   if (!ctx) throw new Error('Canvas 2D non disponibile per lo sprite fallback');
   const p = palette(id, costume);
   const heavy = id === 'big-antonio';
+  const albino = id === 'albi-sani';
   const actionLean = ['punch', 'kick', 'special'].includes(pose) ? (pose === 'kick' ? -0.12 : 0.1) : pose === 'hit' ? -0.13 : 0;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
   ctx.translate(256, 710);
   ctx.scale(1, pose === 'knockdown' ? 0.58 : 1);
   ctx.rotate(actionLean);
-  const width = heavy ? 174 : 132;
+  const width = heavy ? 174 : albino ? 126 : 132;
   const torsoTop = heavy ? -500 : -486;
   const torsoBottom = -208;
 
@@ -90,11 +93,13 @@ function createFallbackTexture(id: CharacterId, pose: SpritePose, costume: strin
   // Head, hairline, beard and signature glasses.
   ctx.fillStyle = p.skin; ctx.beginPath(); ctx.ellipse(0, -565, heavy ? 83 : 75, 96, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = p.beard; ctx.beginPath(); ctx.moveTo(-72, -565); ctx.quadraticCurveTo(-90, -480, 0, -470); ctx.quadraticCurveTo(90, -480, 72, -565); ctx.quadraticCurveTo(42, -520, 0, -530); ctx.quadraticCurveTo(-42, -520, -72, -565); ctx.fill();
+  if (albino) { ctx.fillStyle = '#f6ffff'; ctx.beginPath(); ctx.arc(-28,-572,7,0,Math.PI*2); ctx.arc(28,-572,7,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#79dce8'; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(-64,-646); ctx.quadraticCurveTo(0,-704,64,-646); ctx.stroke(); }
   if (heavy) { ctx.fillStyle = '#dedbd3'; ctx.beginPath(); ctx.ellipse(0, -645, 78, 28, 0, Math.PI, Math.PI * 2); ctx.fill(); }
   ctx.strokeStyle = '#1b2028'; ctx.lineWidth = 12; ctx.strokeRect(-58, -590, 48, 34); ctx.strokeRect(10, -590, 48, 34);
   ctx.beginPath(); ctx.moveTo(-10, -574); ctx.lineTo(10, -574); ctx.stroke();
   ctx.fillStyle = '#211c1a'; ctx.beginPath(); ctx.ellipse(0, -535, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
 
+  if (pose === 'run') { ctx.strokeStyle=p.skin; ctx.lineWidth=heavy?48:38; ctx.beginPath(); ctx.moveTo(-width*.43,-455); ctx.lineTo(-width*.92,-370); ctx.moveTo(width*.43,-455); ctx.lineTo(width*.85,-520); ctx.stroke(); ctx.fillStyle=p.pants; ctx.beginPath(); ctx.moveTo(-8,-208); ctx.lineTo(72,-208); ctx.lineTo(148,-68); ctx.lineTo(78,-42); ctx.closePath(); ctx.fill(); }
   if (pose === 'victory') { ctx.strokeStyle = p.skin; ctx.lineWidth = 35; ctx.beginPath(); ctx.moveTo(-width * 0.5, -455); ctx.lineTo(-145, -620); ctx.stroke(); }
   if (pose === 'special' && id === 'giovanni') {
     ctx.save(); ctx.translate(150, -360); ctx.rotate(-0.65); ctx.fillStyle = '#b8c2ce'; ctx.fillRect(-65, -12, 130, 24); ctx.fillStyle = '#d1d8e0'; ctx.beginPath(); ctx.ellipse(-15, 0, 57, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
@@ -118,7 +123,7 @@ export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, cost
 }
 
 const GIOVANNI_ATLAS_INDEX: Record<SpritePose, number> = {
-  idle: 0, walk: 1, punch: 2, kick: 3, special: 4, hit: 5, knockdown: 6, victory: 7
+  idle: 0, walk: 1, run: 1, punch: 2, kick: 3, special: 4, hit: 5, knockdown: 6, victory: 7
 };
 let giovanniAtlasPromise: Promise<ImageBitmap | null> | null = null;
 
@@ -136,7 +141,7 @@ async function loadGiovanniAtlas(): Promise<ImageBitmap | null> {
 }
 
 async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: string): Promise<THREE.Texture> {
-  if (id === 'giovanni') {
+  if (id === 'giovanni' && pose !== 'run') {
     const atlasBitmap = await loadGiovanniAtlas();
     if (atlasBitmap) {
       const index = GIOVANNI_ATLAS_INDEX[pose];
