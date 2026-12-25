@@ -66,3 +66,5 @@ button{font:inherit}
 .health-fill.critical{animation:health-pulse .72s ease-in-out infinite alternate}
 @keyframes health-pulse{from{filter:brightness(1);box-shadow:0 0 0 transparent}to{filter:brightness(1.45);box-shadow:0 0 12px #f0443d99}}
 @media(prefers-reduced-motion:reduce){.health-fill.critical{animation:none}}
+
+.guard-track{height:5px;margin-top:6px;background:#11131a;border:1px solid #ffffff25;transform:skew(-12deg);overflow:hidden}.guard-fill{height:100%;width:100%;background:linear-gradient(90deg,#4d9cbd,#8bd8ed);transition:width .12s linear}.guard-fill.critical{background:#e5a14c}.guard-label{margin-top:3px;text-align:right;color:#9cc8d8;font:700 8px 'DM Sans',sans-serif;letter-spacing:1px}.mobile-controls{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:720px){.guard-track{height:4px}.guard-label{font-size:7px}.mobile-controls button{padding:11px 4px}}
