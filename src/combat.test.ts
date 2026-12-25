@@ -21,6 +21,17 @@ describe('combat rules', () => {
   });
 
 
+  it('allows a well-timed jump to evade grounded attacks', () => {
+    const attacker = createFighter(0, 1);
+    const defender = createFighter(1, -1);
+    defender.z = 1.3;
+    expect(canHit(attacker, defender, 'punch')).toBe(false);
+    expect(canHit(attacker, defender, 'kick')).toBe(false);
+    expect(canHit(attacker, defender, 'special')).toBe(false);
+    defender.z = 0.9;
+    expect(canHit(attacker, defender, 'special')).toBe(true);
+  });
+
   it('does not allow a defeated fighter to attack', () => {
     const a = createFighter(0, 1);
     const b = createFighter(1, -1);
