@@ -145,6 +145,28 @@ def build(kind):
     ho=bpy.data.objects.new('Sculpted head',hm); bpy.context.collection.objects.link(ho)
     for poly in hm.polygons: poly.use_smooth=True
     hs=ho.modifiers.new('Head surface refinement','SUBSURF'); hs.levels=2
+    # Exportable facial morph targets (glTF blend shapes).
+    bpy.context.view_layer.objects.active=ho
+    ho.select_set(True)
+    bpy.ops.object.shape_key_add(from_mix=False)
+    ho.data.shape_keys.key_blocks[-1].name='Neutral'
+    angry=ho.shape_key_add(name='Angry')
+    hit=ho.shape_key_add(name='Hit')
+    extra=ho.shape_key_add(name='Laugh' if not g else 'Laugh')
+    if g: extra.name='Laugh'
+    else: extra.name='Smirk'
+    for i,v in enumerate(ho.data.vertices):
+        co=v.co
+        # Subtle brow/jaw expression offsets, localized to the upper/lower face.
+        if co.z > 2.26 and abs(co.x) < .24:
+            angry.data[i].co.y -= .018
+            angry.data[i].co.z -= .012
+        if co.z < 2.16:
+            hit.data[i].co.y += .025
+            hit.data[i].co.z -= .012
+        if co.z < 2.18:
+            extra.data[i].co.z += (.022 if co.z < 2.12 else .008)
+    ho.select_set(False)
     for side in (-1,1): ellipsoid('Ear',(side*.33,0,2.19),(.075,.105,.12),skinlight)
     if g:
         ellipsoid('Shaved crown',(0,-.015,2.48),(.30,.26,.10),skin)
@@ -291,6 +313,17 @@ def build(kind):
         rig.pose.bones['UpperArm.R'].rotation_euler.x=-a
         rig.pose.bones['Head'].rotation_euler.x=a*.12
     actions.append(action('Special',[1,3,5,7,9],special))
+    def super_move(f):
+        # Dedicated 15-frame signature: anticipation, explosive release, heavy recovery.
+        load={1:0,3:-.28,5:-.62,7:.92,9:1.12,11:.42,13:0,15:0}.get(f,0)
+        rig.pose.bones['Chest'].rotation_euler.x = (-load*.58 if not g else load*.30)
+        rig.pose.bones['Chest'].rotation_euler.z = (load*.32 if g else -load*.22)
+        rig.pose.bones['Head'].rotation_euler.x = load*.10
+        rig.pose.bones['UpperArm.R'].rotation_euler.x = (-load*1.25 if g else -load*.38)
+        rig.pose.bones['Forearm.R'].rotation_euler.x = (-load*.72 if g else -load*.18)
+        if not g:
+            rig.pose.bones['UpperArm.L'].rotation_euler.x = -load*.82
+    actions.append(action('Super',[1,3,5,7,9,11,13,15],super_move))
     def hit(f):
         a={1:0,3:.45,5:-.2,7:0}.get(f,0)
         rig.pose.bones['Chest'].rotation_euler.x=a
@@ -306,7 +339,7 @@ def build(kind):
     bpy.ops.object.select_all(action='DESELECT')
     for o in meshes+[rig]: o.select_set(True)
     bpy.context.view_layer.objects.active=rig
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,kind+'.glb'),export_format='GLB',use_selection=True,export_animations=True,export_nla_strips=True,export_skins=True,export_morph=False)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,kind+'.glb'),export_format='GLB',use_selection=True,export_animations=True,export_nla_strips=True,export_skins=True,export_morph=True)
     print('EXPORTED',kind)
 
 for character in ('giovanni','big-antonio'): build(character)
