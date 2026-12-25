@@ -4,7 +4,7 @@ This document is the acceptance checklist for the two currently locked content i
 
 ## Albi-Sani — fighter asset package
 
-**Runtime contract currently implemented:** `src/characterLoader.ts` defines eight `SpritePose` values: `idle`, `walk`, `punch`, `kick`, `special`, `hit`, `knockdown`, and `victory`. The current loader does not yet support a ninth pose.
+**Runtime contract currently implemented:** `src/characterLoader.ts` defines eight `SpritePose` values: `idle`, `walk`, `punch`, `kick`, `special`, `hit`, `knockdown`, and `victory`. The current loader supports the ninth `run` pose. Albi-Sani is playable using the explicitly procedural Canvas fallback; this is a temporary runtime fallback, not final character artwork.
 
 **Required delivery (nine poses):** provide nine transparent, consistently framed pose images for Albi-Sani at the same canvas dimensions and visual scale as the existing fighter sprites (the existing asset guide specifies 512 × 768):
 - [ ] `public/assets/sprites/albi-sani/idle.svg`
@@ -19,8 +19,10 @@ This document is the acceptance checklist for the two currently locked content i
 
 **Optional atlas:** `public/assets/sprites/albi-sani/atlas.webp`. If supplied for all nine poses, use a documented 3 columns × 3 rows grid with one unused cell (or another explicitly agreed layout), and update the loader's index mapping and tests. The current loader only understands Giovanni's 4 × 2 atlas; do not assume Albi-Sani atlas support before implementation.
 
+**Current status:** no authored Albi-Sani pose files are present. Missing files: `idle.svg`, `walk.svg`, `run.svg`, `punch.svg`, `kick.svg`, `special.svg`, `hit.svg`, `knockdown.svg`, `victory.svg` under `public/assets/sprites/albi-sani/`. The procedural fallback keeps the build and gameplay available but must not be presented as final art.
+
 **Integration gate**
-- [ ] Implement the ninth `run` pose in code and tests (Sprint 4 backlog).
+- [x] Implement the ninth `run` pose in code and tests (Sprint 4).
 - [ ] Validate transparent backgrounds, consistent framing, readable silhouette, and pose naming.
 - [ ] Add all nine files; no placeholder or generated substitute is accepted as final art.
 - [ ] Add optional atlas only if it matches the documented grid and pose order.
@@ -29,7 +31,7 @@ This document is the acceptance checklist for the two currently locked content i
 
 ## Piazza delle Ancore — stage package
 
-The stage is registered as unavailable in `src/stages.ts`. There is currently no `public/assets/stages` directory in the repository. The following supplied-authored assets and implementation are required; filenames below define the proposed contract and should be confirmed when the actual package is delivered.
+The stage is now registered as available and built procedurally in `src/stages/piazzaDelleAncore.ts`; no external stage textures are required for the current stylized runtime implementation. There is no `public/assets/stages` directory. Authored high-resolution environment layers remain optional future art replacements.
 
 **Environment layers / textures**
 - [ ] `public/assets/stages/piazza-delle-ancore/background.webp` — distant skyline / sea backdrop.
