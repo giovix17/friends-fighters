@@ -33,7 +33,7 @@ const rimLight=new THREE.PointLight(0x397dff,38,22);rimLight.position.set(5,5,-4
 const warmFill=new THREE.PointLight(0xff6a3d,18,18);warmFill.position.set(-7,3.2,-2.5);scene.add(warmFill);
 const coolRim=new THREE.DirectionalLight(0x4c79ff,1.7);coolRim.position.set(7,5,-7);scene.add(coolRim);
 
-const mat = (color: string, roughness = 0.72) => new THREE.MeshStandardMaterial({ color, roughness });
+const mat = (color: string, roughness = 0.72, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 22), mat('#34343a'));
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.04;
@@ -49,7 +49,7 @@ function box(w: number, h: number, d: number, material: THREE.Material, x: numbe
   return mesh;
 }
 
-const wall=mat('#242832');const tileCanvas=document.createElement('canvas');tileCanvas.width=512;tileCanvas.height=512;const tileContext=tileCanvas.getContext('2d');
+// Procedural tiled backsplash texture.const tileCanvas=document.createElement('canvas');tileCanvas.width=512;tileCanvas.height=512;const tileContext=tileCanvas.getContext('2d');
 if(tileContext){tileContext.fillStyle='#343b47';tileContext.fillRect(0,0,512,512);for(let y=0;y<512;y+=64)for(let x=0;x<512;x+=64){const shade=48+Math.floor(Math.random()*18);tileContext.fillStyle=`rgb(${shade},${shade+5},${shade+12})`;tileContext.fillRect(x+2,y+2,60,60);tileContext.strokeStyle='#171d27';tileContext.lineWidth=3;tileContext.strokeRect(x+1,y+1,62,62);tileContext.strokeStyle='#68717d55';tileContext.lineWidth=1;tileContext.strokeRect(x+5,y+5,54,54);}}
 const tileTexture=new THREE.CanvasTexture(tileCanvas);tileTexture.colorSpace=THREE.SRGBColorSpace;tileTexture.wrapS=tileTexture.wrapT=THREE.RepeatWrapping;tileTexture.repeat.set(3,2);box(24,8,0.5,new THREE.MeshStandardMaterial({map:tileTexture,roughness:0.7}),0,4,-7);for(let x=-10;x<=10;x+=2)box(0.035,7.5,0.025,mat('#737b88'),x,4,-6.72);
 const counter = mat('#5c4638');
@@ -607,8 +607,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now() / 1000;
-  const delta = sanitizeDelta(now - lastFrameTime, 0.04);
-  lastFrameTime = now;
+  const frameDelta=sanitizeDelta(now-lastFrameTime,0.04);lastFrameTime=now;hitstopRemaining=Math.max(0,hitstopRemaining-frameDelta);const delta=hitstopRemaining>0?0:frameDelta;
   if (!paused) elapsed += delta;
   for (const mixer of characterMixers) if (!paused) mixer.update(delta);
   for (const character of loadedCharacters) {
