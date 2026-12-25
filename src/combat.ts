@@ -78,7 +78,7 @@ export function canHit(attacker: FighterState, defender: FighterState, kind: Att
   const verticalDistance = Math.abs(attacker.z - defender.z);
   const targetInFront = signedDistance >= 0.12 && signedDistance <= profile.range + 0.48;
   const verticalOverlap = verticalDistance <= profile.height;
-  return attacker.health > 0 && attacker.cooldown <= 0 && attacker.stun <= 0 &&
+  return !isFighterDefeated(attacker) && attacker.cooldown <= 0 && attacker.stun <= 0 &&
     targetInFront && verticalOverlap && defender.health > 0 &&
     defender.invulnerable <= 0;
 }
@@ -102,7 +102,7 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
 }
 
 export function tickFighter(fighter: FighterState, delta: number): void {
-  delta = Number.isFinite(delta) ? Math.max(0, delta) : 0;
+  delta = sanitizeDelta(delta, 0.1);
   fighter.cooldown = Math.max(0, fighter.cooldown - delta);
   fighter.stun = Math.max(0, fighter.stun - delta);
   fighter.invulnerable = Math.max(0, fighter.invulnerable - delta);
@@ -127,13 +127,13 @@ export function tickFighter(fighter: FighterState, delta: number): void {
 export function moveFighter(fighter: FighterState, direction: number, delta: number): void {
   direction = Number.isFinite(direction) ? Math.max(-1, Math.min(1, direction)) : 0;
   delta = Number.isFinite(delta) ? Math.max(0, delta) : 0;
-  if (fighter.stun > 0 || fighter.health <= 0) return;
+  if (fighter.stun > 0 || isFighterDefeated(fighter)) return;
   fighter.x = Math.max(-5.4, Math.min(5.4, fighter.x + direction * 4.2 * delta));
   if (direction !== 0) fighter.facing = direction > 0 ? 1 : -1;
 }
 
 export function jumpFighter(fighter: FighterState): void {
-  if (fighter.grounded && fighter.health > 0 && fighter.stun <= 0) {
+  if (fighter.grounded && !isFighterDefeated(fighter) && fighter.stun <= 0) {
     fighter.grounded = false;
     fighter.jumpVelocity = 7.2;
   }
@@ -177,4 +177,33 @@ export function chargeSuperMeter(current: number, kind: AttackKind): number {
 export function spendSuperMeter(current: number): number | null {
   const safe = Number.isFinite(current) ? Math.max(0, Math.min(100, current)) : 0;
   return safe >= 100 ? safe - 100 : null;
+}
+
+
+/** Safe normalized health value for HUDs and match rules. */
+export function getHealthRatio(fighter: FighterState): number {
+  return Number.isFinite(fighter.health) ? Math.max(0, Math.min(1, fighter.health / 100)) : 0;
+}
+
+/** A fighter at zero health cannot move, jump, guard or attack. */
+export function isFighterDefeated(fighter: FighterState): boolean {
+  return !Number.isFinite(fighter.health) || fighter.health <= 0;
+}
+
+/** Guarding only works when the defender is facing the attacker. */
+export function canGuardAgainst(attacker: FighterState, defender: FighterState): boolean {
+  if (!defender.guarding || defender.guardMeter <= 0 || isFighterDefeated(defender)) return false;
+  const directionToAttacker = attacker.x > defender.x ? 1 : attacker.x < defender.x ? -1 : defender.facing;
+  return defender.facing === directionToAttacker;
+}
+
+/** Recovery applied to a missed move; a whiff must still have a real cost. */
+export function getWhiffRecovery(kind: AttackKind): number {
+  const profile = ATTACKS[kind];
+  return Math.max(0.12, profile.startup + profile.active + profile.recovery * 0.72);
+}
+
+/** Clamp arbitrary frame deltas before they enter simulation math. */
+export function sanitizeDelta(delta: number, maximum = 0.05): number {
+  return Number.isFinite(delta) ? Math.max(0, Math.min(maximum, delta)) : 0;
 }
