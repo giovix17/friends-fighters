@@ -187,7 +187,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   sprite.name = `hd_sprite_${id}`;
   sprite.center.set(0.5, 0);
   const height = id === 'giovanni' ? 3.05 : 3.15;
-  sprite.scale.set(height * (id === 'giovanni' ? 0.69 : 0.78), height, 1);
+  sprite.scale.set(height * (id === 'giovanni' ? 0.75 : 0.78), height, 1);
   sprite.position.y = 0;
   root.add(sprite);
   let currentPose: SpritePose = 'idle';
