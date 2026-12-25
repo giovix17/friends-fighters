@@ -1,14 +1,21 @@
-# Character asset delivery
+# Character sprite assets
 
-Place optimized GLB files here when they are ready.
+Friends Fighters uses a 2.5D rendering pipeline: the kitchen, lighting, camera and collision world remain 3D, while fighters are transparent high-resolution 2D sprites.
 
-## Required delivery contract
-- One GLB per fighter, exported from Blender.
-- Apply transforms; character height normalized to the roster scale.
-- Armature root named consistently and documented in the asset manifest.
-- Separate material slots for skin, hair, outfit and accessories.
-- Required animation clips: idle, walk, forward/back step, jump, punch, kick, hit reaction, knockdown, get-up, victory and defeat.
-- Keep source Blender files outside the production bundle; preserve them in the project source archive.
-- Record author, source, license and version for every external asset.
+## Sprite contract
 
-Do not replace the current provisional meshes until the GLB has been loaded and checked in the actual game scene.
+Each fighter has eight pose textures, stored as vector SVG at 512 × 768 (transparent background):
+
+- `sprites/giovanni/{idle,walk,punch,kick,special,hit,knockdown,victory}.svg`
+- `sprites/big-antonio/{idle,walk,punch,kick,special,hit,knockdown,victory}.svg`
+
+Optional PNG overrides can be placed in a costume-specific folder (`sprites/{fighter}/{costume}/{pose}.png`) or beside the shared SVG files. The loader prefers costume-specific art, then shared art, and finally a deterministic Canvas fallback so the game never blocks on a missing texture.
+
+## Runtime
+
+- Three.js `Sprite` + transparent `SpriteMaterial`; no fighter GLB is loaded.
+- Ground shadows remain 3D meshes on the kitchen floor.
+- Rapier/arena collision integration is independent from the visual sprite layer.
+- Pose transitions are driven by combat states; hitstop and impact VFX remain in the arena renderer.
+
+Blender character generation and GLB inspection/render workflows have been retired. Do not add GLB dependencies to the fighter runtime.
