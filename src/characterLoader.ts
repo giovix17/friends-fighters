@@ -9,7 +9,7 @@ export interface CharacterAssetStats {
 export interface LoadedCharacter {
   id: CharacterId; root: THREE.Group; mixer: THREE.AnimationMixer;
   actions: Map<string, THREE.AnimationAction>; stats: CharacterAssetStats;
-  setCostume(name: string): void; setExpression(name: string, weight: number): void;
+  setCostume(name: string): boolean; setExpression(name: string, weight: number): void;
 }
 const DEFINITIONS: Record<CharacterId, { url: string; targetHeight: number }> = {
   'big-antonio': { url: '/assets/big-antonio.glb', targetHeight: 1.8 },
@@ -61,6 +61,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
       }
     }
   });
+  if (triangles > 30_000 || meshCount > 30) console.warn(`[Friends Fighters] BUDGET POLIGONALE SUPERATO · ${id}: ${meshCount} mesh / ${triangles.toLocaleString('it-IT')} triangoli (budget: 30 mesh / 30.000 triangoli). Ottimizzare le mesh e unire le parti statiche.`);
   const clips = gltf.animations.map((clip) => clip.name);
   const missingClips = REQUIRED_CLIPS.filter((name) => !clips.includes(name));
   if (missingClips.length) console.warn(`[Friends Fighters] ${id}: clip obbligatorie mancanti: ${missingClips.join(', ')}. Clip presenti: ${clips.join(', ') || 'nessuna'}`);
@@ -72,7 +73,9 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
     id, root, mixer, actions, stats,
     setCostume(name: string) {
       const normalizedName = name.trim().toLowerCase();
+      if (!costumeMeshes.has(normalizedName)) { console.warn(`[Friends Fighters] ${id}: costume "${name}" non disponibile; il GLB deve contenere mesh con prefisso costume_${normalizedName}.`); return false; }
       for (const [costume, objects] of costumeMeshes) for (const object of objects) object.visible = costume === normalizedName;
+      return true;
     },
     setExpression(name: string, weight: number) {
       const value = THREE.MathUtils.clamp(weight, 0, 1);
