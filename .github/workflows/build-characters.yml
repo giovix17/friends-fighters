@@ -59,6 +59,7 @@ jobs:
             echo "No asset changes to commit"
           else
             git commit -m "Generate rigged 3D fighter models and animations"
+            git pull --rebase origin main
             git push
           fi
 
