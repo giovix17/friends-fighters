@@ -152,9 +152,7 @@ def build(kind):
     neutral=ho.shape_key_add(name='Neutral')
     angry=ho.shape_key_add(name='Angry')
     hit=ho.shape_key_add(name='Hit')
-    extra=ho.shape_key_add(name='Laugh' if not g else 'Laugh')
-    if g: extra.name='Laugh'
-    else: extra.name='Smirk'
+    extra=ho.shape_key_add(name='Smirk' if g else 'Laugh')
     for i,v in enumerate(ho.data.vertices):
         co=v.co
         # Subtle brow/jaw expression offsets, localized to the upper/lower face.
