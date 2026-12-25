@@ -320,6 +320,7 @@ const loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group; mixer: 
 function playCharacterAnimation(name: 'giovanni' | 'big-antonio', clip: string) {
   const entry = loadedCharacters.find((item) => item.source === (name === 'giovanni' ? playerVisual.root : cpuVisual.root));
   if (!entry) return;
+  if ((clip === 'Idle' || clip === 'Walk') && entry.currentClip !== 'Idle' && entry.currentClip !== 'Walk' && entry.actions.get(entry.currentClip)?.isRunning()) return;
   if (entry.currentClip === clip) return;
   const next = entry.actions.get(clip);
   if (!next) return;
@@ -583,13 +584,13 @@ function animate() {
         cpuWindup -= delta;
         if (cpuWindup <= 0) {
           const cpuMove = cpuPendingAttack;
+          playCharacterAnimation('big-antonio', cpuMove === 'special' ? 'Special' : cpuMove === 'kick' ? 'Kick' : 'Punch');
           cpuPendingAttack = null;
           lastCpuAttack = elapsed;
           cpuAttackCount++;
           const cpuHit = applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1);
           if (cpuHit) {
             playCharacterAnimation('giovanni', 'Hit');
-            playCharacterAnimation('big-antonio', cpuMove === 'special' ? 'Special' : cpuMove === 'kick' ? 'Kick' : 'Punch');
             playerVisual.body.rotation.z = 0.2 * cpu.facing;
             playerVisual.arms[0].rotation.x = -0.45; cameraShake = cpuMove === 'special' ? 0.3 : 0.14;
             playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
