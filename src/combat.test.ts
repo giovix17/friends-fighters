@@ -2,6 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { applyAttack, canHit, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, tickFighter } from './combat';
 
 describe('combat rules', () => {
+  it('creates fighters with a full defensive meter', () => {
+    expect(createFighter(0, 1)).toMatchObject({ guarding: false, guardMeter: 100 });
+  });
+
+  it('reduces incoming damage when guarding toward the attacker', () => {
+    const attacker = createFighter(1, -1);
+    const defender = createFighter(0, 1);
+    defender.guarding = true;
+    expect(applyAttack(attacker, defender, 'punch')).toBe(true);
+    expect(defender.health).toBe(98);
+    expect(defender.stun).toBeLessThan(0.1);
+    expect(defender.guardMeter).toBeLessThan(100);
+  });
+
+  it('does not guard attacks from behind', () => {
+    const attacker = createFighter(-1, 1);
+    const defender = createFighter(0, 1);
+    defender.guarding = true;
+    expect(applyAttack(attacker, defender, 'punch')).toBe(true);
+    expect(defender.health).toBe(92);
+  });
+
+  it('regenerates guard meter after releasing defense', () => {
+    const fighter = createFighter(0, 1);
+    fighter.guardMeter = 50;
+    tickFighter(fighter, 1);
+    expect(fighter.guardMeter).toBe(72);
+  });
+
   it('creates fighters with full health and opposing positions', () => {
     expect(createFighter(-3, 1)).toMatchObject({ health: 100, x: -3, facing: 1, grounded: true });
   });
