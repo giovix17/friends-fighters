@@ -203,7 +203,7 @@ function spawnImpact(x: number, y: number, z: number, kind: AttackKind) {
   scene.add(mesh);
   impactEffects.push({ mesh, life: kind === 'special' ? 0.42 : 0.25 });
 }
-let elapsed = 0;
+let elapsed = 0;\nlet lastFrameTime = 0;
 let remaining = 60;
 let ended = false;
 let messageUntil = 2.2;
@@ -238,7 +238,7 @@ function attack(kind: AttackKind) {
 function reset() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
-  remaining = 60; elapsed = 0; ended = false; lastCpuAttack = 0; cpuAttackCount = 0; playerPose = 0; cpuPose = 0; Object.assign(combo, createComboState());
+  remaining = 60; elapsed = 0; lastFrameTime = 0; ended = false; lastCpuAttack = 0; cpuAttackCount = 0; playerPose = 0; cpuPose = 0; Object.assign(combo, createComboState());
   playerVisual.root.position.set(player.x, 0, 0);
   cpuVisual.root.position.set(cpu.x, 0, 0);
   announce('FIGHT', 'Che vinca il migliore', 2);
