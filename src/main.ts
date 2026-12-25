@@ -192,7 +192,7 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
   const key = button.dataset.key!;
-  button.addEventListener('pointerdown', (event) => { event.preventDefault(); keys.add(key); });
+  button.addEventListener('pointerdown', (event) => {\n    event.preventDefault();\n    if (key === 'j') attack('punch');\n    else if (key === 'k') attack('kick');\n    else if (key === 'l') attack('special');\n    else keys.add(key);\n  });
   for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, () => keys.delete(key));
 });
 
