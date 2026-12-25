@@ -265,6 +265,8 @@ let messageUntil = 2.2;
 let lastFrameTime = performance.now() / 1000;
 let lastCpuAttack = 0;
 let cpuAttackCount = 0;
+let cpuDifficulty: 'easy' | 'normal' | 'hard' = 'normal';
+let comboStatusUntil = 0;
 const combo = createComboState();
 const message = document.querySelector<HTMLDivElement>('#round-message')!;
 const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
@@ -274,6 +276,7 @@ const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
 const comboStatus = document.querySelector<HTMLDivElement>('#combo-status')!;
 const roundNumberLabel = document.querySelector<HTMLElement>('#round-number')!;
 const scoreLine = document.querySelector<HTMLElement>('#score-line')!;
+const difficultyButton = document.querySelector<HTMLButtonElement>('#difficulty')!;
 const databaseStatus = document.querySelector<HTMLDivElement>('#database-status');
 
 async function checkDatabase() {
@@ -311,6 +314,7 @@ function attack(kind: AttackKind) {
   const multiplier = canHit(player, cpu, kind) ? registerComboInput(combo, kind, elapsed) : 1;
   if (applyAttack(player, cpu, kind, multiplier)) {
     comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
+    comboStatusUntil = elapsed + 1.25;
     announce(kind === 'special' ? 'CHEF’S KISS!' : kind === 'kick' ? 'CALCIO!' : 'COLPO!', 'Attacco a segno', 0.55);
     cpuVisual.body.rotation.z = -0.22 * player.facing;
     playerVisual.body.rotation.z = kind === 'kick' ? -0.42 * player.facing : kind === 'special' ? -0.3 * player.facing : -0.18 * player.facing;
@@ -362,6 +366,18 @@ function toggleSound() {
 restart.addEventListener('click', resetMatch);
 pauseButton.addEventListener('click', togglePause);
 soundButton.addEventListener('click', toggleSound);
+function setDifficulty(level: 'easy' | 'normal' | 'hard') {
+  cpuDifficulty = level;
+  difficultyButton.textContent = level === 'easy' ? 'CPU · FACILE' : level === 'hard' ? 'CPU · DIFFICILE' : 'CPU · NORMALE';
+  difficultyButton.setAttribute('aria-label', `Difficoltà CPU: ${level}`);
+  announce('DIFFICOLTÀ', level === 'easy' ? 'Allenamento rilassato' : level === 'hard' ? 'La CPU non farà sconti' : 'Sfida equilibrata', 1);
+}
+difficultyButton.addEventListener('click', () => setDifficulty(cpuDifficulty === 'easy' ? 'normal' : cpuDifficulty === 'normal' ? 'hard' : 'easy'));
+window.addEventListener('blur', () => keys.clear());
+document.addEventListener('visibilitychange', () => {
+  keys.clear();
+  if (document.hidden && !paused && !ended) togglePause();
+});
 
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
@@ -375,6 +391,9 @@ window.addEventListener('keydown', (event) => {
   if (key === 'r') { if (ended) nextRound(); else resetMatch(); }
   if (key === 'p' || key === 'escape') togglePause();
   if (key === 'm') toggleSound();
+  if (key === '1') setDifficulty('easy');
+  if (key === '2') setDifficulty('normal');
+  if (key === '3') setDifficulty('hard');
 });
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
@@ -409,11 +428,11 @@ function animate() {
     resolveFighterOverlap(player, cpu);
     const distance = Math.abs(cpu.x - player.x);
     if (cpu.health > 0 && player.health > 0) {
-      if (distance > 1.55) moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * 0.62);
-      else if (elapsed - lastCpuAttack > 1.15 && cpu.cooldown <= 0) {
+      if (distance > 1.55) moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * (cpuDifficulty === 'easy' ? 0.48 : cpuDifficulty === 'hard' ? 0.78 : 0.62));
+      else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
         const cpuMove: AttackKind = cpuAttackCount > 0 && cpuAttackCount % 4 === 3 ? 'special' : cpuAttackCount % 2 === 0 ? 'punch' : 'kick';
-        if (applyAttack(cpu, player, cpuMove)) { lastCpuAttack = elapsed; cpuAttackCount++; playerVisual.body.rotation.z = 0.2 * cpu.facing; playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove); }
+        if (applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1)) { lastCpuAttack = elapsed; cpuAttackCount++; playerVisual.body.rotation.z = 0.2 * cpu.facing; playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove); }
       }
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
@@ -438,7 +457,9 @@ function animate() {
     }
     if (elapsed > messageUntil && !ended && !paused) message.classList.remove('visible');
   }
+  if (!paused && comboStatus.textContent && elapsed > comboStatusUntil) comboStatus.textContent = '';
   for (let i = impactEffects.length - 1; i >= 0; i--) {
+    if (paused) break;
     const effect = impactEffects[i];
     effect.life -= delta;
     const material = effect.mesh.material as THREE.MeshBasicMaterial;
