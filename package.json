@@ -18,7 +18,8 @@
     "@dimforge/rapier3d-compat": "^0.18.0",
     "three": "^0.182.0",
     "express": "^5.1.0",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "dotenv": "^17.2.3"
   },
   "devDependencies": {
     "@types/three": "^0.182.0",
