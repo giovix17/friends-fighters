@@ -262,11 +262,11 @@ function createFighterVisual(name: string, palette: { outfit: string; accent: st
 
 const player = createFighter(-3, 1);
 const cpu = createFighter(3, -1);
-const playerVisual = createFighterVisual('Giovanni', { outfit: '#e8e8ed', accent: '#a52e32', skin: '#d6a17d', hair: '#30231f' });
-const cpuVisual = createFighterVisual('Big Antonio', { outfit: '#263c50', accent: '#b18a43', skin: '#bd896c', hair: '#51443b' });
+const playerVisual = createFighterVisual('Giovanni', { outfit: '#f0eee8', accent: '#24262d', skin: '#d6a17d', hair: '#30231f' });
+const cpuVisual = createFighterVisual('Big Antonio', { outfit: '#792d3b', accent: '#b89b69', skin: '#d6a17d', hair: '#dedbd3' });
 playerVisual.root.position.x = player.x;
 cpuVisual.root.position.x = cpu.x;
-cpuVisual.root.scale.setScalar(1.12);
+cpuVisual.root.scale.setScalar(1.04);
 
 const characterMixers: THREE.AnimationMixer[] = [];
 const loadedCharacters: Array<{ source: THREE.Group; model: THREE.Group }> = [];
