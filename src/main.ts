@@ -216,8 +216,8 @@ function animate() {
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
     cpuVisual.root.position.set(cpu.x, cpu.z, -0.15);
-    playerVisual.root.rotation.y = player.facing === 1 ? 0 : Math.PI;
-    cpuVisual.root.rotation.y = cpu.facing === 1 ? 0 : Math.PI;
+    playerVisual.root.rotation.y = player.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
+    cpuVisual.root.rotation.y = cpu.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
     playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);
     cpuVisual.body.rotation.z = THREE.MathUtils.damp(cpuVisual.body.rotation.z, 0, 10, delta);
     const walk = Math.sin(elapsed * 10) * 0.08;
