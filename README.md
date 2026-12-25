@@ -64,8 +64,8 @@ GitHub Actions runs unit tests, TypeScript checks, a production build and Chromi
 
 Implemented in source:
 - 3D kitchen scene with lights, shadows, props and camera tracking.
-- Two provisional fighter meshes, HUD, health bars, timer and round end/restart.
-- Keyboard and touch movement/attacks, jump, CPU approach/attack behavior.
+- Character-specific procedural fighter models, HUD, health bars, timer, pause, sound toggle, CPU difficulty and best-of-three match flow.
+- Keyboard and touch movement/attacks/jump, telegraphed CPU attacks, three difficulty levels and impact feedback.
 - Punch, kick and special profiles, range/facing/vertical hit checks, hit stun, invulnerability window, knockback, body separation and a signature combo chain.
 - Procedural impact sound effects and hit-ring visual effects.
 - PostgreSQL schema, local Docker Compose database and read-only roster/health API.
@@ -75,7 +75,7 @@ Not yet release-ready:
 - The fighters are placeholder meshes, not faithful likeness models of Giovanni and Big Antonio. No final sculpt, facial likeness, production rig or authored animation set has been delivered.
 - Rapier is a declared dependency but is not yet driving the live fighter bodies or collision resolution. Current combat hit checks are game-logic hit volumes.
 - No final animation blending, cinematic supers, authored sound design, production particle effects, character select, save-game flow, authentication, public hosted database, online play or production deployment.
-- No successful CI run or real-browser verification has yet been observed in this working session. Do not treat the browser suite as passed until GitHub Actions reports green.
+- GitHub Actions has completed a successful unit-test, TypeScript build and Chromium browser-test run for an earlier playable revision. Subsequent gameplay changes are being re-verified; check the latest run before treating the current head as release-verified.
 
 ## Character asset pipeline
 
@@ -90,3 +90,5 @@ The API currently binds to localhost and is intended for local development. Do n
 - Distinguish implemented features, placeholders and unverified work.
 - No paid infrastructure without explicit approval.
 - Keep combat rules testable independently of rendering.
+
+See [IMPROVEMENTS.md](./IMPROVEMENTS.md) for the detailed implementation register and remaining release gaps.
