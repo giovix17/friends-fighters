@@ -351,7 +351,8 @@ function attack(kind: AttackKind) {
   if (ended || paused) return;
   if (!resolvingPlayerAttack) {
     if (playerPendingAttack || player.cooldown > 0 || player.stun > 0) return;
-    if (kind === 'special' || kind === 'belly_burst') {
+    if (!fightActive || ended || paused) return;
+  if (kind === 'special' || kind === 'belly_burst') {
     const remaining = spendSuperMeter(playerSuperMeter);
     if (remaining === null) { announce('SUPER NON CARICA', 'Colpisci con pugni e calci per riempire la barra', 0.8); return; }
     playerSuperMeter = remaining;
@@ -521,7 +522,7 @@ function animate() {
   requestAnimationFrame(animate);
   const now = performance.now() / 1000;
   const frameDelta=sanitizeDelta(now-lastFrameTime,0.04);lastFrameTime=now;hitstopRemaining=Math.max(0,hitstopRemaining-frameDelta);const delta=hitstopRemaining>0?0:frameDelta;
-  if (!paused) elapsed += delta;
+  if (fightActive && !paused) elapsed += delta;
   if (!ended && !paused) {
     remaining = Math.max(0, remaining - delta);
     player.guarding = (keys.has('s') || keys.has('shift')) && player.guardMeter > 0;
@@ -617,6 +618,7 @@ function animate() {
       scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
       matchFinished = playerRounds === 2 || cpuRounds === 2 || roundNumber >= 3;
       announce(matchFinished ? (playerRounds > cpuRounds ? 'MATCH VINTO!' : cpuRounds > playerRounds ? 'BIG ANTONIO VINCE IL MATCH!' : 'MATCH IN PARITÀ') : winner, matchFinished ? 'Premi R o NUOVO MATCH per ricominciare' : 'Premi R per il round successivo', 999);
+      if(matchFinished){fightActive=false;flow={screen:'result',player:selection.player,cpu:selection.cpu,stage:selection.stage};renderFlow();}
     }
     if (elapsed > messageUntil && !ended && !paused) message.classList.remove('visible');
   }

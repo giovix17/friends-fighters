@@ -1,7 +1,7 @@
 import type { CharacterId } from './roster';
 import type { StageId } from './stages';
 
-export type Screen = 'menu' | 'mode' | 'fighter-select' | 'stage-select' | 'vs-screen' | 'fight';
+export type Screen = 'menu' | 'mode' | 'fighter-select' | 'stage-select' | 'vs-screen' | 'fight' | 'result' | 'controls';
 export type UiFlowState =
   | { screen: 'menu' }
   | { screen: 'mode' }
@@ -20,7 +20,7 @@ export type UiFlowEvent =
   | { type: 'SKIP_VS' }
   | { type: 'ROUND_FINISHED' }
   | { type: 'REMATCH' }
-  | { type: 'MENU' }
+  | { type: 'MENU' }\n  | { type: 'CONTROLS' }
   | { type: 'BACK' };
 
 export const initialUiFlow: UiFlowState = { screen: 'menu' };
