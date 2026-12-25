@@ -665,7 +665,7 @@ function animate() {
       } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
         cpuPendingAttack = cpuAttackCount % 5 === 4 ? 'belly_burst' : cpuAttackCount % 3 === 0 ? 'campanian_punch' : 'grandpa_push';
-        cpuWindup = cpuPendingAttack === 'special' ? 0.48 : 0.28;
+        cpuWindup = cpuPendingAttack === 'belly_burst' ? 0.48 : 0.28;
         cpuVisual.arms[0].rotation.x = -0.55;
         announce('ATTENZIONE!', 'Big Antonio prepara un attacco', 0.55);
       }
