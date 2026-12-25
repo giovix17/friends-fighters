@@ -97,6 +97,7 @@ interface FighterVisual {
   body: THREE.Group;
   arms: THREE.Group[];
   legs: THREE.Group[];
+  shadow: THREE.Mesh;
   name: string;
 }
 function createFighterVisual(name: string, _palette: { outfit: string; accent: string; skin: string; hair: string }): FighterVisual {
@@ -112,10 +113,10 @@ function createFighterVisual(name: string, _palette: { outfit: string; accent: s
     new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.34, depthWrite: false })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.018;
-  root.add(shadow);
+  shadow.position.set(0, 0.018, 0);
+  scene.add(shadow);
   scene.add(root);
-  return { root, body, arms, legs, name };
+  return { root, body, arms, legs, shadow, name };
 }
 const player = createFighter(-3, 1);
 const cpu = createFighter(3, -1);
@@ -470,6 +471,12 @@ function animate() {
     }
     playerVisual.root.position.set(player.x, player.z, 0.45);
     cpuVisual.root.position.set(cpu.x, cpu.z, -0.15);
+    playerVisual.shadow.position.set(player.x, 0.018, 0.45);
+    cpuVisual.shadow.position.set(cpu.x, 0.018, -0.15);
+    playerVisual.shadow.scale.setScalar(1 - Math.min(player.z * 0.08, 0.42));
+    cpuVisual.shadow.scale.setScalar(1 - Math.min(cpu.z * 0.08, 0.42));
+    (playerVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(player.z * 0.06, 0.2);
+    (cpuVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(cpu.z * 0.06, 0.2);
     playerVisual.root.scale.x = player.facing === 1 ? 1 : -1;
     cpuVisual.root.scale.x = cpu.facing === 1 ? 1 : -1;
     playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);
