@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: friends_fighters
+      POSTGRES_USER: friends
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-friends_local_dev_only}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - friends_fighters_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U friends -d friends_fighters"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+volumes:
+  friends_fighters_pg:
