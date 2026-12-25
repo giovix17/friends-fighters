@@ -365,8 +365,8 @@ function animate() {
 }
 
 function resize() {
-  const width = mount.clientWidth || 1;
-  const height = mount.clientHeight || 1;
+  const width = mount!.clientWidth || 1;
+  const height = mount!.clientHeight || 1;
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
