@@ -42,12 +42,17 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   gltf.scene.position.y -= normalizedBounds.min.y;
   root.updateMatrixWorld(true);
 
-  const meshNames = new Set<string>();
+  let sceneMeshCount = 0;
   let triangles = 0;
   const costumeMeshes = new Map<string, THREE.Object3D[]>();
   gltf.scene.traverse((object) => {
+    if (object.name.startsWith('costume_')) {
+      const key = object.name.slice('costume_'.length).trim().toLowerCase();
+      object.visible = false;
+      costumeMeshes.set(key, [...(costumeMeshes.get(key) ?? []), object]);
+    }
     if (object instanceof THREE.Mesh) {
-      meshNames.add(object.name || object.geometry.name || object.uuid);
+      sceneMeshCount++;
       object.castShadow = true;
       object.receiveShadow = true;
       const geometry = object.geometry;
@@ -55,14 +60,9 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
         const count = group.count;
         triangles += Math.floor(count / 3);
       }
-      if (object.name.startsWith('costume_')) {
-        const key = object.name.slice('costume_'.length);
-        object.visible = false;
-        costumeMeshes.set(key, [...(costumeMeshes.get(key) ?? []), object]);
-      }
     }
   });
-  const meshCount = meshNames.size;
+  const meshCount = gltf.parser.json.meshes?.length ?? sceneMeshCount;
   if (triangles > 30_000 || meshCount > 30) console.warn(`[Friends Fighters] BUDGET POLIGONALE SUPERATO · ${id}: ${meshCount} mesh / ${triangles.toLocaleString('it-IT')} triangoli (budget: 30 mesh / 30.000 triangoli). Ottimizzare le mesh e unire le parti statiche.`);
   const clips = gltf.animations.map((clip) => clip.name);
   const missingClips = REQUIRED_CLIPS.filter((name) => !clips.includes(name));
