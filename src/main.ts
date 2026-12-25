@@ -348,7 +348,7 @@ function togglePause() {
 }
 function toggleSound() {
   muted = !muted;
-  soundButton.textContent = muted ? '♫̸' : '♫';
+  soundButton.textContent = muted ? '×' : '♫';
   soundButton.setAttribute('aria-label', muted ? 'Attiva audio' : 'Disattiva audio');
 }
 restart.addEventListener('click', resetMatch);
