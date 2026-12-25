@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { loadCharacter, type SpritePose } from './characterLoader';
-import { ROSTER, getFighter, type CharacterId } from './roster';
+import { getFighter, type CharacterId } from './roster';
 import { getStage, type StageId } from './stages';
 import { initialSelection, selectFighter as updateSelection, selectStage as updateStage, type FighterSlot } from './selection';
 import { ATTACKS, applyAttack, canHit, createComboState, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
