@@ -102,6 +102,7 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
 }
 
 export function tickFighter(fighter: FighterState, delta: number): void {
+  sanitizeFighterState(fighter);
   delta = sanitizeDelta(delta, 1);
   fighter.cooldown = Math.max(0, fighter.cooldown - delta);
   fighter.stun = Math.max(0, fighter.stun - delta);
@@ -125,6 +126,7 @@ export function tickFighter(fighter: FighterState, delta: number): void {
 }
 
 export function moveFighter(fighter: FighterState, direction: number, delta: number): void {
+  sanitizeFighterState(fighter);
   direction = Number.isFinite(direction) ? Math.max(-1, Math.min(1, direction)) : 0;
   delta = Number.isFinite(delta) ? Math.max(0, delta) : 0;
   if (fighter.stun > 0 || isFighterDefeated(fighter)) return;
@@ -140,7 +142,8 @@ export function jumpFighter(fighter: FighterState): void {
 }
 
 export function resolveFighterOverlap(a: FighterState, b: FighterState, minimumDistance = 0.92): void {
-  sanitizeFighterState(a); sanitizeFighterState(b);\n  minimumDistance = Number.isFinite(minimumDistance) ? Math.max(0, Math.min(10.8, minimumDistance)) : 0.92;
+  sanitizeFighterState(a); sanitizeFighterState(b);
+  minimumDistance = Number.isFinite(minimumDistance) ? Math.max(0, Math.min(10.8, minimumDistance)) : 0.92;
   const delta = b.x - a.x;
   const distance = Math.abs(delta);
   if (distance >= minimumDistance) return;
