@@ -1,12 +1,12 @@
 {
   "pack": "giovanni-core",
   "format": "mp3-mono",
-  "note": "Core slot mapping from the user-provided audio pack. Source clips are candidates; spoken content and acoustic quality have not been independently transcribed/listened to. Missing MP3 files use synthesized Web Audio fallback.",
+  "note": "Core slot mapping from the user-provided audio pack. Source clips are candidates; spoken content and acoustic quality have not been independently transcribed/listened to. The event paths in src/audio.ts resolve to the five slot files below; synthesized Web Audio is used if a file cannot load.",
   "files": [
     {
       "id": "intro",
       "path": "intro.mp3",
-      "source": "part1",
+      "source": "p1_07_punchline_finale.mp3",
       "startSec": 134.95,
       "endSec": 137.81,
       "category": "intro",
@@ -16,7 +16,7 @@
     {
       "id": "hit",
       "path": "hit.mp3",
-      "source": "part2",
+      "source": "p2_05_sbottata_1.mp3",
       "startSec": 43.1,
       "endSec": 44.05,
       "category": "hit",
@@ -26,7 +26,7 @@
     {
       "id": "guard",
       "path": "guard.mp3",
-      "source": "part2",
+      "source": "p2_06_sbottata_2.mp3",
       "startSec": 55.25,
       "endSec": 56.35,
       "category": "guard",
@@ -36,7 +36,7 @@
     {
       "id": "super",
       "path": "super.mp3",
-      "source": "part2",
+      "source": "p2_07_chiusura_netta.mp3",
       "startSec": 121.2,
       "endSec": 122.6,
       "category": "super",
@@ -46,7 +46,7 @@
     {
       "id": "ko",
       "path": "ko.mp3",
-      "source": "part1",
+      "source": "p1_06_chiusura_forte.mp3",
       "startSec": 110,
       "endSec": 111.7,
       "category": "ko",
