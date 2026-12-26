@@ -25,9 +25,25 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
+ await expect(page.locator('#game-canvas canvas')).toBeVisible();
  const albiSpriteResponses = await Promise.all(['idle','walk','run','punch','kick','special','hit','knockdown','victory'].map(pose => page.request.get(`/assets/sprites/albi-sani/${pose}.webp`)));
  expect(albiSpriteResponses.map(response => response.status())).toEqual([200,200,200,200,200,200,200,200,200]);
  expect(albiSpriteResponses.every(response => response.headers()['content-type']?.includes('image/webp'))).toBe(true);
+ for (const pose of ['idle','walk','run','punch','kick','special','hit','knockdown','victory']) {
+  const alpha = await page.evaluate(async (path) => {
+   const response = await fetch(path); const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
+   const canvas = document.createElement('canvas'); canvas.width = bitmap.width; canvas.height = bitmap.height;
+   const context = canvas.getContext('2d'); if (!context) throw new Error('Canvas 2D unavailable for sprite alpha check');
+   context.drawImage(bitmap, 0, 0); bitmap.close();
+   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+   let transparent = 0; let opaque = 0;
+   for (let i = 3; i < pixels.length; i += 4) { if (pixels[i] === 0) transparent++; if (pixels[i] === 255) opaque++; }
+   return { transparent, opaque };
+  }, `/assets/sprites/albi-sani/${pose}.webp`);
+  expect(alpha.transparent, `${pose}.webp should contain genuinely transparent pixels`).toBeGreaterThan(0);
+  expect(alpha.opaque, `${pose}.webp should retain visible artwork`).toBeGreaterThan(0);
+ }
+
  const piazzaBackground = await page.request.get('/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
  expect(piazzaBackground.status()).toBe(200);
  expect(piazzaBackground.headers()['content-type']).toContain('image/webp');

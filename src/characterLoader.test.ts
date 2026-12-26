@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getSpriteAssetCandidates, SPRITE_POSES, type CharacterId } from './characterLoader';
+import { getArtworkFacingMultiplier, getRootFacingScale } from './spriteOrientation';
 
 describe('2.5D fighter sprite pipeline', () => {
   it('defines the complete arcade pose set for both fighters', () => {
@@ -32,7 +33,10 @@ describe('2.5D fighter sprite pipeline', () => {
       const bytes = readFileSync(file);
       expect(bytes.subarray(0, 4).toString()).toBe('RIFF');
       expect(bytes.subarray(8, 12).toString()).toBe('WEBP');
-      expect(manifest.poses[pose]).toMatchObject({ file: `${pose}.webp`, width: 512, height: 512 });
+      expect(manifest.poses[pose]).toMatchObject({ file: `${pose}.webp`, width: 512, height: 512, alpha: true });
+      // VP8L alpha_is_used is bit 28 of the 32-bit lossless image header.
+      expect(bytes.subarray(12, 16).toString()).toBe('VP8L');
+      expect((bytes.readUInt32LE(21) >>> 28) & 1, `${pose}.webp must encode an alpha channel`).toBe(1);
     }
   });
 
@@ -40,5 +44,16 @@ describe('2.5D fighter sprite pipeline', () => {
     for (const id of ['giovanni', 'big-antonio', 'albi-sani'] as CharacterId[]) {
       for (const pose of SPRITE_POSES) expect(getSpriteAssetCandidates(id, pose, 'classico').length).toBeGreaterThanOrEqual(4);
     }
+  });
+});
+
+
+describe('fighter sprite orientation', () => {
+  it('counter-flips Albi-Sani artwork while preserving the shared root-facing convention', () => {
+    expect(getArtworkFacingMultiplier('albi-sani')).toBe(-1);
+    expect(getArtworkFacingMultiplier('giovanni')).toBe(1);
+    expect(getArtworkFacingMultiplier('big-antonio')).toBe(1);
+    expect(getRootFacingScale(1)).toBe(1);
+    expect(getRootFacingScale(-1)).toBe(-1);
   });
 });

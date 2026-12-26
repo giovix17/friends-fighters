@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { loadCharacter, type SpritePose } from './characterLoader';
+import { getRootFacingScale } from './spriteOrientation';
 import { getFighter, ROSTER, type CharacterId } from './roster';
 import { STAGES } from './stages';
 import { initialUiFlow, transitionUiFlow, type UiFlowState, type UiFlowEvent } from './uiFlow';
@@ -644,8 +645,11 @@ function animate() {
     cpuVisual.shadow.scale.setScalar(1 - Math.min(cpu.z * 0.08, 0.42));
     (playerVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(player.z * 0.06, 0.2);
     (cpuVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(cpu.z * 0.06, 0.2);
-    playerVisual.root.scale.x = player.facing === 1 ? 1 : -1;
-    cpuVisual.root.scale.x = cpu.facing === 1 ? 1 : -1;
+    // Re-evaluate both directions every frame so idle, movement, attacks and knockdown never retain stale facing.
+    player.facing = cpu.x >= player.x ? 1 : -1;
+    cpu.facing = player.x >= cpu.x ? 1 : -1;
+    playerVisual.root.scale.x = getRootFacingScale(player.facing);
+    cpuVisual.root.scale.x = getRootFacingScale(cpu.facing);
     playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);
     cpuVisual.body.rotation.z = THREE.MathUtils.damp(cpuVisual.body.rotation.z, 0, 10, delta);
     for (const arm of playerVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);

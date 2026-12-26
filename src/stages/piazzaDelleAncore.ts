@@ -16,10 +16,12 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
   image.onload=()=>{backgroundTexture.image=image;backgroundTexture.needsUpdate=true;};
   image.src='/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp';
  }
- const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(38,19),new THREE.MeshBasicMaterial({map:backgroundTexture,toneMapped:false}));
+ const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(38,19),new THREE.MeshBasicMaterial({map:backgroundTexture,toneMapped:false,depthWrite:false}));
  backdrop.name='piazza-delle-ancore-illustrated-background';
  backdrop.position.set(0,7.4,-13.1);backdrop.renderOrder=-2;group.add(backdrop);
- const sea=new THREE.Mesh(new THREE.PlaneGeometry(38,7),mat('#3e9fc2',.48));sea.position.set(0,1.9,-10.2);group.add(sea);
+ // The WebP is 1774×887 (2:1); the 38×19 backdrop preserves that ratio without stretching.
+ // Keep the sea horizontal and behind the playable floor instead of layering a second vertical card over the artwork.
+ const sea=new THREE.Mesh(new THREE.PlaneGeometry(38,4),mat('#3e9fc2',.48));sea.name='piazza-sea-plane';sea.rotation.x=-Math.PI/2;sea.position.set(0,-0.025,-11);sea.receiveShadow=true;group.add(sea);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,18),mat('#e7d8b8'));floor.rotation.x=-Math.PI/2;floor.position.y=-.045;floor.receiveShadow=true;group.add(floor);
  for(let x=-13;x<=13;x+=2){const seam=new THREE.Mesh(new THREE.BoxGeometry(.025,.012,17),mat('#c6b99f'));seam.position.set(x,.012,0);group.add(seam);}
  const colors=['#e9d2b0','#f0dfc7','#d6c6b0','#f2e7d6'];
