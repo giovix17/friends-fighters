@@ -56,15 +56,18 @@ describe('Piazza delle Ancore stage artwork', () => {
     expect(source).toContain('backdropMaterial.map=texture');
     expect(source).toContain('resolve(true)');
     expect(source).toContain('resolve(false)');
-    expect(source).toContain("backdrop.position.set(0,7.4,-6.4)");
+    expect(source).toContain("backdrop.position.set(0,7.4,-12.5)");
   });
 });
 
 describe('fighter sprite orientation', () => {
   it('decodes Albi-Sani WebP pixels with a single vertical flip and keeps sprite height positive', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/characterLoader.ts'), 'utf8');
-    expect(source).toContain("imageOrientation: id === 'albi-sani' ? 'flipY' : 'none'");
     expect(source).toContain('texture.flipY = false');
+    expect(source).toContain('texture.wrapT = THREE.RepeatWrapping');
+    expect(source).toContain('texture.repeat.y = -1');
+    expect(source).toContain('texture.offset.y = 1');
+    expect(source).not.toContain("imageOrientation: id === 'albi-sani' ? 'flipY' : 'none'");
     expect(source).toContain('sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1)');
     expect(source).not.toContain('sprite.scale.y = -');
   });
