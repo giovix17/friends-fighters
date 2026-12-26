@@ -11,7 +11,7 @@ describe('character facing', () => {
     expect(cpuFacing).toBe(-1);
     expect(getCharacterFacingScale('giovanni', p1Facing)).toBe(1);
     // Albi-Sani is on the right and must visibly face left toward Giovanni.
-    expect(getCharacterFacingScale('albi-sani', cpuFacing)).toBe(1);
+    expect(getCharacterFacingScale('albi-sani', cpuFacing)).toBe(-1);
   });
   it('reverses sprite scale when relative positions swap', () => {
     expect(getCharacterFacingScale('albi-sani', 1)).toBe(1);
