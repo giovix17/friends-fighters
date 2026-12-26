@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createGameAudio } from './audio';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { loadCharacter, type SpritePose } from './characterLoader';
 import { getRootFacingScale } from './spriteOrientation';
@@ -11,6 +12,7 @@ import { initialSelection, selectFighter as updateSelection, selectStage as upda
 import { applyAttack, canHit, createComboState, getAttackProfile, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
+const gameAudio = createGameAudio();
 await RAPIER.init();
 const physicsWorld = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(15, 0.1, 11).setTranslation(0, -0.1, 0));
@@ -286,7 +288,7 @@ let elapsed = 0;
 let remaining = 60;
 let ended = false;
 let paused = false;
-let muted = false;
+let muted = gameAudio.isMuted();
 let matchFinished = false;
 let roundNumber = 1;
 let playerRounds = 0;
@@ -499,7 +501,7 @@ async function action(a:string){
  else if(a==='rematch')sendFlow({type:'REMATCH'});else if(a==='difficulty'){setDifficulty(cpuDifficulty==='easy'?'normal':cpuDifficulty==='normal'?'hard':'easy');renderFlow();}
 }
 function countVs(){clearTimeout(vsTimer);vsDeadline=performance.now()+2000;const tick=()=>{const left=Math.max(0,(vsDeadline-performance.now())/1000);const n=document.querySelector<HTMLElement>('#vs-count');if(n)n.textContent=left.toFixed(1);if(left<=0)void beginFight();else vsTimer=window.setTimeout(tick,50);};tick();}
-async function beginFight(){if(flow.screen!=='vs-screen')return;clearTimeout(vsTimer);fightActive=false;await loadStage(flow.stage);await chooseFighter(flow.player,'player');await chooseFighter(flow.cpu,'cpu');selection=updateStage(updateSelection(updateSelection(selection,'player',flow.player),'cpu',flow.cpu),flow.stage);resetMatch();sendFlow({type:'SKIP_VS'});}
+async function beginFight(){if(flow.screen!=='vs-screen')return;clearTimeout(vsTimer);fightActive=false;await gameAudio.unlock();gameAudio.play('intro', flow.player);await loadStage(flow.stage);await chooseFighter(flow.player,'player');await chooseFighter(flow.cpu,'cpu');selection=updateStage(updateSelection(updateSelection(selection,'player',flow.player),'cpu',flow.cpu),flow.stage);resetMatch();sendFlow({type:'SKIP_VS'});}
 window.addEventListener('keydown',e=>{if(flow.screen==='vs-screen'&&(e.key===' '||e.key==='Enter'||e.key==='Escape')){e.preventDefault();void beginFight();}});
 renderFlow();
 
@@ -614,7 +616,7 @@ function animate() {
             playCharacterAnimation(selection.player, 'Hit');
             playerVisual.body.rotation.z = 0.2 * cpu.facing;
             playerVisual.arms[0].rotation.x=-0.45;cameraShake=cpuMove==='belly_burst'?0.42:cpuMove==='campanian_punch'?0.27:0.2;if(['belly_burst','campanian_punch'].includes(cpuMove))hitstopRemaining=Math.max(hitstopRemaining,cpuMove==='belly_burst'?0.068:0.052);if(cpuMove==='belly_burst')cameraZoom=2.8;
-            playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
+            playImpact(cpuMove, selection.cpu); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
             if (cpuMove === 'belly_burst') spawnSignatureEffect(cpu.x + cpu.facing * 1.1, -0.15, 'belly');
           } else {
             // A whiff still has recovery, so jumping away cannot bait an endless attack loop.
