@@ -28,6 +28,8 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage','piazza-delle-ancore');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-background','/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-texture-applied','true');
+ await expect(page.locator('#game-canvas')).toHaveAttribute('data-player-fighter','albi-sani');
+ await expect(page.locator('#game-canvas')).toHaveAttribute('data-cpu-fighter','giovanni');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-orientation','uv-repeat-y-negative');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-scale-y','3.15');
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
