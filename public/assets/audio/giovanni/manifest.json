@@ -27,21 +27,21 @@
       "id": "guard",
       "path": "guard.mp3",
       "source": "part2",
-      "startSec": 35.3,
-      "endSec": 36.5,
+      "startSec": 55.25,
+      "endSec": 56.35,
       "category": "guard",
-      "transcript": "approx: urlo/esclamazione; da verificare",
+      "transcript": "approx: sbottata breve; da verificare",
       "nsfw": false
     },
     {
       "id": "super",
       "path": "super.mp3",
-      "source": "part1",
-      "startSec": 38.5,
-      "endSec": 42.25,
+      "source": "part2",
+      "startSec": 121.2,
+      "endSec": 122.6,
       "category": "super",
-      "transcript": "approx: sfogo; da verificare",
-      "nsfw": true
+      "transcript": "approx: chiusura netta; da verificare",
+      "nsfw": false
     },
     {
       "id": "ko",
