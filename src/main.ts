@@ -108,7 +108,7 @@ for (let x = -5; x <= 5; x += 5) {
 
  return {group,stoveSmoke,smokeTexture};
 }
-type StageRuntime = { group: THREE.Group; stoveSmoke: Array<{sprite: THREE.Sprite; originX: number; phase: number}>; smokeTexture: THREE.Texture; animate?: (timeSeconds: number) => void };
+type StageRuntime = { group: THREE.Group; stoveSmoke: Array<{sprite: THREE.Sprite; originX: number; phase: number}>; smokeTexture: THREE.Texture; backgroundLoaded?: Promise<boolean>; animate?: (timeSeconds: number) => void };
 let stageRuntime: StageRuntime=buildLaCucinaStage();
 let stoveSmoke=stageRuntime.stoveSmoke;
 scene.add(stageRuntime.group);
@@ -203,29 +203,7 @@ function refreshAssetStatus() {
   else if (successes.length === 2) setAssetStatus('HD SPRITE: OK · 2/2');
   else setAssetStatus(`Caricamento HD Sprite… ${successes.length}/2`);
 }
-async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Promise<void> {
-  try {
-    const asset = await loadCharacter(id);
-    asset.root.position.set(0, 0, 0);
-    placeholder.add(asset.root);
-    characterAssets.set(id, asset);
-    loadedCharacters.push({ source: placeholder, model: asset.root, setCostume: asset.setCostume, setPose: asset.setPose, currentPose: 'idle', lockUntil: 0 });
-    asset.setCostume(id === 'giovanni' ? 'chef' : 'classico');
-    asset.setPose('idle');
-    assetLoadResults[id] = { ok: true, message: '' };
-    refreshAssetStatus();
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    console.error(`[Friends Fighters] ERRORE CARICAMENTO SPRITE ${id}:`, error);
-    assetLoadResults[id] = { ok: false, message: reason };
-    refreshAssetStatus();
-  }
-}
 setAssetStatus('Caricamento HD Sprite…');
-void Promise.all([
-  loadFinalCharacter('giovanni', playerVisual.root),
-  loadFinalCharacter('big-antonio', cpuVisual.root)
-]).then(refreshAssetStatus);
 
 const keys = new Set<string>();
 const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
@@ -463,19 +441,24 @@ const mainMenu=document.querySelector<HTMLElement>('#main-menu')!;const rosterPa
 const rosterName=document.querySelector<HTMLElement>('#roster-name')!;const rosterDescription=document.querySelector<HTMLElement>('#roster-description')!;const rosterQuote=document.querySelector<HTMLElement>('#roster-quote')!;const rosterMoves=document.querySelector<HTMLElement>('#roster-moves')!;const costumeSelect=document.querySelector<HTMLSelectElement>('#costume-select')!;const costumeStatus=document.querySelector<HTMLElement>('#costume-status')!;let selectedSlot:FighterSlot='player';
 const playerHudName=document.querySelector<HTMLElement>('.player-status .fighter-name')!;const cpuHudName=document.querySelector<HTMLElement>('.cpu-status .fighter-name')!;
 function syncFighterHud(){const p=getFighter(selection.player),c=getFighter(selection.cpu);playerHudName.innerHTML=p.name.toUpperCase()+' <small>'+p.subtitle.toUpperCase()+'</small>';cpuHudName.innerHTML=c.name.toUpperCase()+' <small>'+c.subtitle.toUpperCase()+'</small>';}
-async function chooseFighter(id:CharacterId,slot:FighterSlot=selectedSlot){if(selectionBusy)return;const definition=getFighter(id);if(!definition.available)return;selectionBusy=true;try{const next=updateSelection(selection,slot,id);let asset=characterAssets.get(id);if(!asset){asset=await loadCharacter(id);characterAssets.set(id,asset);}const target=slot==='player'?playerVisual.root:cpuVisual.root;for(let index=loadedCharacters.length-1;index>=0;index--){const entry=loadedCharacters[index];if(entry.source===target||entry.model===asset.root){entry.source.remove(entry.model);loadedCharacters.splice(index,1);}}if(asset.root.parent)asset.root.parent.remove(asset.root);target.add(asset.root);const costume=definition.costumes[0]??'classico';asset.setCostume(costume);asset.setPose('idle');loadedCharacters.push({source:target,model:asset.root,setCostume:asset.setCostume,setPose:asset.setPose,currentPose:'idle',lockUntil:0});selection=next;selectedSlot=slot;rosterName.textContent=(definition.name+' · '+definition.subtitle).toUpperCase();rosterDescription.textContent=definition.bio;rosterQuote.textContent=definition.quote;rosterMoves.textContent=definition.moves.join(' · ');costumeSelect.innerHTML=definition.costumes.map(value=>'<option value="'+value+'">'+value.toUpperCase()+'</option>').join('');costumeSelect.value=costume;costumeStatus.textContent='Costume '+costume+' applicato.';document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.classList.toggle('selected',button.dataset.fighter===id));syncFighterHud();}catch(error){console.error('[Friends Fighters] Cambio personaggio non riuscito:',error);costumeStatus.textContent='Caricamento non riuscito.';}finally{selectionBusy=false;}}
+async function chooseFighter(id:CharacterId,slot:FighterSlot=selectedSlot){if(selectionBusy)return;const definition=getFighter(id);if(!definition.available)return;selectionBusy=true;try{const next=updateSelection(selection,slot,id);let asset=characterAssets.get(id);if(!asset){asset=await loadCharacter(id);characterAssets.set(id,asset);}const target=slot==='player'?playerVisual.root:cpuVisual.root;for(let index=loadedCharacters.length-1;index>=0;index--){const entry=loadedCharacters[index];if(entry.source===target||entry.model===asset.root){entry.source.remove(entry.model);loadedCharacters.splice(index,1);}}if(asset.root.parent)asset.root.parent.remove(asset.root);target.add(asset.root);const costume=definition.costumes[0]??'classico';asset.setCostume(costume);asset.setPose('idle');const albiAsset=characterAssets.get('albi-sani');const albiIsActive=!!albiAsset&&(albiAsset.root.parent===playerVisual.root||albiAsset.root.parent===cpuVisual.root);if(albiIsActive&&albiAsset){const activeMaterial=albiAsset.sprite.material as THREE.SpriteMaterial;const activeTexture=activeMaterial.map;const validUv=!!activeTexture&&activeTexture.flipY===false&&activeTexture.wrapT===THREE.RepeatWrapping&&activeTexture.repeat.y===-1&&activeTexture.offset.y===1;if(validUv){mount!.dataset.albiSpriteOrientation='uv-repeat-y-negative';mount!.dataset.albiSpriteScaleY=String(albiAsset.sprite.scale.y);}else{mount!.dataset.albiSpriteOrientation='invalid';delete mount!.dataset.albiSpriteScaleY;}}else{delete mount!.dataset.albiSpriteOrientation;delete mount!.dataset.albiSpriteScaleY;}loadedCharacters.push({source:target,model:asset.root,setCostume:asset.setCostume,setPose:asset.setPose,currentPose:'idle',lockUntil:0});selection=next;mount!.dataset.playerFighter=selection.player;mount!.dataset.cpuFighter=selection.cpu;selectedSlot=slot;rosterName.textContent=(definition.name+' · '+definition.subtitle).toUpperCase();rosterDescription.textContent=definition.bio;rosterQuote.textContent=definition.quote;rosterMoves.textContent=definition.moves.join(' · ');costumeSelect.innerHTML=definition.costumes.map(value=>'<option value="'+value+'">'+value.toUpperCase()+'</option>').join('');costumeSelect.value=costume;costumeStatus.textContent='Costume '+costume+' applicato.';document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.classList.toggle('selected',button.dataset.fighter===id));syncFighterHud();}catch(error){console.error('[Friends Fighters] Cambio personaggio non riuscito:',error);costumeStatus.textContent='Caricamento non riuscito.';}finally{selectionBusy=false;}}
+void (async()=>{await chooseFighter(selection.player,'player');await chooseFighter(selection.cpu,'cpu');refreshAssetStatus();})();
 document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.addEventListener('click',()=>void chooseFighter(button.dataset.fighter as CharacterId)));
 document.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(button=>button.addEventListener('click',()=>{selectedSlot=button.dataset.slot as FighterSlot;document.querySelectorAll('[data-slot]').forEach(item=>item.classList.toggle('selected',item===button));}));
 async function loadStage(stageId:StageId){
  const definition=getStage(stageId);if(!definition.available)return;
  const nextStage: StageRuntime=stageId==='la-cucina'?buildLaCucinaStage():buildPiazzaDelleAncoreStage();
  if(stageGroup){scene.remove(stageGroup);stageGroup.traverse(object=>{
-  if(object instanceof THREE.Mesh){object.geometry.dispose();const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>material.dispose());}
+  if(object instanceof THREE.Mesh){object.geometry.dispose();const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>{const mapped=material as THREE.Material & {map?:THREE.Texture|null};mapped.map?.dispose();material.dispose();});}
   else if(object instanceof THREE.Sprite)object.material.dispose();
  });}
  stageRuntime.smokeTexture.dispose();stageRuntime=nextStage;stoveSmoke=nextStage.stoveSmoke;
  stageGroup=nextStage.group;scene.add(stageGroup);
  scene.background=new THREE.Color(definition.background);scene.fog=new THREE.Fog(definition.fog,18,38);
+ const backgroundLoaded=nextStage.backgroundLoaded?await nextStage.backgroundLoaded:false;
+ if(stageId==='piazza-delle-ancore'&&backgroundLoaded){mount!.dataset.activeStageBackground='/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp';mount!.dataset.activeStageTextureApplied='true';}
+ else{delete mount!.dataset.activeStageBackground;delete mount!.dataset.activeStageTextureApplied;}
+ mount!.dataset.activeStage=stageId;
  const label=document.querySelector<HTMLElement>('.arena-label');
  if(label)label.innerHTML='STAGE 01 <b>'+definition.name.toUpperCase()+'</b>';
  selection=updateStage(selection,stageId);

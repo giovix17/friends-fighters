@@ -22,6 +22,7 @@ describe('Piazza delle Ancore stage builder', () => {
     const geometry = backdrop.geometry as THREE.PlaneGeometry;
     expect(geometry.parameters.width / geometry.parameters.height).toBe(2);
     expect(backdrop.position.z).toBeLessThan(-10);
+    expect(backdrop.name).toBe('piazza-delle-ancore-illustrated-background');
     expect(sea.rotation.x).toBeCloseTo(-Math.PI / 2);
     expect(sea.position.y).toBeLessThan(0);
     expect((sea.geometry as THREE.PlaneGeometry).parameters.height).toBe(4);

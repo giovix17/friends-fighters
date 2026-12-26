@@ -48,7 +48,33 @@ describe('2.5D fighter sprite pipeline', () => {
 });
 
 
+describe('Piazza delle Ancore stage artwork', () => {
+  it('loads the real WebP into the in-game backdrop and retains a procedural fallback', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/stages/piazzaDelleAncore.ts'), 'utf8');
+    expect(source).toContain("/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp");
+    expect(source).toContain('const image=new Image()');
+    expect(source).toContain('image.src=backgroundPath');
+    expect(source).toContain('image.onload=()=>');
+    expect(source).toContain('image.onerror=()=>');
+    expect(source).toContain('backdropMaterial.map=texture');
+    expect(source).toContain('resolve(true)');
+    expect(source).toContain('resolve(false)');
+    expect(source).toContain("backdrop.position.set(0,7.4,-12.5)");
+  });
+});
+
 describe('fighter sprite orientation', () => {
+  it('decodes Albi-Sani WebP pixels with a single vertical flip and keeps sprite height positive', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/characterLoader.ts'), 'utf8');
+    expect(source).toContain('texture.flipY = false');
+    expect(source).toContain('texture.wrapT = THREE.RepeatWrapping');
+    expect(source).toContain('texture.repeat.y = -1');
+    expect(source).toContain('texture.offset.y = 1');
+    expect(source).not.toContain("imageOrientation: id === 'albi-sani' ? 'flipY' : 'none'");
+    expect(source).toContain('sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1)');
+    expect(source).not.toContain('sprite.scale.y = -');
+  });
+
   it('counter-flips Albi-Sani artwork while preserving the shared root-facing convention', () => {
     expect(getArtworkFacingMultiplier('albi-sani')).toBe(-1);
     expect(getArtworkFacingMultiplier('giovanni')).toBe(1);
