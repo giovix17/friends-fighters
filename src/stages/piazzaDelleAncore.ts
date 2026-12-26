@@ -13,10 +13,10 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
  backgroundTexture.magFilter=THREE.LinearFilter;
  const backgroundPath='/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp';
  const backdropMaterial=new THREE.MeshBasicMaterial({map:backgroundTexture,toneMapped:false,depthWrite:false});
- const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(58,29),backdropMaterial);
+ const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(76,38),backdropMaterial);
  backdrop.name='piazza-delle-ancore-illustrated-background';
  // Place the photo in front of the blockout buildings, but behind the playable props and fighters.
- backdrop.position.set(0,8.2,-17);backdrop.renderOrder=-2;group.add(backdrop);
+ backdrop.position.set(0,7,-17);backdrop.renderOrder=-2;group.add(backdrop);
  const fallbackBuildings:THREE.Object3D[]=[];
  const photoModeHide:THREE.Object3D[]=[];
  const backgroundLoaded=new Promise<boolean>((resolve)=>{
