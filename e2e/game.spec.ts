@@ -25,10 +25,17 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
+ await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage','piazza-delle-ancore');
+ await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-background','/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  const albiSpriteResponses = await Promise.all(['idle','walk','run','punch','kick','special','hit','knockdown','victory'].map(pose => page.request.get(`/assets/sprites/albi-sani/${pose}.webp`)));
  expect(albiSpriteResponses.map(response => response.status())).toEqual([200,200,200,200,200,200,200,200,200]);
  expect(albiSpriteResponses.every(response => response.headers()['content-type']?.includes('image/webp'))).toBe(true);
+ const spritePipeline = await page.evaluate(() => {
+  const canvas = document.querySelector('#game-canvas');
+  return { stage: canvas?.getAttribute('data-active-stage'), background: canvas?.getAttribute('data-active-stage-background') };
+ });
+ expect(spritePipeline).toEqual({stage:'piazza-delle-ancore',background:'/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp'});
  for (const pose of ['idle','walk','run','punch','kick','special','hit','knockdown','victory']) {
   const alpha = await page.evaluate(async (path) => {
    const response = await fetch(path); const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
