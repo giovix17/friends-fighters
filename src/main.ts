@@ -335,6 +335,8 @@ const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
 const guardFill = document.querySelector<HTMLDivElement>('#player-guard')!;
 const guardText = document.querySelector<HTMLElement>('#player-guard-text')!;
+const cpuGuardFill = document.querySelector<HTMLDivElement>('#cpu-guard')!;
+const cpuGuardText = document.querySelector<HTMLElement>('#cpu-guard-text')!;
 const superFill = document.querySelector<HTMLDivElement>('#player-super')!;
 const superText = document.querySelector<HTMLElement>('#player-super-text')!;
 const comboStatus = document.querySelector<HTMLDivElement>('#combo-status')!;
@@ -416,6 +418,9 @@ function resetRound() {
   guardFill.style.width = `${player.guardMeter}%`;
   guardText.textContent = `DIFESA ${Math.round(player.guardMeter)}%`;
   guardFill.classList.toggle('critical', player.guardMeter < 25);
+  cpuGuardFill.style.width = `${cpu.guardMeter}%`;
+  cpuGuardText.textContent = `DIFESA ${Math.round(cpu.guardMeter)}%`;
+  cpuGuardFill.classList.toggle('critical', cpu.guardMeter < 25);
   superFill.style.width = `${playerSuperMeter}%`;
   superFill.classList.toggle('ready', playerSuperMeter >= 100);
   superText.textContent = playerSuperMeter >= 100 ? 'SUPER READY · PREMI L' : `SUPER ${Math.round(playerSuperMeter)}% · PUGNO +22 · CALCIO +34`;
