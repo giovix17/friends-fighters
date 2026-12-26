@@ -232,8 +232,9 @@ impactFlashTexture.colorSpace = THREE.SRGBColorSpace;
 const signatureEffects: Array<{ group: THREE.Group; life: number; duration: number; kind: 'chef' | 'belly' | 'pan' | 'impact' | 'ice' }> = [];
 let audioContext: AudioContext | null = null;
 
-function playImpact(kind: AttackKind) {
+function playImpact(kind: AttackKind, fighterId: CharacterId = selection.player) {
   if (muted) return;
+  gameAudio.play('hit', fighterId);
   try {
     audioContext ??= new AudioContext();
     if (audioContext.state === 'suspended') void audioContext.resume();
