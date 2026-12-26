@@ -169,7 +169,12 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
       // Fetch first: missing optional art must not emit browser console errors in CI or production.
       const response = await fetch(path);
       if (!response.ok || !response.headers.get('content-type')?.includes('image/')) continue;
-      const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
+      // The supplied Albi-Sani WebP frames are encoded upside down; normalize their pixels at decode time.
+      // This is a vertical image-orientation correction, independent of the horizontal combat-facing flip.
+      const bitmap = await createImageBitmap(await response.blob(), {
+        premultiplyAlpha: 'none',
+        imageOrientation: id === 'albi-sani' ? 'flipY' : 'none'
+      });
       const texture = new THREE.Texture(bitmap);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.premultiplyAlpha = false;

@@ -25,6 +25,10 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
+ // Albi-Sani's source WebP is vertically inverted; the loader must normalize it at decode time.
+ await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-orientation','flipY');
+ await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-pose','idle');
+ await expect(page.locator('#game-canvas')).not.toHaveAttribute('data-albi-sprite-pose','knockdown');
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  const albiSpriteResponses = await Promise.all(['idle','walk','run','punch','kick','special','hit','knockdown','victory'].map(pose => page.request.get(`/assets/sprites/albi-sani/${pose}.webp`)));
  expect(albiSpriteResponses.map(response => response.status())).toEqual([200,200,200,200,200,200,200,200,200]);

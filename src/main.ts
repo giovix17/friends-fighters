@@ -183,6 +183,7 @@ function playCharacterAnimation(name: CharacterId, clip: string) {
   if ((pose === 'idle' || pose === 'walk') && !['idle', 'walk'].includes(entry.currentPose) && elapsed < entry.lockUntil) return;
   if (entry.currentPose === pose) return;
   entry.currentPose = pose;
+  if (name === 'albi-sani') mount!.dataset.albiSpritePose = pose;
   entry.lockUntil = elapsed + (pose === 'special' ? 0.82 : pose === 'knockdown' || pose === 'victory' ? 99 : pose === 'hit' ? 0.34 : pose === 'punch' || pose === 'kick' ? 0.46 : 0);
   entry.setPose(pose);
 }
@@ -212,6 +213,10 @@ async function loadFinalCharacter(id: CharacterId, placeholder: THREE.Group): Pr
     loadedCharacters.push({ source: placeholder, model: asset.root, setCostume: asset.setCostume, setPose: asset.setPose, currentPose: 'idle', lockUntil: 0 });
     asset.setCostume(id === 'giovanni' ? 'chef' : 'classico');
     asset.setPose('idle');
+    if (id === 'albi-sani') {
+      mount!.dataset.albiSpriteOrientation = 'flipY';
+      mount!.dataset.albiSpritePose = 'idle';
+    }
     assetLoadResults[id] = { ok: true, message: '' };
     refreshAssetStatus();
   } catch (error) {
