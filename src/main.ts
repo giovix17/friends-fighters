@@ -12,6 +12,7 @@ import { initialSelection, selectFighter as updateSelection, selectStage as upda
 import { applyAttack, canHit, createComboState, getAttackProfile, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
+// Voice event assets are declared in public/assets/audio/giovanni/manifest.json.
 const gameAudio = createGameAudio();
 await RAPIER.init();
 const physicsWorld = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
