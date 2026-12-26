@@ -373,6 +373,7 @@ function attack(kind: AttackKind) {
     cpuVisual.body.rotation.z = -0.22 * player.facing;
     playerVisual.body.rotation.z = ['kick', 'grandpa_push'].includes(kind) ? -0.42 * player.facing : ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -0.3 * player.facing : -0.18 * player.facing;
     playImpact(kind);
+    if (['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind)) gameAudio.play('super', selection.player);
     spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
     if(kind==='special' && selection.player==='albi-sani')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'ice');else if(kind==='special')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'chef');if(kind==='pan_spin')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'pan');if(kind==='forced_impact'||kind==='campanian_punch')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'impact');if(kind==='chef_grab')spawnImpact((player.x+cpu.x)/2,1.35,0.25,'chef_grab');
   } else if (player.cooldown <= 0) {
@@ -525,7 +526,7 @@ window.addEventListener('keydown', (event) => {
   if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(key)) event.preventDefault();
   keys.add(key);
   if (event.repeat) return;
-  if (key === 's' || key === 'shift') player.guarding = true;
+  if (key === 's' || key === 'shift') { if (!player.guarding) gameAudio.play('guard', selection.player); player.guarding = true; }
   if (key === 'j') attack('punch');
   if (key === 'k') attack('kick');
   if (key === 'l') attack('special');
@@ -552,7 +553,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
     else if (key === 'i') attack('pan_spin');
     else if (key === 'o') attack('forced_impact');
     else if (key === 'w') jumpFighter(player);
-    else if (key === 's') player.guarding = true;
+    else if (key === 's') { if (!player.guarding) gameAudio.play('guard', selection.player); player.guarding = true; }
     else keys.add(key);
   });
   for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { keys.delete(key); if (key === 's') player.guarding = false; });
