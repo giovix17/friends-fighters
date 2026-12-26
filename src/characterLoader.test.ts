@@ -49,6 +49,14 @@ describe('2.5D fighter sprite pipeline', () => {
 
 
 describe('fighter sprite orientation', () => {
+  it('decodes Albi-Sani WebP pixels with a single vertical flip and keeps sprite height positive', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/characterLoader.ts'), 'utf8');
+    expect(source).toContain("imageOrientation: id === 'albi-sani' ? 'flipY' : 'none'");
+    expect(source).toContain('texture.flipY = false');
+    expect(source).toContain('sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1)');
+    expect(source).not.toContain('sprite.scale.y = -');
+  });
+
   it('counter-flips Albi-Sani artwork while preserving the shared root-facing convention', () => {
     expect(getArtworkFacingMultiplier('albi-sani')).toBe(-1);
     expect(getArtworkFacingMultiplier('giovanni')).toBe(1);
