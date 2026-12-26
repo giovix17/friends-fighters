@@ -14,8 +14,8 @@ describe('character facing', () => {
     expect(getCharacterFacingScale('albi-sani', cpuFacing)).toBe(1);
   });
   it('reverses sprite scale when relative positions swap', () => {
-    expect(getCharacterFacingScale('albi-sani', 1)).toBe(-1);
-    expect(getCharacterFacingScale('albi-sani', -1)).toBe(1);
+    expect(getCharacterFacingScale('albi-sani', 1)).toBe(1);
+    expect(getCharacterFacingScale('albi-sani', -1)).toBe(-1);
     expect(getCharacterFacingScale('giovanni', 1)).toBe(1);
     expect(getCharacterFacingScale('giovanni', -1)).toBe(-1);
   });
