@@ -52,7 +52,10 @@ describe('Piazza delle Ancore stage artwork', () => {
   it('loads the real WebP into the in-game backdrop and retains a procedural fallback', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/stages/piazzaDelleAncore.ts'), 'utf8');
     expect(source).toContain("/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp");
-    expect(source).toContain('new THREE.TextureLoader()');
+    expect(source).toContain('const image=new Image()');
+    expect(source).toContain('image.src=backgroundPath');
+    expect(source).toContain('image.onload=()=>');
+    expect(source).toContain('image.onerror=()=>');
     expect(source).toContain('backdropMaterial.map=texture');
     expect(source).toContain('resolve(true)');
     expect(source).toContain('resolve(false)');
