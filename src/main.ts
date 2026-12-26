@@ -477,8 +477,8 @@ async function loadStage(stageId:StageId){
  stageGroup=nextStage.group;scene.add(stageGroup);
  scene.background=new THREE.Color(definition.background);scene.fog=new THREE.Fog(definition.fog,18,38);
  const backgroundLoaded=nextStage.backgroundLoaded?await nextStage.backgroundLoaded:false;
- if(stageId==='piazza-delle-ancore'&&backgroundLoaded)mount!.dataset.activeStageBackground='/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp';
- else delete mount!.dataset.activeStageBackground;
+ if(stageId==='piazza-delle-ancore'&&backgroundLoaded){mount!.dataset.activeStageBackground='/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp';mount!.dataset.activeStageTextureApplied='true';}
+ else{delete mount!.dataset.activeStageBackground;delete mount!.dataset.activeStageTextureApplied;}
  mount!.dataset.activeStage=stageId;
  const label=document.querySelector<HTMLElement>('.arena-label');
  if(label)label.innerHTML='STAGE 01 <b>'+definition.name.toUpperCase()+'</b>';
