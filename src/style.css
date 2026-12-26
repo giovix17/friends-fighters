@@ -139,7 +139,7 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .arcade-actions .arcade-secondary:disabled{opacity:1;border:1px dashed #596578;color:#9da8b8;background:#161c27;cursor:default}
 .arcade-actions .arcade-secondary:disabled small{display:inline;margin-left:10px;color:#ffc45e;letter-spacing:1px}
 .arcade-panel:has(.arcade-logo){width:min(920px,100%);min-height:420px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-left:clamp(28px,7vw,92px);border-color:#f6dcb0;background:linear-gradient(90deg,#090d16f5 0%,#111827df 52%,#10172288 100%);position:relative;overflow:hidden}
-.arcade-panel:has(.arcade-logo)::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(90deg,transparent 35%,#0a0e17aa 100%),url('/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp') center/cover;opacity:.27;animation:arena-drift 18s ease-in-out infinite alternate}
+.arcade-panel:has(.arcade-logo)::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 70% 45%,#6da4b422,transparent 48%),linear-gradient(90deg,transparent,#0a0e17aa);opacity:.55;animation:arena-drift 18s ease-in-out infinite alternate}
 .arcade-panel:has(.arcade-logo)>*{position:relative;z-index:1}
 @keyframes arena-drift{from{transform:scale(1)}to{transform:scale(1.08) translateX(-1.5%)}}
 .arcade-panel:has(.arcade-grid){width:min(940px,100%)}
@@ -239,3 +239,8 @@ button:disabled{opacity:.48;cursor:not-allowed}
  .hud{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){.arcade-panel:has(.arcade-logo)::after,.vs-panel::after{animation:none}.arcade-primary,.arcade-skip,.arcade-choice{transition:none}}
+
+.arcade-flow:has(.arcade-logo){background:linear-gradient(90deg,rgba(5,7,12,.76),rgba(8,11,18,.42));backdrop-filter:blur(3px)}
+.cpu-guard-track{margin-top:6px}
+.cpu-status .guard-label{text-align:left}
+@media(max-width:720px){.cpu-guard-track{margin-top:4px}.cpu-status .guard-label{text-align:left}}
