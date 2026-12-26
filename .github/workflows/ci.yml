@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, feature/roster-stage-selection, feature/arcade-flow-vs, feature/cloudflare-asset-prep, feature/albi-sani-piazza-ancore, feature/albi-sani-sprite-integration, feature/piazza-ancore-real-bg]
+    branches: [main, feature/roster-stage-selection, feature/arcade-flow-vs, feature/cloudflare-asset-prep, feature/albi-sani-piazza-ancore, feature/albi-sani-sprite-integration, feature/piazza-ancore-real-bg, feat/arcade-art-polish]
   pull_request:
     branches: [main, feature/roster-stage-selection, feature/arcade-flow-vs, feature/cloudflare-asset-prep, feature/piazza-ancore-real-bg]
   workflow_dispatch:
