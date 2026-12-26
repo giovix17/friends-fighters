@@ -1,8 +1,15 @@
 export type VoiceEvent = 'intro' | 'hit' | 'guard' | 'super' | 'ko';
 
 const STORAGE_KEY = 'friends-fighters:muted';
-// Keep empty until the reviewed MP3 binaries are copied into public/assets/audio/giovanni.
-const AVAILABLE_VOICE_EVENTS: VoiceEvent[] = [];
+/** Single source of truth for event → reviewed source clip → public runtime asset. */
+export const VOICE_ASSET_MAP: Readonly<Record<VoiceEvent, { path: string; sourceClip: string }>> = {
+  intro: { path: 'intro.mp3', sourceClip: 'p1_07_punchline_finale.mp3' },
+  hit: { path: 'hit.mp3', sourceClip: 'p2_05_sbottata_1.mp3' },
+  guard: { path: 'guard.mp3', sourceClip: 'p2_06_sbottata_2.mp3' },
+  super: { path: 'super.mp3', sourceClip: 'p2_07_chiusura_netta.mp3' },
+  ko: { path: 'ko.mp3', sourceClip: 'p1_06_chiusura_forte.mp3' }
+};
+export const AVAILABLE_VOICE_EVENTS: readonly VoiceEvent[] = Object.keys(VOICE_ASSET_MAP) as VoiceEvent[];
 
 export interface GameAudio {
   isMuted(): boolean;
@@ -71,7 +78,7 @@ export function createGameAudio(basePath = '/assets/audio/giovanni'): GameAudio 
       playFallback(event, fighterId);
       return;
     }
-    const audio = new Audio(`${basePath}/${event}.mp3`);
+    const audio = new Audio(`${basePath}/${VOICE_ASSET_MAP[event].path}`);
     audio.preload = 'none';
     // Albi-Sani shares Giovanni's recordings with a subtle playback-rate variation.
     audio.playbackRate = fighterId === 'albi-sani' ? 1.045 : 1;
