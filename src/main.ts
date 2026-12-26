@@ -656,6 +656,8 @@ function animate() {
     cpuVisual.legs[0].rotation.x = distance > 1.6 ? walk * 0.7 : 0;
     cpuVisual.legs[1].rotation.x = distance > 1.6 ? -walk * 0.7 : 0;
     if (remaining <= 0 || player.health <= 0 || cpu.health <= 0) {
+      if (player.health <= 0) gameAudio.play('ko', selection.player);
+      else if (cpu.health <= 0) gameAudio.play('ko', selection.cpu);
       ended = true;
       const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? getFighter(selection.player).name.toUpperCase()+' VINCE!' : getFighter(selection.cpu).name.toUpperCase()+' VINCE!';
       if (player.health > cpu.health) playerRounds++;
