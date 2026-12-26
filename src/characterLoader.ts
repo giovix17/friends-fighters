@@ -169,13 +169,16 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
       // Fetch first: missing optional art must not emit browser console errors in CI or production.
       const response = await fetch(path);
       if (!response.ok || !response.headers.get('content-type')?.includes('image/')) continue;
-      const bitmap = await createImageBitmap(await response.blob(), {
-        premultiplyAlpha: 'none',
-        // ImageBitmap pixels are already oriented here; WebGL cannot apply Texture.flipY to ImageBitmap sources.
-        imageOrientation: id === 'albi-sani' ? 'flipY' : 'none'
-      });
+      const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
       const texture = new THREE.Texture(bitmap);
-      texture.flipY = false; // Do not let the renderer apply a second (ignored for ImageBitmap) vertical transform.
+      // Flip in the UV matrix, not in createImageBitmap: browser ImageBitmap orientation options
+      // vary across engines, while a negative repeat is deterministic in WebGL for ImageBitmap sources.
+      texture.flipY = false;
+      if (id === 'albi-sani') {
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.y = -1;
+        texture.offset.y = 1;
+      }
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.premultiplyAlpha = false;
       texture.magFilter = THREE.LinearFilter;
