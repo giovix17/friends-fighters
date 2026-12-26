@@ -9,3 +9,8 @@ export function getArtworkFacingMultiplier(id: CharacterId): 1 | -1 {
 export function getRootFacingScale(facing: number): 1 | -1 {
   return facing >= 0 ? 1 : -1;
 }
+
+/** Combines world direction with the authored orientation of each character's sprite. */
+export function getCharacterFacingScale(id: CharacterId, facing: number): 1 | -1 {
+  return (getRootFacingScale(facing) * getArtworkFacingMultiplier(id)) as 1 | -1;
+}
