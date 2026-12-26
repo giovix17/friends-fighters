@@ -1,4 +1,4 @@
-export type VoiceEvent = 'intro' | 'hit' | 'ko';
+export type VoiceEvent = 'intro' | 'hit' | 'guard' | 'super' | 'ko';
 
 const STORAGE_KEY = 'friends-fighters:muted';
 
@@ -36,21 +36,52 @@ export function createGameAudio(basePath = '/assets/audio/giovanni'): GameAudio 
     try {
       context ??= new AudioContext();
       if (context.state === 'suspended') await context.resume();
-    } catch { /* HTMLAudio fallback remains available. */ }
+    } catch { /* The HTMLAudio path can still work without Web Audio. */ }
+  }
+
+  function playFallback(event: VoiceEvent, fighterId: string): void {
+    if (muted || !unlocked) return;
+    try {
+      context ??= new AudioContext();
+      if (context.state === 'suspended') void context.resume();
+      const now = context.currentTime;
+      const base = event === 'hit' ? 150 : event === 'guard' ? 235 : event === 'super' ? 390 : event === 'ko' ? 105 : 310;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = event === 'super' ? 'sawtooth' : 'triangle';
+      const pitch = fighterId === 'albi-sani' ? 1.045 : 1;
+      oscillator.frequency.setValueAtTime(base * pitch, now);
+      if (event === 'super') oscillator.frequency.exponentialRampToValueAtTime(760 * pitch, now + 0.22);
+      if (event === 'ko') oscillator.frequency.exponentialRampToValueAtTime(58, now + 0.34);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (event === 'intro' || event === 'super' ? 0.42 : 0.16));
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(now);
+      oscillator.stop(now + (event === 'intro' || event === 'super' ? 0.44 : 0.18));
+    } catch { /* Audio is optional; missing assets must never break combat. */ }
   }
 
   function play(event: VoiceEvent, fighterId: string): void {
     if (muted || !unlocked) return;
     const audio = new Audio(`${basePath}/${event}.mp3`);
     audio.preload = 'none';
-    // Albi-Sani shares Giovanni's recordings; a subtle playback-rate change gives
-    // him a cooler, slightly brighter character without creating duplicate assets.
+    // Albi-Sani shares Giovanni's recordings with a subtle playback-rate variation.
     audio.playbackRate = fighterId === 'albi-sani' ? 1.045 : 1;
     active.add(audio);
+    let fallbackPlayed = false;
     const cleanup = () => active.delete(audio);
+    const fallback = () => {
+      cleanup();
+      if (!fallbackPlayed) {
+        fallbackPlayed = true;
+        playFallback(event, fighterId);
+      }
+    };
     audio.addEventListener('ended', cleanup, { once: true });
-    audio.addEventListener('error', cleanup, { once: true });
-    void audio.play().catch(cleanup);
+    audio.addEventListener('error', fallback, { once: true });
+    void audio.play().catch(fallback);
   }
 
   return {
