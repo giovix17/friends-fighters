@@ -38,7 +38,7 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
    backgroundTexture.dispose();
    fallbackBuildings.forEach((object)=>object.visible=false);
    photoModeHide.forEach((object)=>{object.visible=false;});
-   sea.visible=true; shoreline.visible=true;
+   sea.visible=false; shoreline.visible=true;
    resolve(true);
   };
   image.onerror=()=>{
