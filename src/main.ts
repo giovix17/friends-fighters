@@ -108,7 +108,7 @@ for (let x = -5; x <= 5; x += 5) {
 
  return {group,stoveSmoke,smokeTexture};
 }
-type StageRuntime = { group: THREE.Group; stoveSmoke: Array<{sprite: THREE.Sprite; originX: number; phase: number}>; smokeTexture: THREE.Texture; animate?: (timeSeconds: number) => void };
+type StageRuntime = { group: THREE.Group; stoveSmoke: Array<{sprite: THREE.Sprite; originX: number; phase: number}>; smokeTexture: THREE.Texture; backgroundLoaded?: Promise<boolean>; animate?: (timeSeconds: number) => void };
 let stageRuntime: StageRuntime=buildLaCucinaStage();
 let stoveSmoke=stageRuntime.stoveSmoke;
 scene.add(stageRuntime.group);
@@ -476,6 +476,10 @@ async function loadStage(stageId:StageId){
  stageRuntime.smokeTexture.dispose();stageRuntime=nextStage;stoveSmoke=nextStage.stoveSmoke;
  stageGroup=nextStage.group;scene.add(stageGroup);
  scene.background=new THREE.Color(definition.background);scene.fog=new THREE.Fog(definition.fog,18,38);
+ const backgroundLoaded=nextStage.backgroundLoaded?await nextStage.backgroundLoaded:false;
+ if(stageId==='piazza-delle-ancore'&&backgroundLoaded)mount!.dataset.activeStageBackground='/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp';
+ else delete mount!.dataset.activeStageBackground;
+ mount!.dataset.activeStage=stageId;
  const label=document.querySelector<HTMLElement>('.arena-label');
  if(label)label.innerHTML='STAGE 01 <b>'+definition.name.toUpperCase()+'</b>';
  selection=updateStage(selection,stageId);
