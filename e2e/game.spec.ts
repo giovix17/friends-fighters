@@ -28,6 +28,9 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage','piazza-delle-ancore');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-background','/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-texture-applied','true');
+ // The stage loader resolves after the WebP decode and texture assignment; wait for two
+ // animation frames so the renderer has presented the updated backdrop before capture.
+ await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-player-fighter','albi-sani');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-cpu-fighter','giovanni');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-orientation','uv-repeat-y-negative');
