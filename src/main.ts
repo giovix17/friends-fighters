@@ -417,10 +417,10 @@ function resetRound() {
   updateHealth('#cpu-health', '#cpu-health-text', cpu);
   guardFill.style.width = `${player.guardMeter}%`;
   guardText.textContent = `DIFESA ${Math.round(player.guardMeter)}%`;
-  guardFill.classList.toggle('critical', player.guardMeter < 25);
+  guardFill.classList.toggle('critical', player.guardMeter < 30);
   cpuGuardFill.style.width = `${cpu.guardMeter}%`;
   cpuGuardText.textContent = `DIFESA ${Math.round(cpu.guardMeter)}%`;
-  cpuGuardFill.classList.toggle('critical', cpu.guardMeter < 25);
+  cpuGuardFill.classList.toggle('critical', cpu.guardMeter < 30);
   superFill.style.width = `${playerSuperMeter}%`;
   superFill.classList.toggle('ready', playerSuperMeter >= 100);
   superText.textContent = playerSuperMeter >= 100 ? 'SUPER READY · PREMI L' : `SUPER ${Math.round(playerSuperMeter)}% · PUGNO +22 · CALCIO +34`;
@@ -486,7 +486,12 @@ document.querySelector<HTMLSelectElement>('#stage-select')?.addEventListener('ch
 const arcadeRoot=document.querySelector<HTMLElement>('#arcade-flow')!;
 let flow:UiFlowState=initialUiFlow;let chosenPlayer:CharacterId='giovanni',chosenCpu:CharacterId='big-antonio';let chosenStage:StageId='la-cucina';let vsTimer:number|undefined;let vsDeadline=0;
 function sendFlow(event:UiFlowEvent){flow=transitionUiFlow(flow,event);renderFlow();}
-function card(id:string,name:string,sub:string,disabled:boolean,selected:boolean,img?:string){return '<button class="arcade-choice'+(selected?' selected':'')+'" data-choice="'+id+'" '+(disabled?'disabled':'')+'>'+(img?'<img src="'+img+'" alt="">':'')+'<b>'+name+'</b><small>'+(disabled?'PROSSIMAMENTE':sub)+'</small></button>';}
+function card(id:string,name:string,sub:string,disabled:boolean,selected:boolean,img?:string){
+ const isPlayer=chosenPlayer===id,isCpu=chosenCpu===id;
+ const roles=(isPlayer&&isCpu?'<span class="role-badge dual"><i>P1</i><i>CPU</i></span>':isPlayer?'<span class="role-badge p1">P1</span>':isCpu?'<span class="role-badge cpu">CPU</span>':'');
+ const portrait=img?'<img src="'+img+'" alt="" loading="lazy">':'<span class="portrait-placeholder">'+name.slice(0,2).toUpperCase()+'</span>';
+ return '<button class="arcade-choice'+(selected?' selected':'')+(disabled?' locked':'')+'" data-choice="'+id+'" '+(disabled?'disabled':'')+'>'+roles+portrait+'<span class="choice-caption"><b>'+name+'</b><small>'+(disabled?'PRESTO':sub)+'</small></span></button>';
+}
 function renderFlow(){
  arcadeRoot.innerHTML='';arcadeRoot.hidden=flow.screen==='fight';if(flow.screen==='fight'){fightActive=true;return;}fightActive=false;keys.clear();
  const p=document.createElement('div');p.className='arcade-panel';
