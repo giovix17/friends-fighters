@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-export interface PiazzaStageRuntime { group: THREE.Group; stoveSmoke: []; smokeTexture: THREE.Texture; bounds: Readonly<{minX:number;maxX:number;minZ:number;maxZ:number}>; animate(timeSeconds:number):void; }
+export interface PiazzaStageRuntime { group: THREE.Group; stoveSmoke: []; smokeTexture: THREE.Texture; bounds: Readonly<{minX:number;maxX:number;minZ:number;maxZ:number}>; backgroundLoaded: Promise<boolean>; animate(timeSeconds:number):void; }
 export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
  const group=new THREE.Group();group.name='arena-stage-piazza-delle-ancore';
  const mat=(color:string,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
@@ -16,28 +16,36 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
  const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(38,19),backdropMaterial);
  backdrop.name='piazza-delle-ancore-illustrated-background';
  // Place the photo in front of the blockout buildings, but behind the playable props and fighters.
- backdrop.position.set(0,7.4,-6.4);backdrop.renderOrder=-2;group.add(backdrop);
+ backdrop.position.set(0,7.4,-12.5);backdrop.renderOrder=-2;group.add(backdrop);
  const fallbackBuildings:THREE.Object3D[]=[];
  const backgroundLoaded=new Promise<boolean>((resolve)=>{
-  const loader=new THREE.TextureLoader();
-  loader.load(backgroundPath,(texture)=>{
+  // Use the browser's native image decoder directly; TextureLoader requires document and
+  // would throw in the Node/Vitest environment before its error callback can run.
+  if (typeof Image === 'undefined') { resolve(false); return; }
+  const image=new Image();
+  image.decoding='async';
+  image.onload=()=>{
+   const texture=new THREE.Texture(image);
    texture.colorSpace=THREE.SRGBColorSpace;
    texture.minFilter=THREE.LinearMipmapLinearFilter;
    texture.magFilter=THREE.LinearFilter;
    texture.generateMipmaps=true;
    texture.needsUpdate=true;
    backdropMaterial.map=texture;
+   backdropMaterial.color.set('#ffffff');
    backdropMaterial.needsUpdate=true;
    backgroundTexture.dispose();
    fallbackBuildings.forEach((object)=>object.visible=false);
    resolve(true);
-  },undefined,()=>{
+  };
+  image.onerror=()=>{
    // Keep the procedural blockout buildings visible if the optional photo is unavailable.
    backdropMaterial.map=null;
    backdropMaterial.color.set('#87b7ce');
    backdropMaterial.needsUpdate=true;
    resolve(false);
-  });
+  };
+  image.src=backgroundPath;
  });
  // The WebP is 1774×887 (2:1); the 38×19 backdrop preserves that ratio without stretching.
  // Keep the sea horizontal and behind the playable floor instead of layering a second vertical card over the artwork.
