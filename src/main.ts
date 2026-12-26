@@ -639,8 +639,6 @@ function animate() {
     (playerVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(player.z * 0.06, 0.2);
     (cpuVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(cpu.z * 0.06, 0.2);
     // Re-evaluate both directions every frame so idle, movement, attacks and knockdown never retain stale facing.
-    player.facing = cpu.x >= player.x ? 1 : -1;
-    cpu.facing = player.x >= cpu.x ? 1 : -1;
     playerVisual.root.scale.x = getRootFacingScale(player.facing);
     cpuVisual.root.scale.x = getRootFacingScale(cpu.facing);
     playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getSpriteAssetCandidates, SPRITE_POSES, type CharacterId } from './characterLoader';
-import { getArtworkFacingMultiplier, getRootFacingScale } from './spriteOrientation';
+import { getArtworkFacingMultiplier, getRootFacingScale, getCharacterFacingScale } from './spriteOrientation';
 
 describe('2.5D fighter sprite pipeline', () => {
   it('defines the complete arcade pose set for both fighters', () => {
@@ -59,7 +59,12 @@ describe('Piazza delle Ancore stage artwork', () => {
     expect(source).toContain('backdropMaterial.map=texture');
     expect(source).toContain('resolve(true)');
     expect(source).toContain('resolve(false)');
-    expect(source).toContain("backdrop.position.set(0,7.4,-12.5)");
+    expect(source).toContain("backdrop.position.set(0,4.5,-17)");
+    expect(source).toContain("new THREE.PlaneGeometry(76,38)");
+    expect(source).toContain("photoModeHide.forEach((object)=>{object.visible=false;})");
+    expect(source).toContain("sea.visible=false; shoreline.visible=true;");
+    expect(source).toContain("piazza-animated-shoreline");
+    expect(source).toContain("shoreline.position.y=.018+Math.sin(t*1.8)*.008");
   });
 });
 
@@ -81,5 +86,9 @@ describe('fighter sprite orientation', () => {
     expect(getArtworkFacingMultiplier('big-antonio')).toBe(1);
     expect(getRootFacingScale(1)).toBe(1);
     expect(getRootFacingScale(-1)).toBe(-1);
+    for (const id of ['giovanni', 'big-antonio', 'albi-sani'] as CharacterId[]) {
+      expect(getCharacterFacingScale(id, 1)).toBe(1);
+      expect(getCharacterFacingScale(id, -1)).toBe(-1);
+    }
   });
 });
