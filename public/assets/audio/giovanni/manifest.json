@@ -1,0 +1,62 @@
+{
+  "pack": "giovanni-core-ready",
+  "format": "MP3 mono 24 kHz 80 kbps",
+  "note": "Timestamp e candidati forniti dall'utente. Trascrizioni e qualità acustica non verificate tramite ascolto.",
+  "files": [
+    {
+      "id": "intro",
+      "path": "intro.mp3",
+      "source": "part1",
+      "sourceClip": "p1_07_punchline_finale.mp3",
+      "startSec": 134.95,
+      "endSec": 137.81,
+      "category": "intro",
+      "transcript": "approx: punchline finale; da verificare",
+      "nsfw": true
+    },
+    {
+      "id": "hit",
+      "path": "hit.mp3",
+      "source": "part2",
+      "sourceClip": "p2_05_sbottata_1.mp3",
+      "startSec": 43.1,
+      "endSec": 44.05,
+      "category": "hit",
+      "transcript": "approx: sbottata breve; da verificare",
+      "nsfw": false
+    },
+    {
+      "id": "guard",
+      "path": "guard.mp3",
+      "source": "part2",
+      "sourceClip": "p2_06_sbottata_2.mp3",
+      "startSec": 55.25,
+      "endSec": 56.35,
+      "category": "guard",
+      "transcript": "approx: sbottata breve; da verificare",
+      "nsfw": false
+    },
+    {
+      "id": "super",
+      "path": "super.mp3",
+      "source": "part2",
+      "sourceClip": "p2_07_chiusura_netta.mp3",
+      "startSec": 121.2,
+      "endSec": 122.6,
+      "category": "super",
+      "transcript": "approx: chiusura netta; da verificare",
+      "nsfw": false
+    },
+    {
+      "id": "ko",
+      "path": "ko.mp3",
+      "source": "part1",
+      "sourceClip": "p1_06_chiusura_forte.mp3",
+      "startSec": 110,
+      "endSec": 111.7,
+      "category": "ko",
+      "transcript": "approx: chiusura forte; da verificare",
+      "nsfw": false
+    }
+  ]
+}

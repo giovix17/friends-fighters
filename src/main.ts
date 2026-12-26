@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createGameAudio } from './audio';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { loadCharacter, type SpritePose } from './characterLoader';
 import { getRootFacingScale } from './spriteOrientation';
@@ -11,6 +12,8 @@ import { initialSelection, selectFighter as updateSelection, selectStage as upda
 import { applyAttack, canHit, createComboState, getAttackProfile, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 
+// Voice event assets are declared in public/assets/audio/giovanni/manifest.json.
+const gameAudio = createGameAudio();
 await RAPIER.init();
 const physicsWorld = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(15, 0.1, 11).setTranslation(0, -0.1, 0));
@@ -230,8 +233,9 @@ impactFlashTexture.colorSpace = THREE.SRGBColorSpace;
 const signatureEffects: Array<{ group: THREE.Group; life: number; duration: number; kind: 'chef' | 'belly' | 'pan' | 'impact' | 'ice' }> = [];
 let audioContext: AudioContext | null = null;
 
-function playImpact(kind: AttackKind) {
+function playImpact(kind: AttackKind, fighterId: CharacterId = selection.player) {
   if (muted) return;
+  gameAudio.play('hit', fighterId);
   try {
     audioContext ??= new AudioContext();
     if (audioContext.state === 'suspended') void audioContext.resume();
@@ -286,7 +290,7 @@ let elapsed = 0;
 let remaining = 60;
 let ended = false;
 let paused = false;
-let muted = false;
+let muted = gameAudio.isMuted();
 let matchFinished = false;
 let roundNumber = 1;
 let playerRounds = 0;
@@ -370,6 +374,7 @@ function attack(kind: AttackKind) {
     cpuVisual.body.rotation.z = -0.22 * player.facing;
     playerVisual.body.rotation.z = ['kick', 'grandpa_push'].includes(kind) ? -0.42 * player.facing : ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -0.3 * player.facing : -0.18 * player.facing;
     playImpact(kind);
+    if (['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind)) gameAudio.play('super', selection.player);
     spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
     if(kind==='special' && selection.player==='albi-sani')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'ice');else if(kind==='special')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'chef');if(kind==='pan_spin')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'pan');if(kind==='forced_impact'||kind==='campanian_punch')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'impact');if(kind==='chef_grab')spawnImpact((player.x+cpu.x)/2,1.35,0.25,'chef_grab');
   } else if (player.cooldown <= 0) {
@@ -482,7 +487,7 @@ function renderFlow(){
  if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions"><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" disabled>MULTIPLAYER <small>IN ARRIVO</small></button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 PLAYER · VS CPU · BEST OF THREE</p>';
  else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>PLAYER VS CPU</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">FACILE / NORMALE / DIFFICILE</button></p>';
  else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?(f.id==='albi-sani'?'/assets/sprites/albi-sani/idle.webp':f.spritePath+'/idle.svg'):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
- else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.id==='piazza-delle-ancore'?'LUNGOMARE · TRAMONTO':'ARENA · INTERNO',!s.available,chosenStage===s.id,s.id==='piazza-delle-ancore'?'/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp':undefined)).join('')+'</div>';
+ else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.id==='piazza-delle-ancore'?'LUNGOMARE · TRAMONTO':'ARENA · INTERNO',!s.available,chosenStage===s.id,s.id==='piazza-delle-ancore'?'/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp':'/assets/stages/la-cucina/preview.svg')).join('')+'</div>';
  else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+(a.id==='albi-sani'?'<img src="/assets/sprites/albi-sani/idle.webp" alt="'+a.name+'">':'<img src="'+a.spritePath+'/idle.svg" alt="'+a.name+'">')+'<b>'+a.name.toUpperCase()+'</b><small>PLAYER</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+(b.id==='albi-sani'?'<img src="/assets/sprites/albi-sani/idle.webp" alt="'+b.name+'">':'<img src="'+b.spritePath+'/idle.svg" alt="'+b.name+'">')+'<b>'+b.name.toUpperCase()+'</b><small>CPU</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
  else if(flow.screen==='result')p.innerHTML='<p class="arcade-eyebrow">MATCH TERMINATO</p><h2>RIVINCITA?</h2><button class="arcade-primary wide" data-action="rematch">REMATCH</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>';
  else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note">Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L<br>Mosse U / I / O · Pausa P</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
@@ -499,7 +504,7 @@ async function action(a:string){
  else if(a==='rematch')sendFlow({type:'REMATCH'});else if(a==='difficulty'){setDifficulty(cpuDifficulty==='easy'?'normal':cpuDifficulty==='normal'?'hard':'easy');renderFlow();}
 }
 function countVs(){clearTimeout(vsTimer);vsDeadline=performance.now()+2000;const tick=()=>{const left=Math.max(0,(vsDeadline-performance.now())/1000);const n=document.querySelector<HTMLElement>('#vs-count');if(n)n.textContent=left.toFixed(1);if(left<=0)void beginFight();else vsTimer=window.setTimeout(tick,50);};tick();}
-async function beginFight(){if(flow.screen!=='vs-screen')return;clearTimeout(vsTimer);fightActive=false;await loadStage(flow.stage);await chooseFighter(flow.player,'player');await chooseFighter(flow.cpu,'cpu');selection=updateStage(updateSelection(updateSelection(selection,'player',flow.player),'cpu',flow.cpu),flow.stage);resetMatch();sendFlow({type:'SKIP_VS'});}
+async function beginFight(){if(flow.screen!=='vs-screen')return;clearTimeout(vsTimer);fightActive=false;await gameAudio.unlock();gameAudio.play('intro', flow.player);await loadStage(flow.stage);await chooseFighter(flow.player,'player');await chooseFighter(flow.cpu,'cpu');selection=updateStage(updateSelection(updateSelection(selection,'player',flow.player),'cpu',flow.cpu),flow.stage);resetMatch();sendFlow({type:'SKIP_VS'});}
 window.addEventListener('keydown',e=>{if(flow.screen==='vs-screen'&&(e.key===' '||e.key==='Enter'||e.key==='Escape')){e.preventDefault();void beginFight();}});
 renderFlow();
 
@@ -522,7 +527,7 @@ window.addEventListener('keydown', (event) => {
   if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(key)) event.preventDefault();
   keys.add(key);
   if (event.repeat) return;
-  if (key === 's' || key === 'shift') player.guarding = true;
+  if (key === 's' || key === 'shift') { if (!player.guarding) gameAudio.play('guard', selection.player); player.guarding = true; }
   if (key === 'j') attack('punch');
   if (key === 'k') attack('kick');
   if (key === 'l') attack('special');
@@ -549,7 +554,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
     else if (key === 'i') attack('pan_spin');
     else if (key === 'o') attack('forced_impact');
     else if (key === 'w') jumpFighter(player);
-    else if (key === 's') player.guarding = true;
+    else if (key === 's') { if (!player.guarding) gameAudio.play('guard', selection.player); player.guarding = true; }
     else keys.add(key);
   });
   for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { keys.delete(key); if (key === 's') player.guarding = false; });
@@ -614,7 +619,7 @@ function animate() {
             playCharacterAnimation(selection.player, 'Hit');
             playerVisual.body.rotation.z = 0.2 * cpu.facing;
             playerVisual.arms[0].rotation.x=-0.45;cameraShake=cpuMove==='belly_burst'?0.42:cpuMove==='campanian_punch'?0.27:0.2;if(['belly_burst','campanian_punch'].includes(cpuMove))hitstopRemaining=Math.max(hitstopRemaining,cpuMove==='belly_burst'?0.068:0.052);if(cpuMove==='belly_burst')cameraZoom=2.8;
-            playImpact(cpuMove); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
+            playImpact(cpuMove, selection.cpu); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
             if (cpuMove === 'belly_burst') spawnSignatureEffect(cpu.x + cpu.facing * 1.1, -0.15, 'belly');
           } else {
             // A whiff still has recovery, so jumping away cannot bait an endless attack loop.
@@ -638,7 +643,9 @@ function animate() {
     cpuVisual.shadow.scale.setScalar(1 - Math.min(cpu.z * 0.08, 0.42));
     (playerVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(player.z * 0.06, 0.2);
     (cpuVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(cpu.z * 0.06, 0.2);
-    // Re-evaluate both directions every frame so idle, movement, attacks and knockdown never retain stale facing.
+    // Keep combat direction and rendered sprite direction synchronized for both slots.
+    player.facing = cpu.x >= player.x ? 1 : -1;
+    cpu.facing = player.x >= cpu.x ? 1 : -1;
     playerVisual.root.scale.x = getRootFacingScale(player.facing);
     cpuVisual.root.scale.x = getRootFacingScale(cpu.facing);
     playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);
@@ -654,6 +661,8 @@ function animate() {
     cpuVisual.legs[0].rotation.x = distance > 1.6 ? walk * 0.7 : 0;
     cpuVisual.legs[1].rotation.x = distance > 1.6 ? -walk * 0.7 : 0;
     if (remaining <= 0 || player.health <= 0 || cpu.health <= 0) {
+      if (player.health <= 0) gameAudio.play('ko', selection.player);
+      else if (cpu.health <= 0) gameAudio.play('ko', selection.cpu);
       ended = true;
       const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? getFighter(selection.player).name.toUpperCase()+' VINCE!' : getFighter(selection.cpu).name.toUpperCase()+' VINCE!';
       if (player.health > cpu.health) playerRounds++;
@@ -741,7 +750,7 @@ function animate() {
   cameraShake = Math.max(0, cameraShake - delta * 1.8);
   camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta) + Math.sin(elapsed * 83) * cameraShake;
   camera.position.y = 4.2 + Math.cos(elapsed * 71) * cameraShake * 0.32;
-  cameraZoom=THREE.MathUtils.damp(cameraZoom,0,4.5,frameDelta);const cameraFighterDistance=Math.abs(cpu.x-player.x);const distanceFov=THREE.MathUtils.clamp((cameraFighterDistance-3.2)*1.4,0,4);camera.fov=THREE.MathUtils.damp(camera.fov,36+distanceFov-cameraZoom,5,frameDelta);camera.updateProjectionMatrix();camera.position.x=THREE.MathUtils.clamp(camera.position.x,-4.2,4.2);camera.lookAt(THREE.MathUtils.clamp(targetX*0.12,-3.6,3.6),1.48,0);
+  cameraZoom=THREE.MathUtils.damp(cameraZoom,0,4.5,frameDelta);const cameraFighterDistance=Math.abs(cpu.x-player.x);const distanceFov=THREE.MathUtils.clamp((cameraFighterDistance-3.2)*1.4,0,4);const stageFov=selection.stage==='piazza-delle-ancore'?43:36;camera.fov=THREE.MathUtils.damp(camera.fov,stageFov+distanceFov-cameraZoom,5,frameDelta);camera.updateProjectionMatrix();camera.position.x=THREE.MathUtils.clamp(camera.position.x,-4.2,4.2);camera.lookAt(THREE.MathUtils.clamp(targetX*0.12,-3.6,3.6),1.48,0);
   if (!paused) {
     playerPhysicsBody.setNextKinematicTranslation({ x: player.x, y: 1.45 + player.z, z: 0.45 });
     cpuPhysicsBody.setNextKinematicTranslation({ x: cpu.x, y: 1.45 + cpu.z, z: -0.15 });
