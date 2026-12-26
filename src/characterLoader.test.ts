@@ -59,8 +59,8 @@ describe('Piazza delle Ancore stage artwork', () => {
     expect(source).toContain('backdropMaterial.map=texture');
     expect(source).toContain('resolve(true)');
     expect(source).toContain('resolve(false)');
-    expect(source).toContain("backdrop.position.set(0,8.2,-17)");
-    expect(source).toContain("new THREE.PlaneGeometry(58,29)");
+    expect(source).toContain("backdrop.position.set(0,7,-17)");
+    expect(source).toContain("new THREE.PlaneGeometry(76,38)");
     expect(source).toContain("photoModeHide.forEach((object)=>{object.visible=false;})");
     expect(source).toContain("sea.visible=false; shoreline.visible=true;");
     expect(source).toContain("piazza-animated-shoreline");
