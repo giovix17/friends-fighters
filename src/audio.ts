@@ -1,6 +1,8 @@
 export type VoiceEvent = 'intro' | 'hit' | 'guard' | 'super' | 'ko';
 
 const STORAGE_KEY = 'friends-fighters:muted';
+// Keep empty until the reviewed MP3 binaries are copied into public/assets/audio/giovanni.
+const AVAILABLE_VOICE_EVENTS: VoiceEvent[] = [];
 
 export interface GameAudio {
   isMuted(): boolean;
@@ -65,6 +67,10 @@ export function createGameAudio(basePath = '/assets/audio/giovanni'): GameAudio 
 
   function play(event: VoiceEvent, fighterId: string): void {
     if (muted || !unlocked) return;
+    if (!AVAILABLE_VOICE_EVENTS.includes(event)) {
+      playFallback(event, fighterId);
+      return;
+    }
     const audio = new Audio(`${basePath}/${event}.mp3`);
     audio.preload = 'none';
     // Albi-Sani shares Giovanni's recordings with a subtle playback-rate variation.
