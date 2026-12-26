@@ -1,0 +1,57 @@
+{
+  "pack": "giovanni-core",
+  "format": "mp3-mono",
+  "note": "Core slot mapping from the user-provided audio pack. Source clips are candidates; spoken content and acoustic quality have not been independently transcribed/listened to. Missing MP3 files use synthesized Web Audio fallback.",
+  "files": [
+    {
+      "id": "intro",
+      "path": "intro.mp3",
+      "source": "part1",
+      "startSec": 134.95,
+      "endSec": 137.81,
+      "category": "intro",
+      "transcript": "approx: punchline finale; da verificare",
+      "nsfw": true
+    },
+    {
+      "id": "hit",
+      "path": "hit.mp3",
+      "source": "part2",
+      "startSec": 43.1,
+      "endSec": 44.05,
+      "category": "hit",
+      "transcript": "approx: sbottata breve; da verificare",
+      "nsfw": false
+    },
+    {
+      "id": "guard",
+      "path": "guard.mp3",
+      "source": "part2",
+      "startSec": 35.3,
+      "endSec": 36.5,
+      "category": "guard",
+      "transcript": "approx: urlo/esclamazione; da verificare",
+      "nsfw": false
+    },
+    {
+      "id": "super",
+      "path": "super.mp3",
+      "source": "part1",
+      "startSec": 38.5,
+      "endSec": 42.25,
+      "category": "super",
+      "transcript": "approx: sfogo; da verificare",
+      "nsfw": true
+    },
+    {
+      "id": "ko",
+      "path": "ko.mp3",
+      "source": "part1",
+      "startSec": 110,
+      "endSec": 111.7,
+      "category": "ko",
+      "transcript": "approx: chiusura forte; da verificare",
+      "nsfw": false
+    }
+  ]
+}
