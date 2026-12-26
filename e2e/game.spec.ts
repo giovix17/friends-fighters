@@ -27,7 +27,8 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#round-timer')).toHaveText('60');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage','piazza-delle-ancore');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-background','/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
- await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-orientation','bitmap-flipY');
+ await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-texture-applied','true');
+ await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-orientation','uv-repeat-y-negative');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-scale-y','3.15');
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  const albiSpriteResponses = await Promise.all(['idle','walk','run','punch','kick','special','hit','knockdown','victory'].map(pose => page.request.get(`/assets/sprites/albi-sani/${pose}.webp`)));
