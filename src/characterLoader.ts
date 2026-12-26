@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CharacterId } from './roster';
+import { getArtworkFacingMultiplier } from './spriteOrientation';
 export type { CharacterId } from './roster';
 export type SpritePose = 'idle' | 'walk' | 'run' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
 
@@ -168,9 +169,10 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
       // Fetch first: missing optional art must not emit browser console errors in CI or production.
       const response = await fetch(path);
       if (!response.ok || !response.headers.get('content-type')?.includes('image/')) continue;
-      const bitmap = await createImageBitmap(await response.blob());
+      const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
       const texture = new THREE.Texture(bitmap);
       texture.colorSpace = THREE.SRGBColorSpace;
+      texture.premultiplyAlpha = false;
       texture.magFilter = THREE.LinearFilter;
       texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.generateMipmaps = true;
@@ -189,7 +191,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   await Promise.all(SPRITE_POSES.map(async (pose) => textures.set(pose, await loadPoseTexture(id, pose, costume))));
   const root = new THREE.Group();
   root.name = `sprite_fighter_${id}`;
-  const material = new THREE.SpriteMaterial({ map: textures.get('idle')!, transparent: true, depthWrite: false, alphaTest: 0.04 });
+  const material = new THREE.SpriteMaterial({ map: textures.get('idle')!, transparent: true, premultipliedAlpha: false, depthWrite: false, alphaTest: 0.04 });
   const sprite = new THREE.Sprite(material);
   sprite.name = `hd_sprite_${id}`;
   sprite.center.set(0.5, 0);
@@ -197,7 +199,9 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   // Albi-Sani assets use square 512×512 transparent canvases; the artwork is
   // vertically framed inside them, so retain the same billboard aspect as peers.
   const widthRatio = id === 'albi-sani' ? 0.78 : id === 'giovanni' ? 0.75 : 0.78;
-  sprite.scale.set(height * widthRatio, height, 1);
+  // Albi-Sani's authored WebP artwork faces the opposite local direction to the procedural fighters.
+  // Counter-flip the artwork locally; the parent root still follows the shared combat facing value.
+  sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1);
   sprite.position.y = 0;
   root.add(sprite);
   let currentPose: SpritePose = 'idle';
