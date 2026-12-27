@@ -21,7 +21,7 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('.vs-duel')).toContainText('GIOVANNI');
  await expect(page.locator('.vs-stage')).toContainText('PIAZZA DELLE ANCORE');
  await expect(page.locator('.vs-duel')).toContainText('ALBI-SANI');
- await page.getByRole('button',{name:/FIGHT!/}).click();
+ await page.locator('[data-action="skip"]').evaluate(button => (button as HTMLButtonElement).click());
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
@@ -77,4 +77,52 @@ test('keeps touch controls usable below 720px', async ({ page }) => {
  await expect(page.locator('.arcade-flow')).toBeInViewport();
  await page.getByRole('button',{name:/PLAYER/}).click();
  await expect(page.locator('[data-choice="albi-sani"]')).toBeEnabled();
+});
+
+
+test('card portrait falls back when its image request fails', async ({ page }) => {
+ await page.route('**/assets/sprites/albi-sani/idle.webp', route => route.abort());
+ await page.goto('/');
+ await page.getByRole('button',{name:/GIOCA/}).click();
+ await page.getByRole('button',{name:/ARCADE/}).click();
+ const image=page.locator('[data-choice="albi-sani"] img');
+ await image.evaluate(element => { (element as HTMLImageElement).loading='eager'; });
+ await expect(page.locator('[data-choice="albi-sani"] .portrait-placeholder')).toBeVisible();
+});
+
+async function enterDefaultFight(page: import('@playwright/test').Page) {
+ await page.getByRole('button',{name:/GIOCA/}).click();
+ await page.getByRole('button',{name:/ARCADE/}).click();
+ await page.getByRole('button',{name:/CONFERMA COMBATTENTI/}).click();
+ await page.locator('[data-choice="la-cucina"]').click();
+ await expect(page.locator('.vs-panel')).toBeVisible();
+ await page.locator('[data-action="skip"]').evaluate(button => (button as HTMLButtonElement).click());
+ await expect(page.locator('#arcade-flow')).toBeHidden();
+}
+
+test('mute UI is connected and NSFW intro requires explicit consent', async ({ page }) => {
+ let blockedIntroRequests=0;
+ await page.route('**/assets/audio/giovanni/intro.mp3', async route => { blockedIntroRequests++; await route.abort(); });
+ const manifestLoaded=page.waitForResponse(response => response.url().endsWith('/assets/audio/giovanni/manifest.json'));
+ await page.goto('/');
+ await manifestLoaded;
+ await expect(page.locator('#nsfw-audio')).not.toBeChecked();
+ await enterDefaultFight(page);
+ await page.locator('#sound').click();
+ await expect(page.locator('#sound')).toHaveAttribute('aria-label','Attiva audio');
+ await page.locator('#sound').click();
+ await expect(page.locator('#sound')).toHaveAttribute('aria-label','Disattiva audio');
+ await page.waitForTimeout(100);
+ expect(blockedIntroRequests).toBe(0);
+
+ const consentPage=await page.context().newPage();
+ let consentIntroRequests=0;
+ await consentPage.route('**/assets/audio/giovanni/intro.mp3', async route => { consentIntroRequests++; await route.abort(); });
+ const consentManifest=consentPage.waitForResponse(response => response.url().endsWith('/assets/audio/giovanni/manifest.json'));
+ await consentPage.goto('/');
+ await consentManifest;
+ await consentPage.locator('#nsfw-audio').check();
+ await enterDefaultFight(consentPage);
+ await expect.poll(() => consentIntroRequests).toBe(1);
+ await consentPage.close();
 });

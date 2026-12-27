@@ -287,6 +287,8 @@ else if(kind==='impact'){for(let i=0;i<16;i++){const spark=new THREE.Mesh(new TH
 else{for(let i=0;i<4;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.42+i*0.18,0.045,8,40),new THREE.MeshBasicMaterial({color:i%2?'#ffd17a':'#ff713f',transparent:true,opacity:0.9-i*0.14}));ring.rotation.x=Math.PI/2;ring.position.y=0.02+i*0.015;group.add(ring);}const core=new THREE.Mesh(new THREE.SphereGeometry(0.38,20,16),new THREE.MeshBasicMaterial({color:'#ff9b50',transparent:true,opacity:0.4}));core.scale.set(1.35,0.8,0.55);group.add(core);const flash=new THREE.Mesh(new THREE.CircleGeometry(1.3,32),new THREE.MeshBasicMaterial({color:'#fff0b0',transparent:true,opacity:0.32,side:THREE.DoubleSide}));flash.rotation.x=-Math.PI/2;flash.position.y=-0.04;group.add(flash);for(let i=0;i<22;i++){const ember=new THREE.Mesh(new THREE.SphereGeometry(0.035+(i%3)*0.015,6,6),new THREE.MeshBasicMaterial({color:i%2?'#ff532c':'#ffc15c'}));const a=i*2.399;const r=0.35+(i%5)*0.13;ember.position.set(Math.cos(a)*r,0.18+(i%4)*0.12,Math.sin(a)*r);group.add(ember);}}
 scene.add(group);const duration=kind==='chef'||kind==='belly'?1.05:0.52;signatureEffects.push({group,life:duration,duration,kind});}
 let elapsed = 0;
+let animationFrameId = 0;
+let cleanupStarted = false;
 let remaining = 60;
 let ended = false;
 let paused = false;
@@ -315,6 +317,7 @@ const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
 const restart = document.querySelector<HTMLButtonElement>('#restart')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
+
 const guardFill = document.querySelector<HTMLDivElement>('#player-guard')!;
 const guardText = document.querySelector<HTMLElement>('#player-guard-text')!;
 const cpuGuardFill = document.querySelector<HTMLDivElement>('#cpu-guard')!;
@@ -429,6 +432,7 @@ function togglePause() {
 }
 function toggleSound() {
   muted = !muted;
+  gameAudio.setMuted(muted);
   soundButton.textContent = muted ? '×' : '♫';
   soundButton.setAttribute('aria-label', muted ? 'Attiva audio' : 'Disattiva audio');
 }
@@ -477,14 +481,14 @@ function sendFlow(event:UiFlowEvent){flow=transitionUiFlow(flow,event);renderFlo
 function card(id:string,name:string,sub:string,disabled:boolean,selected:boolean,img?:string){
  const isPlayer=chosenPlayer===id,isCpu=chosenCpu===id;
  const roles=(isPlayer&&isCpu?'<span class="role-badge dual"><i>P1</i><i>CPU</i></span>':isPlayer?'<span class="role-badge p1">P1</span>':isCpu?'<span class="role-badge cpu">CPU</span>':'');
- const portrait=img?'<img src="'+img+'" alt="" loading="lazy">':'<span class="portrait-placeholder">'+name.slice(0,2).toUpperCase()+'</span>';
+ const portrait=img?'<img src="'+img+'" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="portrait-placeholder" hidden>'+name.slice(0,2).toUpperCase()+'</span>':'<span class="portrait-placeholder">'+name.slice(0,2).toUpperCase()+'</span>';
  return '<button class="arcade-choice'+(selected?' selected':'')+(disabled?' locked':'')+'" data-choice="'+id+'" '+(disabled?'disabled':'')+'>'+roles+portrait+'<span class="choice-caption"><b>'+name+'</b><small>'+(disabled?'PRESTO':sub)+'</small></span></button>';
 }
 function renderFlow(){
  arcadeRoot.innerHTML='';arcadeRoot.hidden=flow.screen==='fight';if(flow.screen==='fight'){fightActive=true;return;}fightActive=false;keys.clear();
  const p=document.createElement('div');p.className='arcade-panel';
  const back='<button class="arcade-back" data-action="back">← INDIETRO</button>';
- if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions"><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" disabled>MULTIPLAYER <small>IN ARRIVO</small></button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 PLAYER · VS CPU · BEST OF THREE</p>';
+ if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions"><label class="nsfw-audio-control"><input id="nsfw-audio" type="checkbox" '+(gameAudio.isNsfwAllowed()?'checked':'')+'> Consenti audio contrassegnato NSFW</label><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" disabled>MULTIPLAYER <small>IN ARRIVO</small></button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 PLAYER · VS CPU · BEST OF THREE</p>';
  else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>PLAYER VS CPU</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">FACILE / NORMALE / DIFFICILE</button></p>';
  else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?(f.id==='albi-sani'?'/assets/sprites/albi-sani/idle.webp':f.spritePath+'/idle.svg'):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
  else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.id==='piazza-delle-ancore'?'LUNGOMARE · TRAMONTO':'ARENA · INTERNO',!s.available,chosenStage===s.id,s.id==='piazza-delle-ancore'?'/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp':'/assets/stages/la-cucina/preview.svg')).join('')+'</div>';
@@ -492,6 +496,7 @@ function renderFlow(){
  else if(flow.screen==='result')p.innerHTML='<p class="arcade-eyebrow">MATCH TERMINATO</p><h2>RIVINCITA?</h2><button class="arcade-primary wide" data-action="rematch">REMATCH</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>';
  else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note">Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L<br>Mosse U / I / O · Pausa P</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
  arcadeRoot.appendChild(p);
+ p.querySelector<HTMLInputElement>('#nsfw-audio')?.addEventListener('change',event=>gameAudio.setNsfwAllowed((event.currentTarget as HTMLInputElement).checked));
  p.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.addEventListener('click',()=>void action(b.dataset.action!)));
  p.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.choice!;if(flow.screen==='fighter-select'){if(selectedSlot==='player')chosenPlayer=v as CharacterId;else chosenCpu=v as CharacterId;renderFlow();}else if(flow.screen==='stage-select'&&STAGES[v as StageId].available){chosenStage=v as StageId;sendFlow({type:'SELECT_STAGE',stage:chosenStage});}}));
  p.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(b=>b.addEventListener('click',()=>{selectedSlot=b.dataset.slot as FighterSlot;renderFlow();}));
@@ -561,7 +566,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
 });
 
 function animate() {
-  requestAnimationFrame(animate);
+  animationFrameId = requestAnimationFrame(animate);
   const now = performance.now() / 1000;
   const frameDelta=sanitizeDelta(now-lastFrameTime,0.04);lastFrameTime=now;hitstopRemaining=Math.max(0,hitstopRemaining-frameDelta);const delta=hitstopRemaining>0?0:frameDelta;
   if (fightActive && !paused) elapsed += delta;
@@ -773,6 +778,57 @@ function resize() {
 }
 const resizeObserver = new ResizeObserver(resize);
 resizeObserver.observe(mount);
-window.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of smearEffects) (effect.sprite.material as THREE.Material).dispose(); impactFlashTexture.dispose(); stageRuntime.smokeTexture.dispose(); for (const puff of stoveSmoke) (puff.sprite.material as THREE.Material).dispose(); for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
+function disposeStageResources() {
+  stageRuntime.group.traverse((object) => {
+    if (object instanceof THREE.Mesh) {
+      object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((material) => {
+        const mapped = material as THREE.Material & { map?: THREE.Texture | null };
+        mapped.map?.dispose();
+        material.dispose();
+      });
+    } else if (object instanceof THREE.Sprite) {
+      object.material.dispose();
+    }
+  });
+  stageRuntime.smokeTexture.dispose();
+}
+function cleanupGame() {
+  if (cleanupStarted) return;
+  cleanupStarted = true;
+  cancelAnimationFrame(animationFrameId);
+  resizeObserver.disconnect();
+  gameAudio.dispose();
+  if (audioContext && audioContext.state !== 'closed') void audioContext.close();
+  for (const asset of characterAssets.values()) {
+    asset.root.removeFromParent();
+    asset.dispose();
+  }
+  characterAssets.clear();
+  loadedCharacters.length = 0;
+  for (const visual of [playerVisual, cpuVisual]) {
+    scene.remove(visual.root, visual.shadow);
+    visual.shadow.geometry.dispose();
+    (visual.shadow.material as THREE.Material).dispose();
+  }
+  for (const effect of impactEffects) {
+    effect.mesh.geometry.dispose();
+    (effect.mesh.material as THREE.Material).dispose();
+  }
+  for (const effect of smearEffects) (effect.sprite.material as THREE.Material).dispose();
+  for (const effect of signatureEffects) effect.group.traverse((object) => {
+    if (object instanceof THREE.Mesh) {
+      object.geometry.dispose();
+      if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+      else object.material.dispose();
+    }
+  });
+  impactFlashTexture.dispose();
+  disposeStageResources();
+  physicsWorld.free();
+  renderer.dispose();
+}
+window.addEventListener('pagehide', cleanupGame, { once: true });
 resize();
 animate();

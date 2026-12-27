@@ -46,6 +46,7 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
    backdropMaterial.map=null;
    backdropMaterial.color.set('#87b7ce');
    backdropMaterial.needsUpdate=true;
+   backgroundTexture.dispose();
    resolve(false);
   };
   image.src=backgroundPath;

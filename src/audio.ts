@@ -15,6 +15,8 @@ export interface GameAudio {
   isMuted(): boolean;
   setMuted(value: boolean): void;
   toggleMuted(): boolean;
+  isNsfwAllowed(): boolean;
+  setNsfwAllowed(value: boolean): void;
   unlock(): Promise<void>;
   play(event: VoiceEvent, fighterId: string): void;
   dispose(): void;
@@ -23,6 +25,21 @@ export interface GameAudio {
 export function createGameAudio(basePath = '/assets/audio/giovanni'): GameAudio {
   let muted = readMuted();
   let unlocked = false;
+  let nsfwAllowed = false;
+  let manifestReady = false;
+  const nsfwEvents = new Set<VoiceEvent>();
+  const manifestReadyPromise = fetch(`${basePath}/manifest.json`)
+    .then(async (response) => {
+      if (!response.ok) throw new Error(`Audio manifest HTTP ${response.status}`);
+      const manifest = await response.json() as { files?: Array<{ id?: string; nsfw?: boolean }> };
+      for (const file of manifest.files ?? []) {
+        if (file.nsfw === true && file.id && AVAILABLE_VOICE_EVENTS.includes(file.id as VoiceEvent)) {
+          nsfwEvents.add(file.id as VoiceEvent);
+        }
+      }
+    })
+    .catch(() => { nsfwEvents.add('intro'); })
+    .finally(() => { manifestReady = true; });
   let context: AudioContext | null = null;
   const active = new Set<HTMLAudioElement>();
 
@@ -73,7 +90,8 @@ export function createGameAudio(basePath = '/assets/audio/giovanni'): GameAudio 
   }
 
   function play(event: VoiceEvent, fighterId: string): void {
-    if (muted || !unlocked) return;
+    if (!manifestReady) { void manifestReadyPromise.then(() => play(event, fighterId)); return; }
+    if (muted || !unlocked || (nsfwEvents.has(event) && !nsfwAllowed)) return;
     if (!AVAILABLE_VOICE_EVENTS.includes(event)) {
       playFallback(event, fighterId);
       return;
@@ -101,6 +119,8 @@ export function createGameAudio(basePath = '/assets/audio/giovanni'): GameAudio 
     isMuted: () => muted,
     setMuted,
     toggleMuted: () => { setMuted(!muted); return muted; },
+    isNsfwAllowed: () => nsfwAllowed,
+    setNsfwAllowed: (value: boolean) => { nsfwAllowed = value; },
     unlock,
     play,
     dispose: () => {
