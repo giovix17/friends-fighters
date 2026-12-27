@@ -112,3 +112,21 @@ test('mute UI is connected and NSFW intro requires explicit consent', async ({ p
  await expect.poll(() => consentIntroRequests).toBe(1);
  await consentPage.close();
 });
+
+for (const [stage, name] of [['dop', 'DOP'], ['prenditempo', 'PRENDITEMPO']] as const) {
+ test(`plays in the ${name} arena with the previewed backdrop`, async ({ page }) => {
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button',{name:/GIOCA/}).click();
+  await page.getByRole('button',{name:/ARCADE/}).click();
+  await page.getByRole('button',{name:/CONFERMA COMBATTENTI/}).click();
+  await expect(page.locator(`[data-choice="${stage}"] img`)).toHaveAttribute('src',`/assets/stages/${stage}/${stage}-bg.webp`);
+  await page.locator(`[data-choice="${stage}"]`).click();
+  await expect(page.locator('.vs-stage')).toContainText(name);
+  await page.locator('[data-action="skip"]').evaluate(button => (button as HTMLButtonElement).click());
+  await expect(page.locator('#arcade-flow')).toBeHidden();
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage',stage);
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-backdrop',`/assets/stages/${stage}/${stage}-bg.webp`);
+  expect(errors).toEqual([]);
+ });
+}

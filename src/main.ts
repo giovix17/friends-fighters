@@ -11,6 +11,7 @@ import { STAGES } from './stages';
 import { initialUiFlow, transitionUiFlow, type UiFlowState, type UiFlowEvent } from './uiFlow';
 import { getStage, type StageId } from './stages';
 import { buildPiazzaDelleAncoreStage } from './stages/piazzaDelleAncore';
+import { applyScreenDrop, buildPaintedStage, PAINTED_STAGES } from './stages/paintedStage';
 import { initialSelection, selectFighter as updateSelection, selectStage as updateStage, type FighterSlot } from './selection';
 import { applyAttack, canHit, createComboState, getAttackProfile, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
@@ -114,7 +115,7 @@ for (let x = -5; x <= 5; x += 5) {
 
  return {group,stoveSmoke,smokeTexture};
 }
-type StageRuntime = { group: THREE.Group; stoveSmoke: Array<{sprite: THREE.Sprite; originX: number; phase: number}>; smokeTexture: THREE.Texture; backgroundLoaded?: Promise<boolean>; animate?: (timeSeconds: number) => void };
+type StageRuntime = { group: THREE.Group; stoveSmoke: Array<{sprite: THREE.Sprite; originX: number; phase: number}>; smokeTexture: THREE.Texture; backgroundLoaded?: Promise<boolean>; animate?: (timeSeconds: number) => void; backdrop?: THREE.Texture; frame?: (camera: THREE.PerspectiveCamera, focusX: number) => void; dispose?: () => void; screenDrop?: number };
 let stageRuntime: StageRuntime=buildLaCucinaStage();
 let stoveSmoke=stageRuntime.stoveSmoke;
 scene.add(stageRuntime.group);
@@ -504,15 +505,16 @@ document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>b
 document.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(button=>button.addEventListener('click',()=>{selectedSlot=button.dataset.slot as FighterSlot;document.querySelectorAll('[data-slot]').forEach(item=>item.classList.toggle('selected',item===button));}));
 async function loadStage(stageId:StageId){
  const definition=getStage(stageId);if(!definition.available)return;
- const nextStage: StageRuntime=stageId==='la-cucina'?buildLaCucinaStage():buildPiazzaDelleAncoreStage();
+ const nextStage: StageRuntime=stageId==='la-cucina'?buildLaCucinaStage():stageId==='piazza-delle-ancore'?buildPiazzaDelleAncoreStage():buildPaintedStage(PAINTED_STAGES[stageId]);
  if(stageGroup){scene.remove(stageGroup);stageGroup.traverse(object=>{
   if(object instanceof THREE.Mesh){object.geometry.dispose();const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>{const mapped=material as THREE.Material & {map?:THREE.Texture|null};mapped.map?.dispose();material.dispose();});}
   else if(object instanceof THREE.Sprite)object.material.dispose();
  });}
- stageRuntime.smokeTexture.dispose();stageRuntime=nextStage;stoveSmoke=nextStage.stoveSmoke;
+ stageRuntime.smokeTexture.dispose();stageRuntime.dispose?.();stageRuntime=nextStage;stoveSmoke=nextStage.stoveSmoke;
  stageGroup=nextStage.group;scene.add(stageGroup);
  scene.background=new THREE.Color(definition.background);scene.fog=new THREE.Fog(definition.fog,18,38);
  const backgroundLoaded=nextStage.backgroundLoaded?await nextStage.backgroundLoaded:false;
+ if(backgroundLoaded&&nextStage.backdrop&&stageRuntime===nextStage){scene.background=nextStage.backdrop;mount!.dataset.activeStageBackdrop=definition.preview;}else delete mount!.dataset.activeStageBackdrop;
  if(stageId==='piazza-delle-ancore'&&backgroundLoaded){mount!.dataset.activeStageBackground='/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp';mount!.dataset.activeStageTextureApplied='true';}
  else{delete mount!.dataset.activeStageBackground;delete mount!.dataset.activeStageTextureApplied;}
  mount!.dataset.activeStage=stageId;
@@ -539,7 +541,7 @@ function renderFlow(){
  if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions"><label class="nsfw-audio-control"><input id="nsfw-audio" type="checkbox" '+(gameAudio.isNsfwAllowed()?'checked':'')+'> Consenti audio contrassegnato NSFW</label><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" disabled>MULTIPLAYER <small>IN ARRIVO</small></button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 PLAYER · VS CPU · BEST OF THREE</p>';
  else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>PLAYER VS CPU</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">FACILE / NORMALE / DIFFICILE</button></p>';
  else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?getPortraitPath(f.id):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
- else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.id==='piazza-delle-ancore'?'LUNGOMARE · TRAMONTO':'ARENA · INTERNO',!s.available,chosenStage===s.id,s.id==='piazza-delle-ancore'?'/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp':'/assets/stages/la-cucina/preview.svg')).join('')+'</div>';
+ else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.subtitle,!s.available,chosenStage===s.id,s.preview)).join('')+'</div>';
  else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+'<img src="'+getPortraitPath(a.id)+'" alt="'+a.name+'">'+'<b>'+a.name.toUpperCase()+'</b><small>PLAYER</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+'<img src="'+getPortraitPath(b.id)+'" alt="'+b.name+'">'+'<b>'+b.name.toUpperCase()+'</b><small>CPU</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
  else if(flow.screen==='result'){const outcome=lastMatchOutcome;const title=outcome?.winner==='player'?'VITTORIA!':outcome?.winner==='cpu'?'SCONFITTA':outcome?'PAREGGIO':'MATCH TERMINATO';const subtitle=outcome?(outcome.winner==='draw'?`${outcome.playerName} ${outcome.playerRounds} — ${outcome.cpuRounds} ${outcome.cpuName}`:`${outcome.winner==='player'?outcome.playerName:outcome.cpuName} VINCE (${outcome.playerRounds} — ${outcome.cpuRounds})`):'RIVINCITA?';p.innerHTML=`<p class="arcade-eyebrow">${title}</p><h2>${subtitle}</h2><button class="arcade-primary wide" data-action="rematch">REMATCH</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>`;}
  else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note">Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L<br>Mosse U / I / O · Pausa P</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
@@ -837,6 +839,8 @@ function animate() {
   camera.updateProjectionMatrix();
   camera.position.set(cameraX + Math.sin(elapsed * 83) * cameraShake, 1.48 + 2.72 * (cameraDistance / 10.8) + Math.cos(elapsed * 71) * cameraShake * 0.32, cameraDistance);
   camera.lookAt(cameraLookX, 1.48, 0);
+  // Painted arenas lower the whole shot without changing its perspective.
+  applyScreenDrop(camera, stageRuntime.screenDrop);
   // Fog follows the camera so a pulled-back phone shot does not wash out the arena.
   if (scene.fog instanceof THREE.Fog) { scene.fog.near = 18 + cameraDistance - 10.8; scene.fog.far = 38 + cameraDistance - 10.8; }
   if (!paused) {
@@ -848,6 +852,7 @@ function animate() {
     physicsWorld.contactPair(playerPhysicsCollider, cpuPhysicsCollider, () => { /* reserved for frame-synchronized hit/hurtbox diagnostics */ });
   }
   stageRuntime.animate?.(now);
+  stageRuntime.frame?.(camera, cameraLookX);
   renderer.render(scene, camera);
 }
 
@@ -876,6 +881,7 @@ function disposeStageResources() {
     }
   });
   stageRuntime.smokeTexture.dispose();
+  stageRuntime.dispose?.();
 }
 function cleanupGame() {
   if (cleanupStarted) return;
