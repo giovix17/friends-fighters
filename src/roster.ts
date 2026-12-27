@@ -9,6 +9,8 @@ export interface FighterDefinition {
   bio: string;
   quote: string;
   moves: readonly string[];
+  /** Name announced when the super connects. */
+  superName?: string;
   stats: Readonly<{ power: number; speed: number; range: number }>;
   attacks: Readonly<Partial<Record<AttackKind, AttackProfile>>>;
   spritePath: string;
@@ -38,7 +40,8 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     id: 'big-antonio', name: 'Big Antonio', subtitle: 'Il Mattatore', available: true,
     bio: 'Corporatura robusta · Colpi pesanti, pressione e controllo dello spazio',
     quote: '«E mo’ te sistemo io...»',
-    moves: ['Pancia d’Urto', 'Pugno Campano', 'Spinta del Nonno', 'Pancia Devastante'],
+    moves: ['Pancia d’Urto', 'Pugno Campano', 'Spinta del Nonno', 'O’ Schiaffo Napoletano'],
+    superName: 'O’ Schiaffo Napoletano',
     stats: { power: 10, speed: 5, range: 9 },
     attacks: {
       punch: { damage: 11, range: 1.6, height: 0.86, startup: 0.11, active: 0.14, recovery: 0.31, knockback: 1.55 },
@@ -71,4 +74,9 @@ export function getFighter(id: CharacterId): FighterDefinition {
   const item = ROSTER[id];
   if (!item) throw new Error('Unknown fighter: ' + id);
   return item;
+}
+
+/** Still image used by the selection cards and the versus screen. */
+export function getPortraitPath(id: CharacterId): string {
+  return `/assets/sprites/${id}/idle.${id === 'giovanni' ? 'svg' : 'webp'}`;
 }

@@ -1,0 +1,62 @@
+{
+  "character": "big-antonio",
+  "source": "user-provided reference sheet, 1774x887",
+  "format": "WebP lossless",
+  "canvas": [
+    546,
+    397
+  ],
+  "idleFigureHeight": 350,
+  "facing": "right",
+  "anchor": "bottom-center",
+  "poses": {
+    "idle": {
+      "file": "idle.webp",
+      "width": 546,
+      "height": 397,
+      "alpha": true
+    },
+    "walk": {
+      "file": "walk.webp",
+      "width": 546,
+      "height": 397,
+      "alpha": true
+    },
+    "punch": {
+      "file": "punch.webp",
+      "width": 546,
+      "height": 397,
+      "alpha": true
+    },
+    "kick": {
+      "file": "kick.webp",
+      "width": 546,
+      "height": 397,
+      "alpha": true
+    },
+    "special": {
+      "file": "special.webp",
+      "width": 546,
+      "height": 397,
+      "alpha": true
+    },
+    "hit": {
+      "file": "hit.webp",
+      "width": 546,
+      "height": 397,
+      "alpha": true
+    },
+    "knockdown": {
+      "file": "knockdown.webp",
+      "width": 546,
+      "height": 397,
+      "alpha": true
+    },
+    "victory": {
+      "file": "victory.webp",
+      "width": 546,
+      "height": 397,
+      "alpha": true
+    }
+  }
+}

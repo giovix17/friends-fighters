@@ -136,6 +136,8 @@ function createFallbackTexture(id: CharacterId, pose: SpritePose, costume: strin
 export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, costume: string): string[] {
   return [
     ...(id === 'albi-sani' ? [`/assets/sprites/albi-sani/${pose}.webp`] : []),
+    // The reference sheet has no run pose: the authored walk stands in for it.
+    ...(id === 'big-antonio' ? [`/assets/sprites/big-antonio/${pose === 'run' ? 'walk' : pose}.webp`] : []),
     `/assets/sprites/${id}/${costume}/${pose}.svg`,
     `/assets/sprites/${id}/${costume}/${pose}.png`,
     `/assets/sprites/${id}/${pose}.svg`,
@@ -193,7 +195,8 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
       // Flip in the UV matrix, not in createImageBitmap: browser ImageBitmap orientation options
       // vary across engines, while a negative repeat is deterministic in WebGL for ImageBitmap sources.
       texture.flipY = false;
-      if (id === 'albi-sani') {
+      // ImageBitmap WebP rows arrive top-down; SVG and PNG keep their original handling.
+      if (path.endsWith('.webp')) {
         texture.wrapT = THREE.RepeatWrapping;
         texture.repeat.y = -1;
         texture.offset.y = 1;
@@ -222,10 +225,11 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   const sprite = new THREE.Sprite(material);
   sprite.name = `hd_sprite_${id}`;
   sprite.center.set(0.5, 0);
-  const height = id === 'giovanni' ? 3.05 : 3.15;
+  // Big Antonio's canvas is 546x397 around a 350px idle figure, which stands 2.8 units tall.
+  const height = id === 'big-antonio' ? 2.8 * 397 / 350 : id === 'giovanni' ? 3.05 : 3.15;
   // Albi-Sani assets use square 512×512 transparent canvases; the artwork is
   // vertically framed inside them, so retain the same billboard aspect as peers.
-  const widthRatio = id === 'albi-sani' ? 0.78 : id === 'giovanni' ? 0.75 : 0.78;
+  const widthRatio = id === 'big-antonio' ? 546 / 397 : id === 'giovanni' ? 0.75 : 0.78;
   // Albi-Sani's authored WebP artwork faces the opposite local direction to the procedural fighters.
   // Counter-flip the artwork locally; the parent root still follows the shared combat facing value.
   sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1);

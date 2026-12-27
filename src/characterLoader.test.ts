@@ -10,7 +10,10 @@ describe('2.5D fighter sprite pipeline', () => {
   });
 
   it.each(['giovanni', 'big-antonio'] as CharacterId[])('%s resolves costume-specific and shared sprite textures', (id) => {
-    const paths = getSpriteAssetCandidates(id, 'special', id === 'giovanni' ? 'chef' : 'classico');
+    const all = getSpriteAssetCandidates(id, 'special', id === 'giovanni' ? 'chef' : 'classico');
+    // Big Antonio has authored WebP art, tried before the vector fallbacks.
+    if (id === 'big-antonio') expect(all[0]).toBe('/assets/sprites/big-antonio/special.webp');
+    const paths = id === 'big-antonio' ? all.slice(1) : all;
     expect(paths[0]).toBe(`/assets/sprites/${id}/${id === 'giovanni' ? 'chef' : 'classico'}/special.svg`);
     expect(paths[1]).toBe(`/assets/sprites/${id}/${id === 'giovanni' ? 'chef' : 'classico'}/special.png`);
     expect(paths[2]).toBe(`/assets/sprites/${id}/special.svg`);

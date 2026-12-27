@@ -5,7 +5,8 @@ import { loadCharacter, type SpritePose } from './characterLoader';
 import { getRootFacingScale, isMirrored } from './spriteOrientation';
 import { attackWeight, cancelAttack, createMotion, reactHit, startAttack, stepMotion } from './fighterMotion';
 import { frameFighters } from './cameraFraming';
-import { getFighter, ROSTER, type CharacterId } from './roster';
+import { getFighter, getPortraitPath, ROSTER, type CharacterId } from './roster';
+import { holdsPose, keepsArtOrientation, usesSpecialPose } from './signatureMoves';
 import { STAGES } from './stages';
 import { initialUiFlow, transitionUiFlow, type UiFlowState, type UiFlowEvent } from './uiFlow';
 import { getStage, type StageId } from './stages';
@@ -171,7 +172,11 @@ function presentFighters(delta: number) {
       // The remaining windup keeps the lunge in step with the moment the hit resolves.
       const startup = Math.max(0.01, isPlayer ? playerWindup : cpuWindup);
       startAttack(side.motion, { startup, active: profile.active, recovery: profile.recovery }, attackWeight(profile.damage), delta);
-    } else if (!pending && side.pending) cancelAttack(side.motion, delta);
+    } else if (!pending && side.pending) {
+      cancelAttack(side.motion, delta);
+      // The held special pose appears now that the blow is thrown, hit or miss.
+      if (side.motion.attack && !ended && id === 'big-antonio' && usesSpecialPose(side.pending)) playCharacterAnimation(id, 'Special');
+    }
     side.pending = pending;
     if (fighter.health < side.health) reactHit(side.motion, attackWeight(side.health - fighter.health), fighter.guarding);
     side.health = fighter.health;
@@ -185,7 +190,7 @@ function presentFighters(delta: number) {
     visual.shadow.position.x = fighter.x + pose.x * fighter.facing;
     // A mirror match shares one sprite: only the slot that currently holds it may pose it.
     const asset = characterAssets.get(id);
-    if (asset?.root.parent === visual.root) asset.setPresentation({ ...pose, mirrored: isMirrored(fighter.facing), rotation: -pose.lean * fighter.facing });
+    if (asset?.root.parent === visual.root) asset.setPresentation({ ...pose, mirrored: isMirrored(fighter.facing) && !keepsArtOrientation(id, loadedCharacters.find((entry) => entry.source === visual.root)?.currentPose), rotation: -pose.lean * fighter.facing });
   });
 }
 
@@ -220,6 +225,7 @@ function playCharacterAnimation(name: CharacterId, clip: string) {
     clip === 'Victory' ? 'victory' : 'idle';
   if ((pose === 'idle' || pose === 'walk') && !['idle', 'walk'].includes(entry.currentPose) && elapsed < entry.lockUntil) return;
   if (entry.currentPose === pose) return;
+  if (holdsPose(name, pose, source === playerVisual.root ? playerPendingAttack : cpuPendingAttack)) return;
   entry.currentPose = pose;
   entry.lockUntil = elapsed + (pose === 'special' ? 0.82 : pose === 'knockdown' || pose === 'victory' ? 99 : pose === 'hit' ? 0.34 : pose === 'punch' || pose === 'kick' ? 0.46 : 0);
   entry.setPose(pose);
@@ -265,7 +271,7 @@ if (impactFlashContext) {
 }
 const impactFlashTexture = new THREE.CanvasTexture(impactFlashCanvas);
 impactFlashTexture.colorSpace = THREE.SRGBColorSpace;
-const signatureEffects: Array<{ group: THREE.Group; life: number; duration: number; kind: 'chef' | 'belly' | 'pan' | 'impact' | 'ice' }> = [];
+const signatureEffects: Array<{ group: THREE.Group; life: number; duration: number; kind: 'chef' | 'belly' | 'pan' | 'impact' | 'ice' | 'slap' }> = [];
 let audioContext: AudioContext | null = null;
 
 function playImpact(kind: AttackKind, fighterId: CharacterId = selection.player) {
@@ -314,8 +320,9 @@ function spawnSmear(visual: FighterVisual, direction: number) {
   smearEffects.push({ sprite: ghost, life: 0.14, duration: 0.14, direction });
 }
 function spawnImpact(x:number,y:number,z:number,kind:AttackKind){const colors:Record<AttackKind,string>={punch:'#ffd17a',kick:'#9edcff',special:'#ff612f',chef_grab:'#fff0c2',pan_spin:'#c7e7ff',forced_impact:'#ff4b32',belly_burst:'#ff8b38',campanian_punch:'#ff5a2e',grandpa_push:'#ffd17a'};const heavy=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);const material=new THREE.MeshBasicMaterial({color:colors[kind],transparent:true,opacity:0.94,depthWrite:false});const mesh=new THREE.Mesh(new THREE.TorusGeometry(heavy?0.66:0.34,kind==='campanian_punch'||kind==='forced_impact'?0.07:0.035,8,32),material);mesh.position.set(x,y,z);mesh.rotation.y=Math.PI/2;scene.add(mesh);impactEffects.push({mesh,life:heavy?0.52:0.25});const flashMaterial=new THREE.MeshBasicMaterial({map:impactFlashTexture,color:colors[kind],transparent:true,opacity:0.92,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});const flash=new THREE.Mesh(new THREE.PlaneGeometry(heavy?1.9:1.2,heavy?1.9:1.2),flashMaterial);flash.position.set(x,y,z+0.035);flash.renderOrder=9;scene.add(flash);impactEffects.push({mesh:flash,life:heavy?0.28:0.17});if(kind==='pan_spin')spawnSignatureEffect(x,z,'pan');}
-function spawnSignatureEffect(x:number,z:number,kind:'chef'|'belly'|'pan'|'impact'|'ice'){const group=new THREE.Group();group.position.set(x,kind==='belly'?0.12:0.95,z);
-if(kind==='chef'){const steel=new THREE.MeshStandardMaterial({color:'#c4ced8',metalness:0.9,roughness:0.18,emissive:'#8b260c',emissiveIntensity:0.9});const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.58,0.1,32),steel);pan.castShadow=true;group.add(pan);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.78,0.075,0.12),steel);handle.position.set(0.62,0,0);group.add(handle);const sauce=new THREE.Mesh(new THREE.TorusGeometry(0.38,0.075,8,28),new THREE.MeshBasicMaterial({color:'#ff5a20',transparent:true,opacity:0.98}));sauce.position.y=0.12;group.add(sauce);for(let i=0;i<18;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(0.045+(i%3)*0.018,8,8),new THREE.MeshBasicMaterial({color:i%2?'#ffd36a':'#ff5529'}));const a=i/18*Math.PI*2;spark.position.set(Math.cos(a)*(0.55+(i%3)*0.12),0.15+(i%4)*0.12,Math.sin(a)*(0.55+(i%3)*0.12));group.add(spark);}for(let i=0;i<5;i++){const flame=new THREE.Mesh(new THREE.ConeGeometry(0.12+(i%2)*0.03,0.55+(i%2)*0.22,8),new THREE.MeshBasicMaterial({color:i%2?'#ff542b':'#ffb13f',transparent:true,opacity:0.88}));const a=i/5*Math.PI*2;flame.position.set(Math.cos(a)*0.48,0.5,Math.sin(a)*0.48);group.add(flame);}}
+function spawnSignatureEffect(x:number,z:number,kind:'chef'|'belly'|'pan'|'impact'|'ice'|'slap'){const group=new THREE.Group();group.position.set(x,kind==='belly'?0.12:0.95,z);
+if(kind==='slap'){for(let i=0;i<2;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.34+i*0.2,0.035,8,36),new THREE.MeshBasicMaterial({color:i?'#4fb4ff':'#ffffff',transparent:true,opacity:0.9,depthWrite:false}));group.add(ring);}for(let i=0;i<10;i++){const a=i/10*Math.PI*2;const ray=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.045,0.02),new THREE.MeshBasicMaterial({color:i%2?'#ffd36a':'#9fdcff',transparent:true,opacity:0.95,depthWrite:false}));ray.position.set(Math.cos(a)*0.78,Math.sin(a)*0.78,0);ray.rotation.z=a;group.add(ray);}}
+else if(kind==='chef'){const steel=new THREE.MeshStandardMaterial({color:'#c4ced8',metalness:0.9,roughness:0.18,emissive:'#8b260c',emissiveIntensity:0.9});const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.58,0.1,32),steel);pan.castShadow=true;group.add(pan);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.78,0.075,0.12),steel);handle.position.set(0.62,0,0);group.add(handle);const sauce=new THREE.Mesh(new THREE.TorusGeometry(0.38,0.075,8,28),new THREE.MeshBasicMaterial({color:'#ff5a20',transparent:true,opacity:0.98}));sauce.position.y=0.12;group.add(sauce);for(let i=0;i<18;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(0.045+(i%3)*0.018,8,8),new THREE.MeshBasicMaterial({color:i%2?'#ffd36a':'#ff5529'}));const a=i/18*Math.PI*2;spark.position.set(Math.cos(a)*(0.55+(i%3)*0.12),0.15+(i%4)*0.12,Math.sin(a)*(0.55+(i%3)*0.12));group.add(spark);}for(let i=0;i<5;i++){const flame=new THREE.Mesh(new THREE.ConeGeometry(0.12+(i%2)*0.03,0.55+(i%2)*0.22,8),new THREE.MeshBasicMaterial({color:i%2?'#ff542b':'#ffb13f',transparent:true,opacity:0.88}));const a=i/5*Math.PI*2;flame.position.set(Math.cos(a)*0.48,0.5,Math.sin(a)*0.48);group.add(flame);}}
 else if(kind==='pan'){const steel=new THREE.MeshStandardMaterial({color:'#cbd5df',metalness:0.92,roughness:0.16,emissive:'#28506c',emissiveIntensity:0.6});const disc=new THREE.Mesh(new THREE.TorusGeometry(0.48,0.075,10,36),steel);disc.rotation.x=Math.PI/2;group.add(disc);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.065,0.09),steel);handle.position.x=0.68;group.add(handle);for(let i=0;i<3;i++){const trail=new THREE.Mesh(new THREE.TorusGeometry(0.72+i*0.16,0.018,6,36),new THREE.MeshBasicMaterial({color:'#a8ddff',transparent:true,opacity:0.72-i*0.16}));trail.rotation.set(0.35,i*0.35,0.15);group.add(trail);}}
 else if(kind==='ice'){const iceMat=new THREE.MeshBasicMaterial({color:'#9feaff',transparent:true,opacity:0.92,blending:THREE.AdditiveBlending});for(let i=0;i<5;i++){const shard=new THREE.Mesh(new THREE.ConeGeometry(0.13+(i%2)*0.07,0.72+(i%3)*0.18,5),iceMat);const angle=(i/5)*Math.PI*2;shard.position.set(Math.cos(angle)*0.72,0.18+(i%2)*0.22,Math.sin(angle)*0.32);shard.rotation.z=angle-0.7;group.add(shard);}for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.58+i*0.22,0.025,6,36),new THREE.MeshBasicMaterial({color:'#d8f8ff',transparent:true,opacity:0.75-i*0.16,blending:THREE.AdditiveBlending}));ring.rotation.y=Math.PI/2;ring.rotation.z=i*0.38;group.add(ring);}}
 else if(kind==='impact'){for(let i=0;i<16;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(0.045+(i%3)*0.018,8,8),new THREE.MeshBasicMaterial({color:i%2?'#ff4a26':'#ffbf55'}));const a=i/16*Math.PI*2;spark.position.set(Math.cos(a)*0.55,Math.sin(a)*0.55,0);group.add(spark);}}
@@ -410,13 +417,14 @@ function attack(kind: AttackKind) {
     playerVisual.arms[1].rotation.x = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -1.05 : ['kick', 'grandpa_push'].includes(kind) ? -0.65 : -0.85;
     playerVisual.arms[0].rotation.x = 0.18;
     const moveNames: Record<AttackKind, string> = { punch: 'PUGNO!', kick: 'CALCIO!', special: 'SUPER CHEF!', chef_grab: 'PRESA DELLO CHEF!', pan_spin: 'PADELLA ROTANTE!', forced_impact: 'IMPATTAMENTO FORZATO!', belly_burst: 'PANCIA D’URTO!', campanian_punch: 'PUGNO CAMPANO!', grandpa_push: 'SPINTA DEL NONNO!' };
-    announce(moveNames[kind], 'Attacco a segno', 0.65);
+    const superName = kind === 'special' ? getFighter(selection.player).superName : undefined;
+    announce(superName ? superName.toUpperCase() + '!' : moveNames[kind], 'Attacco a segno', 0.65);
     cpuVisual.body.rotation.z = -0.22 * player.facing;
     playerVisual.body.rotation.z = ['kick', 'grandpa_push'].includes(kind) ? -0.42 * player.facing : ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -0.3 * player.facing : -0.18 * player.facing;
     playImpact(kind);
     if (['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind)) gameAudio.play('super', selection.player);
     spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
-    if(kind==='special' && selection.player==='albi-sani')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'ice');else if(kind==='special')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'chef');if(kind==='pan_spin')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'pan');if(kind==='forced_impact'||kind==='campanian_punch')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'impact');if(kind==='chef_grab')spawnImpact((player.x+cpu.x)/2,1.35,0.25,'chef_grab');
+    if(kind==='special' && selection.player==='albi-sani')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'ice');else if(kind==='special')spawnSignatureEffect(player.x+player.facing*(selection.player==='big-antonio'?1.5:1.15),0.3,selection.player==='big-antonio'?'slap':'chef');if(kind==='pan_spin')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'pan');if(kind==='forced_impact'||kind==='campanian_punch')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'impact');if(kind==='chef_grab')spawnImpact((player.x+cpu.x)/2,1.35,0.25,'chef_grab');
   } else if (player.cooldown <= 0) {
     announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
     player.cooldown = Math.max(0, getWhiffRecovery(kind,getFighter(selection.player).attacks) - getAttackProfile(kind,getFighter(selection.player).attacks).startup);
@@ -530,9 +538,9 @@ function renderFlow(){
  const back='<button class="arcade-back" data-action="back">← INDIETRO</button>';
  if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions"><label class="nsfw-audio-control"><input id="nsfw-audio" type="checkbox" '+(gameAudio.isNsfwAllowed()?'checked':'')+'> Consenti audio contrassegnato NSFW</label><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" disabled>MULTIPLAYER <small>IN ARRIVO</small></button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 PLAYER · VS CPU · BEST OF THREE</p>';
  else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>PLAYER VS CPU</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">FACILE / NORMALE / DIFFICILE</button></p>';
- else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?(f.id==='albi-sani'?'/assets/sprites/albi-sani/idle.webp':f.spritePath+'/idle.svg'):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
+ else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?getPortraitPath(f.id):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
  else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.id==='piazza-delle-ancore'?'LUNGOMARE · TRAMONTO':'ARENA · INTERNO',!s.available,chosenStage===s.id,s.id==='piazza-delle-ancore'?'/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp':'/assets/stages/la-cucina/preview.svg')).join('')+'</div>';
- else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+(a.id==='albi-sani'?'<img src="/assets/sprites/albi-sani/idle.webp" alt="'+a.name+'">':'<img src="'+a.spritePath+'/idle.svg" alt="'+a.name+'">')+'<b>'+a.name.toUpperCase()+'</b><small>PLAYER</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+(b.id==='albi-sani'?'<img src="/assets/sprites/albi-sani/idle.webp" alt="'+b.name+'">':'<img src="'+b.spritePath+'/idle.svg" alt="'+b.name+'">')+'<b>'+b.name.toUpperCase()+'</b><small>CPU</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
+ else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+'<img src="'+getPortraitPath(a.id)+'" alt="'+a.name+'">'+'<b>'+a.name.toUpperCase()+'</b><small>PLAYER</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+'<img src="'+getPortraitPath(b.id)+'" alt="'+b.name+'">'+'<b>'+b.name.toUpperCase()+'</b><small>CPU</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
  else if(flow.screen==='result'){const outcome=lastMatchOutcome;const title=outcome?.winner==='player'?'VITTORIA!':outcome?.winner==='cpu'?'SCONFITTA':outcome?'PAREGGIO':'MATCH TERMINATO';const subtitle=outcome?(outcome.winner==='draw'?`${outcome.playerName} ${outcome.playerRounds} — ${outcome.cpuRounds} ${outcome.cpuName}`:`${outcome.winner==='player'?outcome.playerName:outcome.cpuName} VINCE (${outcome.playerRounds} — ${outcome.cpuRounds})`):'RIVINCITA?';p.innerHTML=`<p class="arcade-eyebrow">${title}</p><h2>${subtitle}</h2><button class="arcade-primary wide" data-action="rematch">REMATCH</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>`;}
  else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note">Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L<br>Mosse U / I / O · Pausa P</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
  arcadeRoot.appendChild(p);
@@ -751,7 +759,7 @@ function animate() {
     const pulse=effect.kind==='chef'?1+progress*1.25:effect.kind==='belly'?0.75+progress*2.1:0.8+progress*1.9;
     effect.group.scale.setScalar(pulse);
     effect.group.rotation.y+=delta*(effect.kind==='chef'||effect.kind==='pan'?17:2.2);
-    effect.group.position.y=(effect.kind==='belly'?0.12:0.85)+Math.sin(progress*Math.PI)*(effect.kind==='belly'?0.1:0.42);
+    effect.group.position.y=(effect.kind==='belly'?0.12:effect.kind==='slap'?1.6:0.85)+Math.sin(progress*Math.PI)*(effect.kind==='belly'?0.1:0.42);
     effect.group.traverse((object) => {
       if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshBasicMaterial) {
         object.material.opacity = Math.max(0, 0.9 * (1 - progress));
