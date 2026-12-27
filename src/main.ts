@@ -642,7 +642,7 @@ function animate() {
       } else if (cpuDecision.action === 'attack' && cpuDecision.attack) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
         cpuPendingAttack = cpuDecision.attack;
-        cpuWindup = getAttackProfile(cpuPendingAttack,getFighter(selection.cpu).attacks).startup;
+        cpuWindup = getAttackProfile(cpuPendingAttack,getFighter(selection.cpu).attacks).startup + cpuDecision.reactionDelay;
         playCharacterAnimation(selection.cpu, cpuPendingAttack === 'belly_burst' ? 'Special' : cpuPendingAttack === 'grandpa_push' ? 'Kick' : 'Punch');
         cpuVisual.arms[0].rotation.x = -0.55;
         announce('ATTENZIONE!', getFighter(selection.cpu).name+' prepara un attacco', 0.55);
