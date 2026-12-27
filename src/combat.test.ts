@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROSTER } from './roster';
-import { ATTACKS, canGuardAgainst, getAttackCollision, getAttackPhase, getDefenseOutcome, getHealthRatio, getWhiffRecovery, isFighterDefeated, sanitizeDelta, sanitizeFighterState, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
+import { ATTACKS, canGuardAgainst, MAX_HEALTH, getAttackCollision, getAttackPhase, getDefenseOutcome, getHealthRatio, getWhiffRecovery, isFighterDefeated, sanitizeDelta, sanitizeFighterState, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
 
 describe('character signature move profiles', () => {
   it('defines distinct chef and Big Antonio attacks with tuned combat properties', () => {
@@ -16,11 +16,11 @@ describe('character signature move profiles', () => {
     const attacker = createFighter(0, 1);
     const defender = createFighter(1, -1);
     expect(applyAttack(attacker, defender, 'chef_grab')).toBe(true);
-    expect(defender.health).toBe(83);
+    expect(defender.health).toBe(MAX_HEALTH - 17);
     attacker.cooldown = 0;
     defender.invulnerable = 0;
     expect(applyAttack(attacker, defender, 'belly_burst')).toBe(true);
-    expect(defender.health).toBe(56);
+    expect(defender.health).toBe(MAX_HEALTH - 17 - 27);
   });
 });
 
@@ -47,7 +47,7 @@ describe('combat rules', () => {
     const defender = createFighter(0, 1);
     defender.guarding = true;
     expect(applyAttack(attacker, defender, 'punch')).toBe(true);
-    expect(defender.health).toBe(98);
+    expect(defender.health).toBe(MAX_HEALTH - 2);
     expect(defender.stun).toBeLessThan(0.1);
     expect(defender.guardMeter).toBeLessThan(100);
   });
@@ -57,7 +57,7 @@ describe('combat rules', () => {
     const defender = createFighter(0, 1);
     defender.guarding = true;
     expect(applyAttack(attacker, defender, 'punch')).toBe(true);
-    expect(defender.health).toBe(92);
+    expect(defender.health).toBe(MAX_HEALTH - 8);
   });
 
   it('regenerates guard meter after releasing defense', () => {
@@ -68,7 +68,7 @@ describe('combat rules', () => {
   });
 
   it('creates fighters with full health and opposing positions', () => {
-    expect(createFighter(-3, 1)).toMatchObject({ health: 100, x: -3, facing: 1, grounded: true });
+    expect(createFighter(-3, 1)).toMatchObject({ health: MAX_HEALTH, x: -3, facing: 1, grounded: true });
   });
 
   it('uses facing, horizontal range and vertical separation for hit checks', () => {
@@ -103,14 +103,14 @@ describe('combat rules', () => {
     a.health = 0;
     expect(canHit(a, b, 'punch')).toBe(false);
     expect(applyAttack(a, b, 'punch')).toBe(false);
-    expect(b.health).toBe(100);
+    expect(b.health).toBe(MAX_HEALTH);
   });
 
   it('applies damage, knockback, hit stun and recovery', () => {
     const a = createFighter(0, 1);
     const b = createFighter(1, -1);
     expect(applyAttack(a, b, 'kick')).toBe(true);
-    expect(b.health).toBe(87);
+    expect(b.health).toBe(MAX_HEALTH - 13);
     expect(b.stun).toBeGreaterThan(0);
     expect(b.knockback).toBeGreaterThan(0);
     expect(applyAttack(a, b, 'punch')).toBe(false);
@@ -127,7 +127,7 @@ describe('combat rules', () => {
   it('never allows health to drop below zero', () => {
     const a = createFighter(0, 1);
     const b = createFighter(1, -1);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 20; i++) { // more than enough specials to empty the bar
       a.cooldown = 0;
       b.invulnerable = 0;
       applyAttack(a, b, 'special');
@@ -144,7 +144,7 @@ describe('combat rules', () => {
     a.cooldown = 0;
     b.invulnerable = 0;
     expect(applyAttack(a, b, 'punch', Number.POSITIVE_INFINITY)).toBe(true);
-    expect(b.health).toBe(87);
+    expect(b.health).toBe(95 - 8); // an invalid multiplier counts as 1
   });
 
   it('ignores invalid and negative time deltas without corrupting fighter state', () => {
@@ -198,9 +198,9 @@ describe('combat rules', () => {
 describe('defensive and simulation edge cases', () => {
   it('normalizes health to a safe ratio', () => {
     expect(getHealthRatio(createFighter(0, 1))).toBe(1);
-    const fighter = createFighter(0, 1); fighter.health = 35;
-    expect(getHealthRatio(fighter)).toBe(0.35);
-    fighter.health = 150; expect(getHealthRatio(fighter)).toBe(1);
+    const fighter = createFighter(0, 1); fighter.health = MAX_HEALTH * 0.35;
+    expect(getHealthRatio(fighter)).toBeCloseTo(0.35, 10);
+    fighter.health = MAX_HEALTH + 50; expect(getHealthRatio(fighter)).toBe(1);
     fighter.health = Number.NaN; expect(getHealthRatio(fighter)).toBe(0);
   });
   it('detects defeated fighters including invalid health state', () => {
@@ -243,7 +243,7 @@ describe('defensive and simulation edge cases', () => {
   it('keeps damage finite when multiplier is invalid', () => {
     const a = createFighter(0, 1), b = createFighter(1, -1);
     expect(applyAttack(a, b, 'punch', Number.NaN)).toBe(true);
-    expect(b.health).toBe(92);
+    expect(b.health).toBe(MAX_HEALTH - 8);
   });
 });
 
@@ -251,7 +251,7 @@ describe('defensive and simulation edge cases', () => {
 describe('combat regression matrix', () => {
   it('rejects attacks during defender invulnerability', () => {
     const a = createFighter(0, 1), b = createFighter(1, -1); b.invulnerable = 0.01;
-    expect(applyAttack(a, b, 'punch')).toBe(false); expect(b.health).toBe(100);
+    expect(applyAttack(a, b, 'punch')).toBe(false); expect(b.health).toBe(MAX_HEALTH);
   });
   it('allows attacks immediately after invulnerability expires', () => {
     const a = createFighter(0, 1), b = createFighter(1, -1); b.invulnerable = 0.01;
@@ -360,9 +360,9 @@ describe('fighter state integrity', () => {
   });
   it('clamps impossible health, position and guard values', () => {
     const fighter = createFighter(0, 1);
-    fighter.health = 120; fighter.x = 99; fighter.z = -4; fighter.guardMeter = 130;
+    fighter.health = MAX_HEALTH + 20; fighter.x = 99; fighter.z = -4; fighter.guardMeter = 130;
     sanitizeFighterState(fighter);
-    expect(fighter.health).toBe(100); expect(fighter.x).toBe(5.4);
+    expect(fighter.health).toBe(MAX_HEALTH); expect(fighter.x).toBe(5.4);
     expect(fighter.z).toBe(0); expect(fighter.guardMeter).toBe(100);
   });
   it('repairs invalid facing and negative timers', () => {
@@ -462,7 +462,7 @@ describe('guard facing edge cases and whiff recovery', () => {
     const distantDefender = createFighter(5, -1);
     expect(applyAttack(whiffingAttacker, distantDefender, 'kick')).toBe(false);
     expect(whiffingAttacker.cooldown).toBeCloseTo(getWhiffRecovery('kick'));
-    expect(distantDefender.health).toBe(100);
+    expect(distantDefender.health).toBe(MAX_HEALTH);
 
     const hittingAttacker = createFighter(0, 1);
     const nearbyDefender = createFighter(1, -1);
@@ -470,7 +470,7 @@ describe('guard facing edge cases and whiff recovery', () => {
     expect(hittingAttacker.cooldown).toBeCloseTo(
       ATTACKS.kick.startup + ATTACKS.kick.active + ATTACKS.kick.recovery
     );
-    expect(nearbyDefender.health).toBeLessThan(100);
+    expect(nearbyDefender.health).toBeLessThan(MAX_HEALTH);
   });
 
   it('keeps guarding in the defense-resolution path rather than rejecting a valid hit check', () => {
@@ -479,7 +479,7 @@ describe('guard facing edge cases and whiff recovery', () => {
     defender.guarding = true;
     expect(canHit(attacker, defender, 'punch')).toBe(true);
     expect(applyAttack(attacker, defender, 'punch')).toBe(true);
-    expect(defender.health).toBeLessThan(100);
+    expect(defender.health).toBeLessThan(MAX_HEALTH);
     expect(defender.health).toBeGreaterThan(90);
   });
 });

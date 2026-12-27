@@ -12,7 +12,7 @@ import { getStage, type StageId } from './stages';
 import { buildPiazzaDelleAncoreStage } from './stages/piazzaDelleAncore';
 import { applyScreenDrop, buildPaintedStage, PAINTED_STAGES } from './stages/paintedStage';
 import { initialSelection, selectFighter as updateSelection, selectStage as updateStage, type FighterSlot } from './selection';
-import { getAttackProfile, sanitizeDelta, createFighter, tickFighter, type AttackKind, type FighterState } from './combat';
+import { getAttackProfile, sanitizeDelta, createFighter, getHealthRatio, MAX_HEALTH, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 import './ui.css';
 import { createFight, stepFight, type Action, type Fight, type FightEvent, type FightInput } from './fight';
@@ -383,8 +383,8 @@ announce('FIGHT!', 'Preparati allo scontro', 2.2);
 
 const previousHealth:Record<string,number>={};
 function updateHealth(id:string,textId:string,fighter:FighterState){const bar=document.querySelector<HTMLDivElement>(id)!;const trail=document.querySelector<HTMLDivElement>(id==='#player-health'?'#player-health-trail':'#cpu-health-trail');const previous=previousHealth[id]??fighter.health;if(trail&&fighter.health<previous){trail.style.transition='none';trail.style.width=`${previous}%`;requestAnimationFrame(()=>{if(trail){trail.style.transition='';trail.style.width=`${fighter.health}%`;}});}else if(trail)trail.style.width=`${fighter.health}%`;previousHealth[id]=fighter.health;bar.style.width=`${fighter.health}%`;
-  document.querySelector<HTMLElement>(textId)!.textContent = `${fighter.health} / 100`;
-  bar.classList.toggle('critical', fighter.health <= 30);
+  document.querySelector<HTMLElement>(textId)!.textContent = `${fighter.health} / ${MAX_HEALTH}`;
+  bar.classList.toggle('critical', getHealthRatio(fighter) <= 0.3);
 }
 
 type GameMode = 'cpu' | 'versus' | 'ladder';
@@ -403,7 +403,8 @@ const queued: Array<{ action: Action | null; jump: boolean; down: boolean }> = [
 function newFight(): Fight {
   const sides = [selection.player, selection.cpu].map((id, i) => {
     const tune = i === 1 && gameMode !== 'versus' ? CPU_TUNING[cpuDifficulty] : null;
-    return { ...combatSetup(id), walk: tune?.walk ?? 1, damage: tune?.damage ?? 1 };
+    const setup = combatSetup(id);
+    return { ...setup, walk: tune?.walk ?? 1, damage: setup.damage * (tune?.damage ?? 1) };
   });
   return createFight(player, cpu, [sides[0], sides[1]]);
 }
@@ -747,7 +748,7 @@ function finishRound(winner: 0 | 1 | null) {
   scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
   updatePips();
   matchFinished = playerRounds === 2 || cpuRounds === 2 || roundNumber >= 3;
-  const perfect = winner !== null && (winner ? cpu : player).health === 100;
+  const perfect = winner !== null && (winner ? cpu : player).health === MAX_HEALTH;
   const lines = winner === null ? [] : TAUNTS[winner ? selection.cpu : selection.player];
   message.classList.remove('visible');
   fxLayer.replaceChildren();
@@ -833,7 +834,7 @@ function updateHud() {
   const readySupers = document.querySelectorAll('.move-super');
   if (a.meter >= 100 && !readySupers[0]?.classList.contains('ready')) synth.sfx('ready');
   readySupers.forEach((button) => button.classList.toggle('ready', a.meter >= 100));
-  synth.setIntense(!ended && Math.min(player.health, cpu.health) <= 30);
+  synth.setIntense(!ended && Math.min(player.health, cpu.health) <= MAX_HEALTH * 0.3);
 }
 
 function resetRound() {

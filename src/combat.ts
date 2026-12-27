@@ -84,8 +84,11 @@ export function registerComboInput(state: ComboState, kind: AttackKind, now: num
   return state.chain > 1 ? 1 + (state.chain - 1) * 0.08 : 1;
 }
 
+/** A full health bar. Long enough for a round of about 35 seconds. */
+export const MAX_HEALTH = 250;
+
 export const createFighter = (x: number, facing: 1 | -1): FighterState => ({
-  health: 100, x, z: 0, facing, cooldown: 0, stun: 0,
+  health: MAX_HEALTH, x, z: 0, facing, cooldown: 0, stun: 0,
   jumpVelocity: 0, grounded: true, knockback: 0, invulnerable: 0, guarding: false, guardMeter: 100
 });
 
@@ -114,7 +117,7 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
   const damageScale = guarded ? 0.22 : 1;
   const rawDamage = Math.round(profile.damage * safeMultiplier * damageScale);
   const appliedDamage = guarded ? Math.max(1, rawDamage) : rawDamage;
-  defender.health = Math.max(0, Math.min(100, defender.health - appliedDamage));
+  defender.health = Math.max(0, Math.min(MAX_HEALTH, defender.health - appliedDamage));
   defender.stun = guarded ? 0.06 : ['special', 'belly_burst', 'forced_impact', 'polish', 'bald_ray'].includes(kind) ? 0.7 : ['kick', 'pan_spin', 'grandpa_push', 'pizza_bomb', 'spaghetti_whip', 'drill_bore', 'jackhammer', 'headbutt', 'bowling'].includes(kind) ? 0.32 : 0.2;
   defender.knockback = profile.knockback * attacker.facing * (guarded ? 0.16 : 1);
   if (guarded) defender.guardMeter = Math.max(0, defender.guardMeter - (['special', 'belly_burst', 'polish'].includes(kind) ? 42 : ['kick', 'pan_spin', 'forced_impact', 'pizza_bomb', 'spaghetti_whip', 'drill_bore', 'headbutt', 'bowling'].includes(kind) ? 24 : 14));
@@ -210,7 +213,7 @@ export function spendSuperMeter(current: number): number | null {
 
 /** Safe normalized health value for HUDs and match rules. */
 export function getHealthRatio(fighter: FighterState): number {
-  return Number.isFinite(fighter.health) ? Math.max(0, Math.min(1, fighter.health / 100)) : 0;
+  return Number.isFinite(fighter.health) ? Math.max(0, Math.min(1, fighter.health / MAX_HEALTH)) : 0;
 }
 
 /** A fighter at zero health cannot move, jump, guard or attack. */
@@ -239,7 +242,7 @@ export function sanitizeDelta(delta: number, maximum = 0.05): number {
 
 /** Repairs impossible numeric states before they can poison the simulation. */
 export function sanitizeFighterState(fighter: FighterState): FighterState {
-  fighter.health = Number.isFinite(fighter.health) ? Math.max(0, Math.min(100, fighter.health)) : 0;
+  fighter.health = Number.isFinite(fighter.health) ? Math.max(0, Math.min(MAX_HEALTH, fighter.health)) : 0;
   fighter.x = Number.isFinite(fighter.x) ? Math.max(-5.4, Math.min(5.4, fighter.x)) : 0;
   fighter.z = Number.isFinite(fighter.z) ? Math.max(0, Math.min(4, fighter.z)) : 0;
   fighter.facing = fighter.facing === -1 ? -1 : 1;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFighter } from './combat';
+import { createFighter, MAX_HEALTH } from './combat';
 import { BUFFER_SECONDS, createFight, idleInput, stepFight, type Action, type Fight, type FightEvent, type FightInput } from './fight';
 import { createBrain, think } from './cpuBrain';
 import { ROSTER, type CharacterId } from './roster';
@@ -26,7 +26,7 @@ describe('fight simulation', () => {
       inputs[side] = press('punch');
       expect(stepFight(fight, inputs, 1 / 60).map((e) => e.type)).toEqual(['windup']);
       expect(run(fight, 0.3).map((e) => e.type)).toContain('hit');
-      expect(fight.sides[side ? 0 : 1].state.health).toBeLessThan(100);
+      expect(fight.sides[side ? 0 : 1].state.health).toBeLessThan(MAX_HEALTH);
       expect(fight.sides[side].meter).toBeGreaterThan(0);
     }
   });
