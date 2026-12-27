@@ -38,5 +38,5 @@ Picchiaduro 2.5D (sprite HD) nel browser. Vite, TypeScript, Three.js; deploy sta
 - Non leggere `node_modules`, `dist` o sorgenti grezzi di sprite/audio salvo stretta necessità.
 - Riporta errori e riepiloghi, non output integrali.
 - Subagent solo per lavoro davvero parallelo o revisione indipendente, mai per compiti banali.
-- `HANDOFF.md` e `IMPROVEMENTS.md` sono note storiche: fa fede il codice.
+- `HANDOFF.md` riassume lo stato per i collaboratori: aggiornalo a fine sessione. `IMPROVEMENTS.md` è una nota storica. Fa fede il codice.
 - Risposte concise: causa, file modificati, esito dei controlli.
