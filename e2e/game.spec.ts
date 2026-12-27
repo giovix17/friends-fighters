@@ -57,7 +57,7 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
 });
 
 test('keeps touch controls usable below 720px', async ({ page }) => {
- await page.setViewportSize({width:360,height:780});await page.goto('/');
+ await page.setViewportSize({width:360,height:780});await page.goto('/', { waitUntil: 'domcontentloaded' });
  await expect(page.locator('#arcade-flow')).toBeVisible();
  await page.getByRole('button',{name:/GIOCA/}).click();await page.getByRole('button',{name:/ARCADE/}).click();
  await expect(page.locator('.arcade-grid')).toBeVisible();
@@ -69,7 +69,7 @@ test('keeps touch controls usable below 720px', async ({ page }) => {
 
 test('card portrait falls back when its image request fails', async ({ page }) => {
  await page.route('**/assets/sprites/albi-sani/idle.webp', route => route.abort());
- await page.goto('/');
+ await page.goto('/', { waitUntil: 'domcontentloaded' });
  await page.getByRole('button',{name:/GIOCA/}).click();
  await page.getByRole('button',{name:/ARCADE/}).click();
  const image=page.locator('[data-choice="albi-sani"] img');
@@ -91,7 +91,7 @@ test('mute UI is connected and NSFW intro requires explicit consent', async ({ p
  let blockedIntroRequests=0;
  await page.route('**/assets/audio/giovanni/intro.mp3', async route => { blockedIntroRequests++; await route.abort(); });
  const manifestLoaded=page.waitForResponse(response => response.url().endsWith('/assets/audio/giovanni/manifest.json'));
- await page.goto('/');
+ await page.goto('/', { waitUntil: 'domcontentloaded' });
  await manifestLoaded;
  await expect(page.locator('#nsfw-audio')).not.toBeChecked();
  await enterDefaultFight(page);
@@ -106,7 +106,7 @@ test('mute UI is connected and NSFW intro requires explicit consent', async ({ p
  let consentIntroRequests=0;
  await consentPage.route('**/assets/audio/giovanni/intro.mp3', async route => { consentIntroRequests++; await route.abort(); });
  const consentManifest=consentPage.waitForResponse(response => response.url().endsWith('/assets/audio/giovanni/manifest.json'));
- await consentPage.goto('/');
+ await consentPage.goto('/', { waitUntil: 'domcontentloaded' });
  await consentManifest;
  await consentPage.locator('#nsfw-audio').check();
  await enterDefaultFight(consentPage);

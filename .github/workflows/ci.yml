@@ -22,6 +22,10 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
+      - name: Ensure source archive is not copied into dist
+        run: |
+          test -f assets-source/giovanni-core-ready.zip
+          test ! -e dist/assets/giovanni-core-ready.zip
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - name: Upload Playwright screenshots
