@@ -297,6 +297,7 @@ let matchFinished = false;
 let roundNumber = 1;
 let playerRounds = 0;
 let cpuRounds = 0;
+let lastMatchOutcome: { winner: 'player' | 'cpu' | 'draw'; playerName: string; cpuName: string; playerRounds: number; cpuRounds: number } | null = null;
 let messageUntil = 2.2;
 let lastFrameTime = performance.now() / 1000;
 let lastCpuAttack = 0;
@@ -388,6 +389,8 @@ function attack(kind: AttackKind) {
 function resetRound() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
+  delete previousHealth['#player-health'];
+  delete previousHealth['#cpu-health'];
   remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; playerWindup = 0; playerPendingAttack = null; playerPendingSuper = false; resolvingPlayerAttack = false; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
   playerSuperMeter = 0;
   for (const entry of loadedCharacters) { entry.currentPose = 'idle'; entry.lockUntil = 0; entry.setPose('idle'); }
@@ -493,7 +496,7 @@ function renderFlow(){
  else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?(f.id==='albi-sani'?'/assets/sprites/albi-sani/idle.webp':f.spritePath+'/idle.svg'):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
  else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.id==='piazza-delle-ancore'?'LUNGOMARE · TRAMONTO':'ARENA · INTERNO',!s.available,chosenStage===s.id,s.id==='piazza-delle-ancore'?'/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp':'/assets/stages/la-cucina/preview.svg')).join('')+'</div>';
  else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+(a.id==='albi-sani'?'<img src="/assets/sprites/albi-sani/idle.webp" alt="'+a.name+'">':'<img src="'+a.spritePath+'/idle.svg" alt="'+a.name+'">')+'<b>'+a.name.toUpperCase()+'</b><small>PLAYER</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+(b.id==='albi-sani'?'<img src="/assets/sprites/albi-sani/idle.webp" alt="'+b.name+'">':'<img src="'+b.spritePath+'/idle.svg" alt="'+b.name+'">')+'<b>'+b.name.toUpperCase()+'</b><small>CPU</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
- else if(flow.screen==='result')p.innerHTML='<p class="arcade-eyebrow">MATCH TERMINATO</p><h2>RIVINCITA?</h2><button class="arcade-primary wide" data-action="rematch">REMATCH</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>';
+ else if(flow.screen==='result'){const outcome=lastMatchOutcome;const title=outcome?.winner==='player'?'VITTORIA!':outcome?.winner==='cpu'?'SCONFITTA':outcome?'PAREGGIO':'MATCH TERMINATO';const subtitle=outcome?(outcome.winner==='draw'?`${outcome.playerName} ${outcome.playerRounds} — ${outcome.cpuRounds} ${outcome.cpuName}`:`${outcome.winner==='player'?outcome.playerName:outcome.cpuName} VINCE (${outcome.playerRounds} — ${outcome.cpuRounds})`):'RIVINCITA?';p.innerHTML=`<p class="arcade-eyebrow">${title}</p><h2>${subtitle}</h2><button class="arcade-primary wide" data-action="rematch">REMATCH</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>`;}
  else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note">Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L<br>Mosse U / I / O · Pausa P</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
  arcadeRoot.appendChild(p);
  p.querySelector<HTMLInputElement>('#nsfw-audio')?.addEventListener('change',event=>gameAudio.setNsfwAllowed((event.currentTarget as HTMLInputElement).checked));
@@ -532,7 +535,15 @@ window.addEventListener('keydown', (event) => {
   if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(key)) event.preventDefault();
   keys.add(key);
   if (event.repeat) return;
-  if (key === 's' || key === 'shift') { if (!player.guarding) gameAudio.play('guard', selection.player); player.guarding = true; }
+  if (key === 'm') { toggleSound(); return; }
+  if (!fightActive) return;
+  if (key === 'p' || key === 'escape') { togglePause(); return; }
+  if (key === 'r') { if (ended) nextRound(); else resetMatch(); return; }
+  if (key === '1') { setDifficulty('easy'); return; }
+  if (key === '2') { setDifficulty('normal'); return; }
+  if (key === '3') { setDifficulty('hard'); return; }
+  if (ended || paused || player.health <= 0) return;
+  if (key === 's' || key === 'shift') { if (!player.guarding && player.guardMeter > 0) gameAudio.play('guard', selection.player); player.guarding = player.guardMeter > 0; }
   if (key === 'j') attack('punch');
   if (key === 'k') attack('kick');
   if (key === 'l') attack('special');
@@ -540,18 +551,13 @@ window.addEventListener('keydown', (event) => {
   if (key === 'i') attack('pan_spin');
   if (key === 'o') attack('forced_impact');
   if (key === 'w' || key === 'arrowup') jumpFighter(player);
-  if (key === 'r') { if (ended) nextRound(); else resetMatch(); }
-  if (key === 'p' || key === 'escape') togglePause();
-  if (key === 'm') toggleSound();
-  if (key === '1') setDifficulty('easy');
-  if (key === '2') setDifficulty('normal');
-  if (key === '3') setDifficulty('hard');
 });
 window.addEventListener('keyup', (event) => { keys.delete(event.key.toLowerCase()); if (event.key.toLowerCase() === 's' || event.key === 'Shift') player.guarding = false; });
 document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
   const key = button.dataset.key!;
   button.addEventListener('pointerdown', (event) => {
     event.preventDefault();
+    if (!fightActive || ended || paused || player.health <= 0) return;
     if (key === 'j') attack('punch');
     else if (key === 'k') attack('kick');
     else if (key === 'l') attack('special');
@@ -559,7 +565,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
     else if (key === 'i') attack('pan_spin');
     else if (key === 'o') attack('forced_impact');
     else if (key === 'w') jumpFighter(player);
-    else if (key === 's') { if (!player.guarding) gameAudio.play('guard', selection.player); player.guarding = true; }
+    else if (key === 's') { if (!player.guarding && player.guardMeter > 0) gameAudio.play('guard', selection.player); player.guarding = player.guardMeter > 0; }
     else keys.add(key);
   });
   for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { keys.delete(key); if (key === 's') player.guarding = false; });
@@ -666,17 +672,36 @@ function animate() {
     cpuVisual.legs[0].rotation.x = distance > 1.6 ? walk * 0.7 : 0;
     cpuVisual.legs[1].rotation.x = distance > 1.6 ? -walk * 0.7 : 0;
     if (remaining <= 0 || player.health <= 0 || cpu.health <= 0) {
-      if (player.health <= 0) gameAudio.play('ko', selection.player);
-      else if (cpu.health <= 0) gameAudio.play('ko', selection.cpu);
+      if (player.health <= 0) {
+        gameAudio.play('ko', selection.player);
+        playCharacterAnimation(selection.player, 'Knockdown');
+      } else if (cpu.health <= 0) {
+        gameAudio.play('ko', selection.cpu);
+        playCharacterAnimation(selection.cpu, 'Knockdown');
+      }
+      if (player.health > cpu.health) playCharacterAnimation(selection.player, 'Victory');
+      else if (cpu.health > player.health) playCharacterAnimation(selection.cpu, 'Victory');
       ended = true;
-      const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? getFighter(selection.player).name.toUpperCase()+' VINCE!' : getFighter(selection.cpu).name.toUpperCase()+' VINCE!';
+      const playerName = getFighter(selection.player).name.toUpperCase();
+      const cpuName = getFighter(selection.cpu).name.toUpperCase();
+      const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? `${playerName} VINCE!` : `${cpuName} VINCE!`;
       if (player.health > cpu.health) playerRounds++;
       else if (cpu.health > player.health) cpuRounds++;
       scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
       matchFinished = playerRounds === 2 || cpuRounds === 2 || roundNumber >= 3;
-      announce(matchFinished ? (playerRounds > cpuRounds ? 'MATCH VINTO!' : cpuRounds > playerRounds ? 'BIG ANTONIO VINCE IL MATCH!' : 'MATCH IN PARITÀ') : winner, matchFinished ? 'Premi R o NUOVO MATCH per ricominciare' : 'Premi R per il round successivo', 999);
-      if(matchFinished){fightActive=false;flow={screen:'result',player:selection.player,cpu:selection.cpu,stage:selection.stage};renderFlow();}
-      if(matchFinished){fightActive=false;flow={screen:'result',player:selection.player,cpu:selection.cpu,stage:selection.stage};renderFlow();}
+      announce(matchFinished ? (playerRounds > cpuRounds ? 'MATCH VINTO!' : cpuRounds > playerRounds ? `${cpuName} VINCE IL MATCH!` : 'MATCH IN PARITÀ') : winner, matchFinished ? 'Premi R o NUOVO MATCH per ricominciare' : 'Premi R per il round successivo', 999);
+      if (matchFinished) {
+        lastMatchOutcome = {
+          winner: playerRounds > cpuRounds ? 'player' : cpuRounds > playerRounds ? 'cpu' : 'draw',
+          playerName,
+          cpuName,
+          playerRounds,
+          cpuRounds
+        };
+        fightActive = false;
+        flow = { screen: 'result', player: selection.player, cpu: selection.cpu, stage: selection.stage };
+        renderFlow();
+      }
     }
     if (elapsed > messageUntil && !ended && !paused) message.classList.remove('visible');
   }
@@ -747,6 +772,9 @@ function animate() {
   guardFill.style.width = `${player.guardMeter}%`;
   guardText.textContent = `DIFESA ${Math.round(player.guardMeter)}%`;
   guardFill.classList.toggle('critical', player.guardMeter < 25);
+  cpuGuardFill.style.width = `${cpu.guardMeter}%`;
+  cpuGuardText.textContent = `DIFESA ${Math.round(cpu.guardMeter)}%`;
+  cpuGuardFill.classList.toggle('critical', cpu.guardMeter < 25);
   superFill.style.width = `${playerSuperMeter}%`;
   superFill.classList.toggle('ready', playerSuperMeter >= 100);
   superText.textContent = playerSuperMeter >= 100 ? 'SUPER READY · PREMI L' : `SUPER ${Math.round(playerSuperMeter)}% · PUGNO +22 · CALCIO +34`;
