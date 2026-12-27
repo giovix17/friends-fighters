@@ -385,3 +385,5 @@ body{color:var(--ff-text);font-family:'DM Sans',sans-serif}
  .mobile-controls{gap:8px}
 }
 @media(prefers-reduced-motion:reduce){.vs-stamp{animation:none}.arcade-choice img{transition:none}}
+
+.arcade-choice img[hidden],.portrait-placeholder[hidden]{display:none}
