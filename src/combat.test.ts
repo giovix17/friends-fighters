@@ -388,3 +388,62 @@ describe('fighter state integrity', () => {
     expect(fighter.x).toBeCloseTo(0.42);
   });
 });
+
+
+describe('combat engine phase and collision contracts', () => {
+  it('separates startup, active, recovery and completion at exact boundaries', async () => {
+    const { getAttackPhase } = await import('./combat');
+    const profile = { damage: 10, range: 2, height: 1, startup: 0.1, active: 0.2, recovery: 0.3, knockback: 1 };
+    expect(getAttackPhase(profile, 0)).toBe('startup');
+    expect(getAttackPhase(profile, 0.099)).toBe('startup');
+    expect(getAttackPhase(profile, 0.1)).toBe('active');
+    expect(getAttackPhase(profile, 0.299)).toBe('active');
+    expect(getAttackPhase(profile, 0.3)).toBe('recovery');
+    expect(getAttackPhase(profile, 0.599)).toBe('recovery');
+    expect(getAttackPhase(profile, 0.6)).toBe('complete');
+    expect(getAttackPhase(profile, Number.NaN)).toBe('startup');
+  });
+
+  it('reports horizontal facing, reach and vertical overlap independently', async () => {
+    const { getAttackCollision } = await import('./combat');
+    const attacker = createFighter(0, 1);
+    const defender = createFighter(1.5, -1);
+    const collision = getAttackCollision(attacker, defender, 'punch');
+    expect(collision).toMatchObject({ inFront: true, withinRange: true, verticalOverlap: true });
+    defender.x = -1;
+    expect(getAttackCollision(attacker, defender, 'punch').inFront).toBe(false);
+    defender.x = 1.5;
+    defender.z = 2;
+    expect(getAttackCollision(attacker, defender, 'punch').verticalOverlap).toBe(false);
+  });
+
+  it('keeps a whiff costly for the full startup plus active and recovery budget', () => {
+    const expected = ATTACKS.kick.startup + ATTACKS.kick.active + ATTACKS.kick.recovery * 0.72;
+    expect(getWhiffRecovery('kick')).toBeCloseTo(expected);
+    const attacker = createFighter(0, 1);
+    const defender = createFighter(5, -1);
+    expect(applyAttack(attacker, defender, 'kick')).toBe(false);
+    expect(attacker.cooldown).toBe(0);
+  });
+
+  it('blocks only frontal attacks while guard is active and has stamina', async () => {
+    const { getDefenseOutcome } = await import('./combat');
+    const attacker = createFighter(1, -1);
+    const defender = createFighter(0, 1);
+    defender.guarding = true;
+    expect(getDefenseOutcome(attacker, defender)).toBe('block');
+    expect(getDefenseOutcome(createFighter(-1, 1), defender)).toBe('hit');
+    defender.guardMeter = 0;
+    expect(getDefenseOutcome(attacker, defender)).toBe('hit');
+  });
+
+  it('resets combo state after the allowed input window and preserves the next chain', () => {
+    const combo = createComboState();
+    expect(registerComboInput(combo, 'punch', 1)).toBe(1);
+    expect(registerComboInput(combo, 'kick', 1.5)).toBeGreaterThan(1);
+    expect(registerComboInput(combo, 'special', 2.2)).toBe(1.5);
+    expect(registerComboInput(combo, 'punch', 3.36)).toBe(1);
+    expect(combo.sequence).toEqual(['punch']);
+    expect(combo.chain).toBe(1);
+  });
+});
