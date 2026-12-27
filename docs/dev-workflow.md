@@ -83,4 +83,9 @@ Oltre ai vincoli di `CLAUDE.md`: niente lavoro fuori scope (un problema trovato 
 | Connettori | Blocca deploy, merge e variabili d'ambiente |
 | Fine turno | Segnala asset cambiati per altre vie |
 
-Leggono il testo dei comandi: non sono una sandbox. Se un hook di protezione va in errore l'azione è bloccata: correggi `.claude/settings.json` a mano.
+**Sessioni cloud**:
+- La modalità si sceglie nel menu accanto al campo di testo; il `defaultMode` del repo non ha sostituito `auto`. Le modifiche ai file non chiedono conferma in nessuna modalità.
+- Secondo la documentazione dell'ambiente, `permissions.allow` vale dopo il commit e nelle sessioni con un solo repository. Non verificato dal vivo: una CLI avviata a mano nel container lo ignora perché la cartella non è attendibile.
+- In `auto` un comando fuori elenco può essere eseguito senza chiedere: per ciò che non deve mai accadere serve un blocco.
+
+Gli hook analizzano il comando (virgolette, concatenazioni, `bash -c`, `$(…)`): il testo passato a `echo` o `grep` non li attiva. Non leggono il contenuto degli script né sono una sandbox. Se un hook di protezione va in errore l'azione è bloccata: correggi `.claude/settings.json` a mano.

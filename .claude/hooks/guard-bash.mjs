@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decide, git, input, isAsset, isSecret, isSensitive, preexisting, repoPath, root, typecheck } from './lib.mjs';
 import { RESTRICTED_AGENTS, violation } from './readonly-bash.mjs';
+import { canonical } from './shell.mjs';
 
 const data = input();
 const raw = data.tool_input?.command ?? '';
@@ -11,9 +12,8 @@ const refusal = restricted ? violation(restricted, raw) : '';
 if (refusal) decide('deny', refusal);
 
 const cwd = root(data);
-const command = raw
-  .replace(/["']/g, '')
-  .replace(/\bgit(?:\s+(?:-C|-c)\s+\S+|\s+--no-pager|\s+--(?:git-dir|work-tree)=\S+)+/g, 'git');
+const { text, opaque } = canonical(raw);
+const command = text.replace(/\bgit(?:\s+(?:-C|-c)\s+\S+|\s+--no-pager|\s+--(?:git-dir|work-tree)=\S+)+/g, 'git');
 const has = (pattern) => pattern.test(command);
 const segments = command.split(/&&|\|\||[;|\n]/).map((s) => s.trim()).filter(Boolean);
 const branch = () => { try { return git(cwd, 'branch', '--show-current').trim(); } catch { return ''; } };
@@ -87,3 +87,4 @@ if (dirty.length && has(/\bgit\s+(add\s+[^;&|]*(-A\b|--all\b|-u\b|\.(\s|$))|comm
 if (has(/\bgit\s+add\s+[^;&|]*(-f\b|--force)/)) decide('ask', 'Forza l’aggiunta di file ignorati.');
 if (has(/\b(npm\s+(install|i|add)|pnpm\s+add|yarn\s+add)\s+(-\S+\s+)*[@a-z]/i))
   decide('ask', 'Aggiunge o aggiorna una dipendenza: serve autorizzazione.');
+if (opaque.length) decide('ask', `Non è possibile controllare cosa eseguirà: ${opaque.join(', ')}.`);
