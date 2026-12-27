@@ -11,6 +11,9 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - `README.md` ha modifiche non committate da lasciare fuori dai commit.
 
 ## Decisioni tecniche
+- Un colpo vale per tutta la sua durata `active`, una volta sola.
+- Portata = `reach` di chi colpisce (punta dell’arto, slancio compreso, scie escluse) + `body` di chi riceve. Un disegno o uno slancio nuovo richiede di rimisurare: `e2e/reach.spec.ts` lo controlla (punte in `e2e/limbTips.ts`). Lanci, area e cariche tengono `range`.
+- Le simulazioni usano `combatSetup()`, le stesse regole del gioco.
 - Scala e piedi degli sprite stanno in `src/spriteFrame.ts` (2,7 unità = 1,70 m). La larghezza viene dal rapporto del canvas. Un disegno nuovo richiede i suoi pixel vuoti sotto i piedi: `e2e/sprites.spec.ts` li controlla sulle immagini vere.
 - Il workflow GitHub di deploy è stato rimosso: pubblica solo Cloudflare Workers Builds.
 - I due combattenti stanno alla stessa profondità (`fighterDepth`); non usare `renderOrder` sul gruppo, che scavalcherebbe gli effetti.

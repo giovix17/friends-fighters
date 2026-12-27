@@ -31,7 +31,6 @@ Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza at
 ## 5. Cosa NON funziona / manca
 Dettagli e misure: `docs/audit-qualita.md`.
 **Rotto**
-- Contatto a schermo ≠ colpo: portata `range+0.48` slegata dal disegno (144/204 combinazioni "tocca ma manca"); impatto deciso a fine startup con sprite arretrato; `active` inutilizzato.
 - Round da 10 s; Albisani vince circa 73%.
 
 **Non fatto**
@@ -84,14 +83,14 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Punti 1–4 in produzione. Prossimo: punto 5 (impatto sincronizzato e finestra attiva).
+Punti 1–4 in produzione. Punti 5 e 6 nel branch `fix/hit-sync-range`, in attesa di revisione e merge. Prossimo: punto 7 (salute 250).
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ✔ Griglia arene telefono (fatto).
 2. ✔ Posa d’attacco visibile in movimento (fatto).
 3. ✔ Stessa profondità, `fighterDepth` in `cameraFraming.ts` (fatto).
 4. ✔ Normalizzazione sprite (`src/spriteFrame.ts`): proporzioni del canvas, piedi ≤0,02, Giovanni e Albisani a 1,75 m. Portata invariata: da ritarare sul disegno al punto 6.
-5. Impatto sincronizzato e finestra attiva — `fight.ts`, `fighterMotion.ts`; fatto: test sui frame attivi.
-6. Portata per posa — `combat.ts`, `roster.ts`; fatto: scarto visivo ≤0,25.
+5. ✔ Il colpo si decide durante `active`, con l’arto disteso (`strike` in `fight.ts`).
+6. ✔ Portata per posa: `reach` e `body` in `roster.ts`, `combatSetup()`; scarto massimo 0,18 (`e2e/reach.spec.ts`). Scie escluse.
 7. Salute 250, danni −20%, Albisani ritoccato (approvato) — `combat.ts`, `roster.ts`, HUD; fatto: round ~35 s, vittorie simulate 35–65%.
 8. Menu pausa (riprendi, round, selezione, menu) — `main.ts`, `uiFlow.ts`; fatto: nessun timer o effetto residuo.
 9. ★ Ombre sfumate per corporatura — `main.ts`.
