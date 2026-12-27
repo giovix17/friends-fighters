@@ -421,7 +421,7 @@ describe('combat engine phase and collision contracts', () => {
     const attacker = createFighter(0, 1);
     const defender = createFighter(5, -1);
     expect(applyAttack(attacker, defender, 'kick')).toBe(false);
-    expect(attacker.cooldown).toBe(0);
+    expect(attacker.cooldown).toBeCloseTo(getWhiffRecovery('kick'));
   });
 
   it('blocks only frontal attacks while guard is active and has stamina', () => {
