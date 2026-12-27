@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
+import { COMBAT_AUDIO_ENABLED } from '../src/audioConfig';
 
 test('arcade flow: menu → mode → fighters → stage → VS → fight', async ({ page }) => {
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
@@ -109,7 +110,9 @@ test('mute UI is connected and NSFW intro requires explicit consent', async ({ p
  await consentManifest;
  await consentPage.locator('#nsfw-audio').check();
  await enterDefaultFight(consentPage);
- await expect.poll(() => consentIntroRequests).toBe(1);
+ // While fight audio is switched off no voice may be requested, even with consent.
+ if (COMBAT_AUDIO_ENABLED) await expect.poll(() => consentIntroRequests).toBe(1);
+ else { await consentPage.waitForTimeout(500); expect(consentIntroRequests).toBe(0); }
  await consentPage.close();
 });
 
