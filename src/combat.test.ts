@@ -391,8 +391,7 @@ describe('fighter state integrity', () => {
 
 
 describe('combat engine phase and collision contracts', () => {
-  it('separates startup, active, recovery and completion at exact boundaries', async () => {
-    const { getAttackPhase } = await import('./combat');
+  it('separates startup, active, recovery and completion at exact boundaries', () => {
     const profile = { damage: 10, range: 2, height: 1, startup: 0.1, active: 0.2, recovery: 0.3, knockback: 1 };
     expect(getAttackPhase(profile, 0)).toBe('startup');
     expect(getAttackPhase(profile, 0.099)).toBe('startup');
@@ -404,8 +403,7 @@ describe('combat engine phase and collision contracts', () => {
     expect(getAttackPhase(profile, Number.NaN)).toBe('startup');
   });
 
-  it('reports horizontal facing, reach and vertical overlap independently', async () => {
-    const { getAttackCollision } = await import('./combat');
+  it('reports horizontal facing, reach and vertical overlap independently', () => {
     const attacker = createFighter(0, 1);
     const defender = createFighter(1.5, -1);
     const collision = getAttackCollision(attacker, defender, 'punch');
@@ -426,8 +424,7 @@ describe('combat engine phase and collision contracts', () => {
     expect(attacker.cooldown).toBe(0);
   });
 
-  it('blocks only frontal attacks while guard is active and has stamina', async () => {
-    const { getDefenseOutcome } = await import('./combat');
+  it('blocks only frontal attacks while guard is active and has stamina', () => {
     const attacker = createFighter(1, -1);
     const defender = createFighter(0, 1);
     defender.guarding = true;
