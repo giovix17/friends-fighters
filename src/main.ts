@@ -317,8 +317,7 @@ const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
 const restart = document.querySelector<HTMLButtonElement>('#restart')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
-const nsfwAudioToggle = document.querySelector<HTMLInputElement>('#nsfw-audio')!;
-nsfwAudioToggle.addEventListener('change', () => gameAudio.setNsfwAllowed(nsfwAudioToggle.checked));
+
 const guardFill = document.querySelector<HTMLDivElement>('#player-guard')!;
 const guardText = document.querySelector<HTMLElement>('#player-guard-text')!;
 const cpuGuardFill = document.querySelector<HTMLDivElement>('#cpu-guard')!;
@@ -489,7 +488,7 @@ function renderFlow(){
  arcadeRoot.innerHTML='';arcadeRoot.hidden=flow.screen==='fight';if(flow.screen==='fight'){fightActive=true;return;}fightActive=false;keys.clear();
  const p=document.createElement('div');p.className='arcade-panel';
  const back='<button class="arcade-back" data-action="back">← INDIETRO</button>';
- if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions"><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" disabled>MULTIPLAYER <small>IN ARRIVO</small></button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 PLAYER · VS CPU · BEST OF THREE</p>';
+ if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions"><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" disabled>MULTIPLAYER <small>IN ARRIVO</small></button><button class="arcade-secondary" data-action="controls">COMANDI</button><label class="nsfw-audio-control"><input id="nsfw-audio" type="checkbox" '+(gameAudio.isNsfwAllowed()?'checked':'')+'> Consenti audio contrassegnato NSFW</label></div><p class="arcade-kicker">1 PLAYER · VS CPU · BEST OF THREE</p>';
  else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>PLAYER VS CPU</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">FACILE / NORMALE / DIFFICILE</button></p>';
  else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?(f.id==='albi-sani'?'/assets/sprites/albi-sani/idle.webp':f.spritePath+'/idle.svg'):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
  else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.id==='piazza-delle-ancore'?'LUNGOMARE · TRAMONTO':'ARENA · INTERNO',!s.available,chosenStage===s.id,s.id==='piazza-delle-ancore'?'/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp':'/assets/stages/la-cucina/preview.svg')).join('')+'</div>';
@@ -497,6 +496,7 @@ function renderFlow(){
  else if(flow.screen==='result')p.innerHTML='<p class="arcade-eyebrow">MATCH TERMINATO</p><h2>RIVINCITA?</h2><button class="arcade-primary wide" data-action="rematch">REMATCH</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>';
  else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note">Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L<br>Mosse U / I / O · Pausa P</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
  arcadeRoot.appendChild(p);
+ p.querySelector<HTMLInputElement>('#nsfw-audio')?.addEventListener('change',event=>gameAudio.setNsfwAllowed((event.currentTarget as HTMLInputElement).checked));
  p.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.addEventListener('click',()=>void action(b.dataset.action!)));
  p.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.choice!;if(flow.screen==='fighter-select'){if(selectedSlot==='player')chosenPlayer=v as CharacterId;else chosenCpu=v as CharacterId;renderFlow();}else if(flow.screen==='stage-select'&&STAGES[v as StageId].available){chosenStage=v as StageId;sendFlow({type:'SELECT_STAGE',stage:chosenStage});}}));
  p.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(b=>b.addEventListener('click',()=>{selectedSlot=b.dataset.slot as FighterSlot;renderFlow();}));
