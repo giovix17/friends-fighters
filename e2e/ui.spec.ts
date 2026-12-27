@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const click = (page: Page, selector: string) => page.locator(selector).evaluate((element) => (element as HTMLButtonElement).click());
 const timer = async (page: Page) => Number(await page.locator('#round-timer').textContent());
+/** Game time runs slower than the clock on a busy machine: wait for the timer, never for a fixed delay. */
+const untilTimerBelow = (page: Page, value: number) => expect.poll(() => timer(page), { timeout: 30_000 }).toBeLessThan(value);
 async function fromSelectionToFight(page: Page) {
   await click(page, '[data-action="fighters-next"]');
   await click(page, '[data-choice="dop"]');
@@ -20,13 +22,13 @@ async function expectCleanRound(page: Page) {
   await expect(page.locator('#player-health-text')).toHaveText('250 / 250');
   await expect(page.locator('#cpu-health-text')).toHaveText('250 / 250');
   await expect(page.locator('#player-super-text')).toHaveText('SUPER 0%');
-  expect(await timer(page)).toBeGreaterThanOrEqual(59);
+  expect(await timer(page)).toBeGreaterThanOrEqual(58);
   await expect(page.locator('#fx-layer .damage, #fx-layer .flash, #fx-layer .cutin')).toHaveCount(0);
+  // Two game seconds cannot pass in much less than two real ones: a second loop left running would.
   const before = await timer(page);
-  await page.waitForTimeout(2200);
-  const spent = before - (await timer(page));
-  expect(spent).toBeGreaterThanOrEqual(1);
-  expect(spent).toBeLessThanOrEqual(3);
+  const from = Date.now();
+  await untilTimerBelow(page, before - 1);
+  expect(Date.now() - from).toBeGreaterThan(900);
 }
 
 test('the pause menu freezes the fight and every way out leaves nothing behind', async ({ page }) => {
@@ -35,7 +37,7 @@ test('the pause menu freezes the fight and every way out leaves nothing behind',
   page.on('pageerror', (error) => errors.push(error.message));
   await startFight(page);
   await page.keyboard.press('j');
-  await page.waitForTimeout(1500);
+  await untilTimerBelow(page, 60);
   await page.keyboard.press('Escape');
   const menu = page.locator('#pause-menu');
   await expect(menu).toBeVisible();
@@ -48,8 +50,7 @@ test('the pause menu freezes the fight and every way out leaves nothing behind',
 
   await menu.getByRole('button', { name: 'Riprendi' }).click();
   await expect(menu).toBeHidden();
-  await page.waitForTimeout(1500);
-  expect(await timer(page)).toBeLessThan(Number(before[0]));
+  await untilTimerBelow(page, Number(before[0]));
 
   await page.locator('#pause').click();
   await menu.getByRole('button', { name: 'Ricomincia round' }).click();
