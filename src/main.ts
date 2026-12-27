@@ -287,6 +287,8 @@ else if(kind==='impact'){for(let i=0;i<16;i++){const spark=new THREE.Mesh(new TH
 else{for(let i=0;i<4;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.42+i*0.18,0.045,8,40),new THREE.MeshBasicMaterial({color:i%2?'#ffd17a':'#ff713f',transparent:true,opacity:0.9-i*0.14}));ring.rotation.x=Math.PI/2;ring.position.y=0.02+i*0.015;group.add(ring);}const core=new THREE.Mesh(new THREE.SphereGeometry(0.38,20,16),new THREE.MeshBasicMaterial({color:'#ff9b50',transparent:true,opacity:0.4}));core.scale.set(1.35,0.8,0.55);group.add(core);const flash=new THREE.Mesh(new THREE.CircleGeometry(1.3,32),new THREE.MeshBasicMaterial({color:'#fff0b0',transparent:true,opacity:0.32,side:THREE.DoubleSide}));flash.rotation.x=-Math.PI/2;flash.position.y=-0.04;group.add(flash);for(let i=0;i<22;i++){const ember=new THREE.Mesh(new THREE.SphereGeometry(0.035+(i%3)*0.015,6,6),new THREE.MeshBasicMaterial({color:i%2?'#ff532c':'#ffc15c'}));const a=i*2.399;const r=0.35+(i%5)*0.13;ember.position.set(Math.cos(a)*r,0.18+(i%4)*0.12,Math.sin(a)*r);group.add(ember);}}
 scene.add(group);const duration=kind==='chef'||kind==='belly'?1.05:0.52;signatureEffects.push({group,life:duration,duration,kind});}
 let elapsed = 0;
+let animationFrameId = 0;
+let cleanupStarted = false;
 let remaining = 60;
 let ended = false;
 let paused = false;
@@ -315,6 +317,8 @@ const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
 const restart = document.querySelector<HTMLButtonElement>('#restart')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
+const nsfwAudioToggle = document.querySelector<HTMLInputElement>('#nsfw-audio')!;
+nsfwAudioToggle.addEventListener('change', () => gameAudio.setNsfwAllowed(nsfwAudioToggle.checked));
 const guardFill = document.querySelector<HTMLDivElement>('#player-guard')!;
 const guardText = document.querySelector<HTMLElement>('#player-guard-text')!;
 const cpuGuardFill = document.querySelector<HTMLDivElement>('#cpu-guard')!;
@@ -429,6 +433,7 @@ function togglePause() {
 }
 function toggleSound() {
   muted = !muted;
+  gameAudio.setMuted(muted);
   soundButton.textContent = muted ? '×' : '♫';
   soundButton.setAttribute('aria-label', muted ? 'Attiva audio' : 'Disattiva audio');
 }
@@ -477,7 +482,7 @@ function sendFlow(event:UiFlowEvent){flow=transitionUiFlow(flow,event);renderFlo
 function card(id:string,name:string,sub:string,disabled:boolean,selected:boolean,img?:string){
  const isPlayer=chosenPlayer===id,isCpu=chosenCpu===id;
  const roles=(isPlayer&&isCpu?'<span class="role-badge dual"><i>P1</i><i>CPU</i></span>':isPlayer?'<span class="role-badge p1">P1</span>':isCpu?'<span class="role-badge cpu">CPU</span>':'');
- const portrait=img?'<img src="'+img+'" alt="" loading="lazy">':'<span class="portrait-placeholder">'+name.slice(0,2).toUpperCase()+'</span>';
+ const portrait=img?'<img src="'+img+'" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="portrait-placeholder" hidden>'+name.slice(0,2).toUpperCase()+'</span>':'<span class="portrait-placeholder">'+name.slice(0,2).toUpperCase()+'</span>';
  return '<button class="arcade-choice'+(selected?' selected':'')+(disabled?' locked':'')+'" data-choice="'+id+'" '+(disabled?'disabled':'')+'>'+roles+portrait+'<span class="choice-caption"><b>'+name+'</b><small>'+(disabled?'PRESTO':sub)+'</small></span></button>';
 }
 function renderFlow(){
@@ -561,7 +566,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
 });
 
 function animate() {
-  requestAnimationFrame(animate);
+  animationFrameId = requestAnimationFrame(animate);
   const now = performance.now() / 1000;
   const frameDelta=sanitizeDelta(now-lastFrameTime,0.04);lastFrameTime=now;hitstopRemaining=Math.max(0,hitstopRemaining-frameDelta);const delta=hitstopRemaining>0?0:frameDelta;
   if (fightActive && !paused) elapsed += delta;
@@ -773,6 +778,57 @@ function resize() {
 }
 const resizeObserver = new ResizeObserver(resize);
 resizeObserver.observe(mount);
-window.addEventListener('beforeunload', () => { resizeObserver.disconnect(); renderer.dispose(); for (const effect of impactEffects) { effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); } for (const effect of smearEffects) (effect.sprite.material as THREE.Material).dispose(); impactFlashTexture.dispose(); stageRuntime.smokeTexture.dispose(); for (const puff of stoveSmoke) (puff.sprite.material as THREE.Material).dispose(); for (const effect of signatureEffects) effect.group.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose()); else object.material.dispose(); } }); });
+function disposeStageResources() {
+  stageRuntime.group.traverse((object) => {
+    if (object instanceof THREE.Mesh) {
+      object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((material) => {
+        const mapped = material as THREE.Material & { map?: THREE.Texture | null };
+        mapped.map?.dispose();
+        material.dispose();
+      });
+    } else if (object instanceof THREE.Sprite) {
+      object.material.dispose();
+    }
+  });
+  stageRuntime.smokeTexture.dispose();
+}
+function cleanupGame() {
+  if (cleanupStarted) return;
+  cleanupStarted = true;
+  cancelAnimationFrame(animationFrameId);
+  resizeObserver.disconnect();
+  gameAudio.dispose();
+  if (audioContext && audioContext.state !== 'closed') void audioContext.close();
+  for (const asset of characterAssets.values()) {
+    asset.root.removeFromParent();
+    asset.dispose();
+  }
+  characterAssets.clear();
+  loadedCharacters.length = 0;
+  for (const visual of [playerVisual, cpuVisual]) {
+    scene.remove(visual.root, visual.shadow);
+    visual.shadow.geometry.dispose();
+    (visual.shadow.material as THREE.Material).dispose();
+  }
+  for (const effect of impactEffects) {
+    effect.mesh.geometry.dispose();
+    (effect.mesh.material as THREE.Material).dispose();
+  }
+  for (const effect of smearEffects) (effect.sprite.material as THREE.Material).dispose();
+  for (const effect of signatureEffects) effect.group.traverse((object) => {
+    if (object instanceof THREE.Mesh) {
+      object.geometry.dispose();
+      if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+      else object.material.dispose();
+    }
+  });
+  impactFlashTexture.dispose();
+  disposeStageResources();
+  physicsWorld.free();
+  renderer.dispose();
+}
+window.addEventListener('pagehide', cleanupGame, { once: true });
 resize();
 animate();
