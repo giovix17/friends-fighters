@@ -79,7 +79,8 @@ describe('fighter sprite orientation', () => {
     expect(source).toContain('texture.repeat.y = -1');
     expect(source).toContain('texture.offset.y = 1');
     expect(source).not.toContain("imageOrientation: id === 'albi-sani' ? 'flipY' : 'none'");
-    expect(source).toContain('sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1)');
+    expect(source).toContain('sprite.scale.set(frame.width * mirror, frame.height, 1)');
+    expect(source).toContain('const mirror = getArtworkFacingMultiplier(id)');
     expect(source).not.toContain('sprite.scale.y = -');
   });
 

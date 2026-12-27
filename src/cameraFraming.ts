@@ -11,7 +11,7 @@ const MARGIN = 1.25; // half a fighter plus breathing room
 // These knockdown drawings reach about 1.6 units to each side, far wider than the fighter standing.
 const WIDE_KNOCKDOWN: readonly CharacterId[] = ['big-antonio', 'pasquale'];
 /** Room to keep on each side of a knocked out fighter; undefined keeps the standing margin. */
-export const lyingMargin = (id: CharacterId): number | undefined => (WIDE_KNOCKDOWN.includes(id) ? 1.85 : id === 'christian' ? 1.6 : undefined);
+export const lyingMargin = (id: CharacterId): number | undefined => (WIDE_KNOCKDOWN.includes(id) ? 1.85 : id === 'christian' || id === 'albi-sani' ? 1.6 : undefined);
 
 export function frameFighters({ playerX, cpuX, aspect, baseFov, playerMargin, cpuMargin, zoom = 0 }: { playerX: number; cpuX: number; aspect: number; baseFov: number; playerMargin?: number; cpuMargin?: number; zoom?: number }): Framing {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.2 ? aspect : 0.2;

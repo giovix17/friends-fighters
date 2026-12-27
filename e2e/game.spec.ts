@@ -35,7 +35,8 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-player-fighter','albi-sani');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-cpu-fighter','giovanni');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-orientation','uv-repeat-y-negative');
- await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-scale-y','3.15');
+ // 1.75 m, shoes to top of the head, on a 512 px canvas.
+ await expect(page.locator('#game-canvas')).toHaveAttribute('data-albi-sprite-scale-y',/^3\.107/);
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  const albiSpriteResponses = await Promise.all(['idle','walk','run','punch','kick','special','hit','knockdown','victory'].map(pose => page.request.get(`/assets/sprites/albi-sani/${pose}.webp`)));
  expect(albiSpriteResponses.map(response => response.status())).toEqual([200,200,200,200,200,200,200,200,200]);
