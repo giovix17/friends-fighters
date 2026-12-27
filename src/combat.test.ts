@@ -482,3 +482,54 @@ describe('guard facing edge cases and whiff recovery', () => {
     expect(defender.health).toBeGreaterThan(90);
   });
 });
+
+describe('character combat profiles — deterministic Step 2 contracts', () => {
+  it('gives each fighter an explicitly tuned basic move set', () => {
+    const ids = ['giovanni', 'big-antonio', 'albi-sani'] as const;
+    for (const id of ids) {
+      expect(ROSTER[id].attacks.punch).toBeDefined();
+      expect(ROSTER[id].attacks.kick).toBeDefined();
+      expect(ROSTER[id].attacks.special).toBeDefined();
+    }
+    expect(ROSTER.giovanni.attacks.punch!.startup).toBeGreaterThan(ROSTER['albi-sani'].attacks.punch!.startup);
+    expect(ROSTER['big-antonio'].attacks.punch!.damage).toBeGreaterThan(ROSTER.giovanni.attacks.punch!.damage);
+    expect(ROSTER['big-antonio'].attacks.special!.recovery).toBeGreaterThan(ROSTER['albi-sani'].attacks.special!.recovery);
+    expect(ROSTER['albi-sani'].attacks.kick!.range).toBeGreaterThan(ROSTER.giovanni.attacks.kick!.range);
+  });
+
+  it('uses the deterministic phase contract with each character profile', () => {
+    const giovanni = ROSTER.giovanni.attacks.punch!;
+    const antonio = ROSTER['big-antonio'].attacks.punch!;
+    const albi = ROSTER['albi-sani'].attacks.punch!;
+    expect(getAttackPhase(albi, 0.05)).toBe('active');
+    expect(getAttackPhase(giovanni, 0.05)).toBe('startup');
+    expect(getAttackPhase(antonio, 0.05)).toBe('startup');
+    expect(getAttackPhase(antonio, 0.5)).toBe('recovery');
+  });
+
+  it('feeds each character profile into deterministic collision and reach rules', () => {
+    const attacker = createFighter(0, 1);
+    const defender = createFighter(2.4, -1);
+    const giovanni = getAttackCollision(attacker, defender, 'kick', ROSTER.giovanni.attacks);
+    const antonio = getAttackCollision(attacker, defender, 'kick', ROSTER['big-antonio'].attacks);
+    const albi = getAttackCollision(attacker, defender, 'kick', ROSTER['albi-sani'].attacks);
+    expect(giovanni.withinRange).toBe(false);
+    expect(antonio.withinRange).toBe(true);
+    expect(albi.withinRange).toBe(true);
+    expect(giovanni.verticalOverlap).toBe(true);
+  });
+
+  it('keeps signature attacks character-specific and valid for phase evaluation', () => {
+    expect(ROSTER.giovanni.attacks.chef_grab).toBeDefined();
+    expect(ROSTER['big-antonio'].attacks.belly_burst).toBeDefined();
+    expect(ROSTER['albi-sani'].attacks.grandpa_push).toBeDefined();
+    for (const fighter of Object.values(ROSTER)) {
+      for (const profile of Object.values(fighter.attacks)) {
+        expect(profile).toBeDefined();
+        expect(getAttackPhase(profile!, 0)).toBe('startup');
+        expect(profile!.damage).toBeGreaterThan(0);
+        expect(profile!.range).toBeGreaterThan(0);
+      }
+    }
+  });
+});
