@@ -3,6 +3,8 @@
   "name": "friends-fighters",
   "compatibility_date": "2026-12-25",
   "assets": {
-    "directory": "./dist"
-  }
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": true
 }
