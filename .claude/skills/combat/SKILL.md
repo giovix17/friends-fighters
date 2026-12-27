@@ -13,7 +13,7 @@ Compito: `$ARGUMENTS`
 - `src/main.ts`: `handle` e `landed` traducono gli eventi in pose, suoni ed effetti.
 
 **Fatti non ovvi**
-- Collisione = distanza, facing e altezza; non ci sono hitbox e Rapier non partecipa.
+- Collisione = distanza, facing e altezza; non ci sono hitbox né motore fisico.
 - Tempi in secondi. `getAttackPhase` non è usato dal game loop.
 - La CPU e il giocatore passano dalle stesse regole: non creare eccezioni per un lato in `main.ts`.
 

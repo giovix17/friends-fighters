@@ -124,3 +124,20 @@ describe('cpu', () => {
     expect(hard).toBeGreaterThan(easy * 2);
   });
 });
+
+describe('arena bounds without a physics engine', () => {
+  it('keeps both fighters inside the ring and apart, whatever the knockback', () => {
+    const fight = createFight(createFighter(-5.4, 1), createFighter(-5.2, -1), [setup('giovanni'), setup('big-antonio')]);
+    fight.sides[0].state.knockback = -20;
+    fight.sides[1].state.knockback = 20;
+    for (let i = 0; i < 180; i++) {
+      stepFight(fight, [{ ...idleInput(), move: -1 }, { ...idleInput(), move: 1 }], 1 / 60);
+      const [a, b] = fight.sides.map((side) => side.state);
+      expect(Math.max(Math.abs(a.x), Math.abs(b.x))).toBeLessThanOrEqual(5.4);
+      expect(a.z).toBeGreaterThanOrEqual(0);
+    }
+    fight.sides[0].state.x = fight.sides[1].state.x = 5.4;
+    stepFight(fight, [idleInput(), idleInput()], 1 / 60);
+    expect(Math.abs(fight.sides[0].state.x - fight.sides[1].state.x)).toBeGreaterThanOrEqual(0.9);
+  });
+});

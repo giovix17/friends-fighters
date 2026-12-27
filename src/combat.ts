@@ -259,7 +259,7 @@ export function getAttackPhase(profile: AttackProfile, elapsed: number): AttackP
   return 'complete';
 }
 
-/** Geometric facts used by hit detection; independent from Three.js/Rapier visuals. */
+/** Geometric facts used by hit detection; independent from Three.js visuals. */
 export interface AttackCollision {
   signedDistance: number;
   horizontalDistance: number;

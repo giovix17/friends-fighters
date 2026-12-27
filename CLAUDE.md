@@ -1,6 +1,6 @@
 # Friends Fighters
 
-Picchiaduro 2.5D (sprite HD) nel browser. Vite, TypeScript, Three.js, Rapier; deploy statico su Cloudflare.
+Picchiaduro 2.5D (sprite HD) nel browser. Vite, TypeScript, Three.js; deploy statico su Cloudflare. Niente motore fisico: regole e collisioni stanno in `combat.ts`.
 **Niente React**: HUD e menu sono DOM puro. Non aggiungerlo senza richiesta.
 
 ## Architettura

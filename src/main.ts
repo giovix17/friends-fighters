@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { createGameAudio } from './audio';
-import RAPIER from '@dimforge/rapier3d-compat';
 import { loadCharacter, type SpritePose } from './characterLoader';
 import { getRootFacingScale, isMirrored } from './spriteOrientation';
 import { attackWeight, cancelAttack, createMotion, reactHit, startAttack, stepMotion } from './fighterMotion';
@@ -24,14 +23,6 @@ import { stickKeys } from './touchStick';
 
 // Voice event assets are declared in public/assets/audio/giovanni/manifest.json.
 const gameAudio = createGameAudio();
-await RAPIER.init();
-const physicsWorld = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(15, 0.1, 11).setTranslation(0, -0.1, 0));
-// Fixed ring boundaries: fighters remain inside the 2.5D stage even if combat input spikes.
-physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(0.12, 1.8, 2.5).setTranslation(-5.55, 1.8, 0));
-physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(0.12, 1.8, 2.5).setTranslation(5.55, 1.8, 0));
-physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(5.6, 1.8, 0.12).setTranslation(0, 1.8, -2.35));
-physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(5.6, 1.8, 0.12).setTranslation(0, 1.8, 2.35));
 
 const mount = document.querySelector<HTMLDivElement>('#game-canvas');
 if (!mount) throw new Error('Game canvas mount not found');
@@ -154,10 +145,6 @@ function createFighterVisual(name: string, _palette: { outfit: string; accent: s
 }
 const player = createFighter(-3, 1);
 const cpu = createFighter(3, -1);
-const playerPhysicsBody = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.x, 1.45, 0.45));
-const cpuPhysicsBody = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(cpu.x, 1.45, -0.15));
-const playerPhysicsCollider = physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(0.38, 1.4, 0.3).setFriction(0), playerPhysicsBody);
-const cpuPhysicsCollider = physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(0.48, 1.4, 0.34).setFriction(0), cpuPhysicsBody);
 const playerVisual = createFighterVisual('Giovanni', { outfit: '#f0eee8', accent: '#24262d', skin: '#d6a17d', hair: '#30231f' });
 const cpuVisual = createFighterVisual('Big Antonio', { outfit: '#792d3b', accent: '#b89b69', skin: '#d6a17d', hair: '#dedbd3' });
 playerVisual.root.position.x = player.x;
@@ -1007,14 +994,6 @@ function animate() {
   applyScreenDrop(camera, stageRuntime.screenDrop);
   // Fog follows the camera so a pulled-back phone shot does not wash out the arena.
   if (scene.fog instanceof THREE.Fog) { scene.fog.near = 18 + cameraDistance - 10.8; scene.fog.far = 38 + cameraDistance - 10.8; }
-  if (!paused) {
-    playerPhysicsBody.setNextKinematicTranslation({ x: player.x, y: 1.45 + player.z, z: 0.45 });
-    cpuPhysicsBody.setNextKinematicTranslation({ x: cpu.x, y: 1.45 + cpu.z, z: -0.15 });
-    physicsWorld.timestep = Math.max(1 / 120, Math.min(frameDelta, 1 / 30));
-    physicsWorld.step();
-    // Rapier keeps 3D fighter volumes and ring bounds in sync with the authoritative combat state.
-    physicsWorld.contactPair(playerPhysicsCollider, cpuPhysicsCollider, () => { /* reserved for frame-synchronized hit/hurtbox diagnostics */ });
-  }
   stageRuntime.animate?.(now);
   stageRuntime.frame?.(camera, cameraLookX);
   renderer.render(scene, camera);
@@ -1079,7 +1058,6 @@ function cleanupGame() {
   });
   impactFlashTexture.dispose();
   disposeStageResources();
-  physicsWorld.free();
   renderer.dispose();
 }
 // A page kept in the back/forward cache must come back alive.

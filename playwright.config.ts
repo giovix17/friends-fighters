@@ -7,6 +7,8 @@ const executablePath = !process.env.CI && existsSync(localChromium) ? localChrom
 
 export default defineConfig({
   testDir: './e2e',
+  // Playwright empties this folder on every run: keep it apart from hand made scripts and screenshots.
+  outputDir: './test-results/e2e',
   fullyParallel: false,
   workers: 1,
   timeout: 60_000,
