@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { CharacterId } from './roster';
 import { getArtworkFacingMultiplier } from './spriteOrientation';
 export type { CharacterId } from './roster';
-export type SpritePose = 'idle' | 'walk' | 'run' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
+type BasePose = 'idle' | 'walk' | 'run' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
+export type SpritePose = BasePose | 'pizza' | 'spaghetti';
 
 export interface LoadedCharacter {
   id: CharacterId;
@@ -34,7 +35,11 @@ export function applyPresentation(node: THREE.Object3D, material: THREE.SpriteMa
 }
 
 export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'run', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
+// Poses that only some fighters have drawn.
+const EXTRA_POSES: Partial<Record<CharacterId, SpritePose[]>> = { christian: ['pizza', 'spaghetti'] };
+export const getCharacterPoses = (id: CharacterId): SpritePose[] => [...SPRITE_POSES, ...(EXTRA_POSES[id] ?? [])];
 const COSTUMES: Partial<Record<CharacterId, string[]>> = {
+  christian: ['classico'],
   giovanni: ['chef', 'classico', 'casual', 'vacanza'],
   'albi-sani': ['classico'],
   pasquale: ['classico'],
@@ -140,6 +145,7 @@ export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, cost
     ...(id === 'albi-sani' ? [`/assets/sprites/albi-sani/${pose}.webp`] : []),
     // The reference sheet has no run pose: the authored walk stands in for it.
     ...(id === 'big-antonio' || id === 'pasquale' ? [`/assets/sprites/${id}/${pose === 'run' ? 'walk' : pose}.webp`] : []),
+    ...(id === 'christian' ? [`/assets/sprites/christian/${pose}.webp`] : []),
     `/assets/sprites/${id}/${costume}/${pose}.svg`,
     `/assets/sprites/${id}/${costume}/${pose}.png`,
     `/assets/sprites/${id}/${pose}.svg`,
@@ -148,7 +154,7 @@ export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, cost
 }
 
 /** Which atlas cell shows each pose. There is no lying-down drawing: the knockout tips over the hit cell. */
-export const GIOVANNI_ATLAS_INDEX: Record<SpritePose, number> = {
+export const GIOVANNI_ATLAS_INDEX: Record<BasePose, number> = {
   idle: 0, walk: 3, run: 3, punch: 2, kick: 5, special: 4, hit: 7, knockdown: 7, victory: 1
 };
 let giovanniAtlasPromise: Promise<ImageBitmap | null> | null = null;
@@ -170,7 +176,7 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
   if (id === 'giovanni') {
     const atlasBitmap = await loadGiovanniAtlas();
     if (atlasBitmap) {
-      const index = GIOVANNI_ATLAS_INDEX[pose];
+      const index = GIOVANNI_ATLAS_INDEX[pose as BasePose];
       const cellWidth = atlasBitmap.width / 4;
       const cellHeight = atlasBitmap.height / 2;
       const canvas = document.createElement('canvas');
@@ -221,7 +227,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   const defaultCostume = id === 'giovanni' ? 'chef' : 'classico';
   let costume = defaultCostume;
   const textures = new Map<SpritePose, THREE.Texture>();
-  await Promise.all(SPRITE_POSES.map(async (pose) => textures.set(pose, await loadPoseTexture(id, pose, costume))));
+  await Promise.all(getCharacterPoses(id).map(async (pose) => textures.set(pose, await loadPoseTexture(id, pose, costume))));
   const root = new THREE.Group();
   root.name = `sprite_fighter_${id}`;
   const material = new THREE.SpriteMaterial({ map: textures.get('idle')!, transparent: true, premultipliedAlpha: false, depthWrite: false, alphaTest: 0.04 });
@@ -230,10 +236,11 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   sprite.center.set(0.5, 0);
   // Big Antonio's canvas is 546x397 around a 350px idle figure, which stands 2.8 units tall.
   // Pasquale (1.68 m): eye line about a tenth below Big Antonio's; the chef hat rises above it.
-  const height = id === 'big-antonio' ? 2.8 * 397 / 350 : id === 'pasquale' ? 3.12 : id === 'giovanni' ? 3.05 : 3.15;
+  // Christian (1.70 m): the idle figure is 300 of the canvas's 305 pixels and stands 2.7 units.
+  const height = id === 'christian' ? 2.7 * 305 / 300 : id === 'big-antonio' ? 2.8 * 397 / 350 : id === 'pasquale' ? 3.12 : id === 'giovanni' ? 3.05 : 3.15;
   // Albi-Sani assets use square 512×512 transparent canvases; the artwork is
   // vertically framed inside them, so retain the same billboard aspect as peers.
-  const widthRatio = id === 'big-antonio' ? 546 / 397 : id === 'pasquale' ? 514 / 374 : id === 'giovanni' ? 0.75 : 0.78;
+  const widthRatio = id === 'christian' ? 572 / 305 : id === 'big-antonio' ? 546 / 397 : id === 'pasquale' ? 514 / 374 : id === 'giovanni' ? 0.75 : 0.78;
   // Albi-Sani's authored WebP artwork faces the opposite local direction to the procedural fighters.
   // Counter-flip the artwork locally; the parent root still follows the shared combat facing value.
   sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1);

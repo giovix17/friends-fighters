@@ -7,3 +7,6 @@
 | 3 | La Cucina e Piazza delle Ancore sono graficamente sotto DOP e Prenditempo | `src/stages/` |
 | 4 | Sul telefono si gioca in uno solo: i 2 giocatori richiedono la tastiera | `main.ts` |
 | 5 | Sul telefono le arene dipinte si vedono a porzioni, che scorrono con lo scontro | `paintedStage.ts` |
+| 6 | Christian: la tavola disegna Mangiata e Vittoria senza gambe (sono cut-in); in arena la vittoria usa la guardia. Servono due disegni a figura intera | `sprites/christian/` |
+| 7 | Christian: figura di 300 px contro i circa 350 degli altri, un po' meno nitida da vicino | `sprites/christian/` |
+| 8 | Albisani batte tutto il roster nelle partite simulate (media circa 75%) | `roster.ts` |

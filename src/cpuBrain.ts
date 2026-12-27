@@ -14,6 +14,7 @@ export interface Brain {
   wait: number;
   seen: number;
   judged: boolean;
+  dodged: boolean;
   guard: number;
   retreat: number;
   last: Action | null;
@@ -21,7 +22,7 @@ export interface Brain {
 }
 
 export const createBrain = (rng: () => number = Math.random): Brain =>
-  ({ wait: 0.8, seen: 0, judged: false, guard: 0, retreat: 0, last: null, rng });
+  ({ wait: 0.8, seen: 0, judged: false, dodged: false, guard: 0, retreat: 0, last: null, rng });
 
 const WEIGHTS: ReadonlyArray<readonly [Action, number]> = [
   ['punch', 3], ['kick', 3], ['move1', 1.2], ['move2', 1.2], ['move3', 1],
@@ -35,7 +36,19 @@ export function think(brain: Brain, fight: Fight, me: 0 | 1, difficulty: Difficu
   if (fight.over || self.state.health <= 0) return input;
   const distance = Math.abs(foe.state.x - self.state.x);
   const toward = foe.state.x >= self.state.x ? 1 : -1;
-  const reach = (action: Action) => getAttackProfile(kindOf(self.setup, action)!, self.setup.attacks).range + 0.3;
+  const reach = (action: Action) => {
+    const kind = kindOf(self.setup, action);
+    return kind ? getAttackProfile(kind, self.setup.attacks).range + 0.3 : 99;
+  };
+  // A move without an attack (eating) is decided on its own, not drawn among the blows.
+  const usable = (action: Action) => kindOf(self.setup, action) !== null;
+  const incoming = fight.shots.find((shot) => shot.side !== me && (self.state.x - shot.x) * shot.dir > 0 && Math.abs(self.state.x - shot.x) < 2.6);
+  if (incoming && !brain.dodged) {
+    brain.dodged = true;
+    const roll = brain.rng();
+    if (roll < tune.guard) brain.guard = 0.45;
+    else if (roll < tune.guard + 0.2) input.jump = true;
+  } else if (!incoming) brain.dodged = false;
 
   brain.wait -= delta;
   brain.guard = Math.max(0, brain.guard - delta);
@@ -65,10 +78,13 @@ export function think(brain: Brain, fight: Fight, me: 0 | 1, difficulty: Difficu
   const punish = foe.state.cooldown > 0.35 && !foe.pending && brain.wait > 0.15 && brain.rng() < tune.punish * delta * 6;
   if (brain.wait > 0 && !punish) return input;
 
-  if (self.meter >= 100 && distance <= reach('super') && brain.rng() < (difficulty === 'easy' ? 0.4 : 0.85)) {
+  // Eating leaves the fighter open: only with room to spare, or while the rival cannot answer.
+  if (self.setup.signature[2] === 'eat' && self.eatWait <= 0 && self.meter < 80 && (distance > 2.6 || foe.state.stun > 0.6) && brain.rng() < 0.4) {
+    input.action = 'move3';
+  } else if (self.meter >= 100 && distance <= reach('super') && brain.rng() < (difficulty === 'easy' ? 0.4 : 0.85)) {
     input.action = 'super';
   } else {
-    const options = WEIGHTS.filter(([action]) => distance <= reach(action) && action !== brain.last);
+    const options = WEIGHTS.filter(([action]) => distance <= reach(action) && action !== brain.last && usable(action));
     if (!options.length) {
       if (distance > 3.5 && difficulty !== 'easy' && self.tauntWait <= 0 && brain.rng() < 0.25) input.action = 'taunt';
       else return input;

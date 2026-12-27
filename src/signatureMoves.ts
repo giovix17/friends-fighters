@@ -17,4 +17,6 @@ export function holdsPose(id: CharacterId, pose: SpritePose, pending: AttackKind
 export const usesSpecialPose = (kind: AttackKind): boolean => ['special', 'belly_burst', 'pan_spin', 'forced_impact'].includes(kind);
 
 /** The victory art carries lettering (a flag, an embroidered name), which must not be read backwards. */
-export const keepsArtOrientation = (id: CharacterId, pose: SpritePose | undefined): boolean => (id === 'big-antonio' || id === 'pasquale') && pose === 'victory';
+export const keepsArtOrientation = (id: CharacterId, pose: SpritePose | undefined): boolean => (id === 'big-antonio' || id === 'pasquale') && pose === 'victory'
+  // The ramen bowl in Christian's banquet is lettered.
+  || id === 'christian' && pose === 'special';

@@ -219,6 +219,8 @@ function playCharacterAnimation(slot: 0 | 1, clip: string) {
     clip === 'Punch' ? 'punch' :
     clip === 'Kick' ? 'kick' :
     clip === 'Special' || clip === 'Super' ? 'special' :
+    clip === 'Pizza' ? 'pizza' :
+    clip === 'Spaghetti' ? 'spaghetti' :
     clip === 'Hit' ? 'hit' :
     clip === 'Knockdown' ? 'knockdown' :
     clip === 'Victory' ? 'victory' : 'idle';
@@ -226,7 +228,7 @@ function playCharacterAnimation(slot: 0 | 1, clip: string) {
   if (entry.currentPose === pose) return;
   if (holdsPose(name, pose, fight.sides[slot].pending)) return;
   entry.currentPose = pose;
-  entry.lockUntil = elapsed + (pose === 'special' ? 0.82 : pose === 'knockdown' || pose === 'victory' ? 99 : pose === 'hit' ? 0.34 : pose === 'punch' || pose === 'kick' ? 0.46 : 0);
+  entry.lockUntil = elapsed + (pose === 'special' ? 0.82 : pose === 'knockdown' || pose === 'victory' ? 99 : pose === 'hit' ? 0.34 : pose === 'punch' || pose === 'kick' ? 0.46 : pose === 'pizza' || pose === 'spaghetti' ? 0.6 : 0);
   entry.setPose(pose);
 }
 const assetStatus = document.querySelector<HTMLElement>('#asset-status');
@@ -290,7 +292,7 @@ function spawnSmear(visual: FighterVisual, direction: number) {
   scene.add(ghost);
   smearEffects.push({ sprite: ghost, life: 0.14, duration: 0.14, direction });
 }
-function spawnImpact(x:number,y:number,z:number,kind:AttackKind){const colors:Record<AttackKind,string>={punch:'#ffd17a',kick:'#9edcff',special:'#ff612f',chef_grab:'#fff0c2',pan_spin:'#c7e7ff',forced_impact:'#ff4b32',belly_burst:'#ff8b38',campanian_punch:'#ff5a2e',grandpa_push:'#ffd17a'};const heavy=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);const material=new THREE.MeshBasicMaterial({color:colors[kind],transparent:true,opacity:0.94,depthWrite:false});const mesh=new THREE.Mesh(new THREE.TorusGeometry(heavy?0.66:0.34,kind==='campanian_punch'||kind==='forced_impact'?0.07:0.035,8,32),material);mesh.position.set(x,y,z);mesh.rotation.y=Math.PI/2;scene.add(mesh);impactEffects.push({mesh,life:heavy?0.52:0.25});const flashMaterial=new THREE.MeshBasicMaterial({map:impactFlashTexture,color:colors[kind],transparent:true,opacity:0.92,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});const flash=new THREE.Mesh(new THREE.PlaneGeometry(heavy?1.9:1.2,heavy?1.9:1.2),flashMaterial);flash.position.set(x,y,z+0.035);flash.renderOrder=9;scene.add(flash);impactEffects.push({mesh:flash,life:heavy?0.28:0.17});if(kind==='pan_spin')spawnSignatureEffect(x,z,'pan');}
+function spawnImpact(x:number,y:number,z:number,kind:AttackKind){const colors:Record<AttackKind,string>={punch:'#ffd17a',kick:'#9edcff',special:'#ff612f',chef_grab:'#fff0c2',pan_spin:'#c7e7ff',forced_impact:'#ff4b32',belly_burst:'#ff8b38',campanian_punch:'#ff5a2e',grandpa_push:'#ffd17a',pizza_bomb:'#ff8b38',spaghetti_whip:'#ffd36a'};const heavy=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);const material=new THREE.MeshBasicMaterial({color:colors[kind],transparent:true,opacity:0.94,depthWrite:false});const mesh=new THREE.Mesh(new THREE.TorusGeometry(heavy?0.66:0.34,kind==='campanian_punch'||kind==='forced_impact'?0.07:0.035,8,32),material);mesh.position.set(x,y,z);mesh.rotation.y=Math.PI/2;scene.add(mesh);impactEffects.push({mesh,life:heavy?0.52:0.25});const flashMaterial=new THREE.MeshBasicMaterial({map:impactFlashTexture,color:colors[kind],transparent:true,opacity:0.92,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});const flash=new THREE.Mesh(new THREE.PlaneGeometry(heavy?1.9:1.2,heavy?1.9:1.2),flashMaterial);flash.position.set(x,y,z+0.035);flash.renderOrder=9;scene.add(flash);impactEffects.push({mesh:flash,life:heavy?0.28:0.17});if(kind==='pan_spin')spawnSignatureEffect(x,z,'pan');}
 function spawnSignatureEffect(x:number,z:number,kind:'chef'|'belly'|'pan'|'impact'|'ice'|'slap'){const group=new THREE.Group();group.position.set(x,kind==='belly'?0.12:0.95,z);
 if(kind==='slap'){for(let i=0;i<2;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.34+i*0.2,0.035,8,36),new THREE.MeshBasicMaterial({color:i?'#4fb4ff':'#ffffff',transparent:true,opacity:0.9,depthWrite:false}));group.add(ring);}for(let i=0;i<10;i++){const a=i/10*Math.PI*2;const ray=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.045,0.02),new THREE.MeshBasicMaterial({color:i%2?'#ffd36a':'#9fdcff',transparent:true,opacity:0.95,depthWrite:false}));ray.position.set(Math.cos(a)*0.78,Math.sin(a)*0.78,0);ray.rotation.z=a;group.add(ray);}}
 else if(kind==='chef'){const steel=new THREE.MeshStandardMaterial({color:'#c4ced8',metalness:0.9,roughness:0.18,emissive:'#8b260c',emissiveIntensity:0.9});const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.58,0.1,32),steel);pan.castShadow=true;group.add(pan);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.78,0.075,0.12),steel);handle.position.set(0.62,0,0);group.add(handle);const sauce=new THREE.Mesh(new THREE.TorusGeometry(0.38,0.075,8,28),new THREE.MeshBasicMaterial({color:'#ff5a20',transparent:true,opacity:0.98}));sauce.position.y=0.12;group.add(sauce);for(let i=0;i<18;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(0.045+(i%3)*0.018,8,8),new THREE.MeshBasicMaterial({color:i%2?'#ffd36a':'#ff5529'}));const a=i/18*Math.PI*2;spark.position.set(Math.cos(a)*(0.55+(i%3)*0.12),0.15+(i%4)*0.12,Math.sin(a)*(0.55+(i%3)*0.12));group.add(spark);}for(let i=0;i<5;i++){const flame=new THREE.Mesh(new THREE.ConeGeometry(0.12+(i%2)*0.03,0.55+(i%2)*0.22,8),new THREE.MeshBasicMaterial({color:i%2?'#ff542b':'#ffb13f',transparent:true,opacity:0.88}));const a=i/5*Math.PI*2;flame.position.set(Math.cos(a)*0.48,0.5,Math.sin(a)*0.48);group.add(flame);}}
@@ -340,13 +342,16 @@ const touchDevice = () => window.matchMedia('(pointer: coarse)').matches;
 const gameShell = document.querySelector<HTMLElement>('.game-shell')!;
 const roundBar = document.querySelector<HTMLElement>('#round-bar')!;
 /** The end of a round is told below the arena, so the winner stays in view; null puts the controls back. */
-function showRoundBar(summary: { result: string; quote: string; hint: string; next: boolean } | null) {
+function showRoundBar(summary: { result: string; quote: string; hint: string; next: boolean; art?: string } | null) {
   roundBar.hidden = summary === null;
   gameShell.dataset.round = summary ? 'over' : 'live';
   if (!summary) return;
   for (const [id, text] of [['#round-result', summary.result], ['#round-quote', summary.quote], ['#round-hint', summary.hint]] as const)
     roundBar.querySelector<HTMLElement>(id)!.textContent = text;
   nextRoundButton.hidden = !summary.next;
+  const art = roundBar.querySelector<HTMLImageElement>('#round-art')!;
+  art.hidden = !summary.art;
+  if (summary.art) art.src = summary.art;
 }
 function updatePips() {
   for (const [id, won] of [['#player-pips', playerRounds], ['#cpu-pips', cpuRounds]] as const)
@@ -440,18 +445,19 @@ const TAUNTS: Record<CharacterId, string[]> = {
   'big-antonio': ['E mo’ te sistemo io…', 'Guagliò, ma che staje facenno?', 'Alla mia età ti stendo ancora!'],
   'albi-sani': ['Non mi hai nemmeno visto.', 'Troppo lento, fra.', 'Gelo.'],
   pasquale: ['Un taglio netto.', 'Questo piatto è servito!', 'Si vede che non sai affettare.'],
+  christian: ['È ora di mangiare!', 'Una pizza e ti distruggo!', 'Ho fame, e non solo di vittoria!', 'Kaioken… di calorie!'],
 };
 let tauntTurn = 0;
-function say(slot: 0 | 1, life = 1600) {
+function say(slot: 0 | 1, life = 1600, line?: string) {
   const lines = TAUNTS[slot ? selection.cpu : selection.player];
   const fighter = slot ? cpu : player;
   fxLayer.querySelector(`.bubble.side-${slot}`)?.remove();
-  floatText(Math.max(-4.2, Math.min(4.2, fighter.x)), 3.35 + fighter.z, lines[tauntTurn++ % lines.length], `bubble side-${slot}`, life);
+  floatText(Math.max(-4.2, Math.min(4.2, fighter.x)), 3.35 + fighter.z, line ?? lines[tauntTurn++ % lines.length], `bubble side-${slot}`, life);
 }
 
 const HEAVY: AttackKind[] = ['special', 'belly_burst', 'forced_impact', 'pan_spin'];
-const clipFor = (kind: AttackKind) => (usesSpecialPose(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
-const MOVE_NAMES: Record<AttackKind, string> = { punch: 'PUGNO', kick: 'CALCIO', special: 'SUPER', chef_grab: 'PRESA DELLO CHEF', pan_spin: 'PADELLA ROTANTE', forced_impact: 'IMPATTAMENTO FORZATO', belly_burst: 'PANCIA D’URTO', campanian_punch: 'PUGNO CAMPANO', grandpa_push: 'SPINTA DEL NONNO' };
+const clipFor = (kind: AttackKind) => (kind === 'pizza_bomb' ? 'Pizza' : kind === 'spaghetti_whip' ? 'Spaghetti' : usesSpecialPose(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
+const MOVE_NAMES: Record<AttackKind, string> = { punch: 'PUGNO', kick: 'CALCIO', special: 'SUPER', chef_grab: 'PRESA DELLO CHEF', pan_spin: 'PADELLA ROTANTE', forced_impact: 'IMPATTAMENTO FORZATO', belly_burst: 'PANCIA D’URTO', campanian_punch: 'PUGNO CAMPANO', grandpa_push: 'SPINTA DEL NONNO', pizza_bomb: 'PIZZA BOMB', spaghetti_whip: 'SPAGHETTI FRUSTA' };
 function moveName(slot: 0 | 1, kind: AttackKind): string {
   const fighter = getFighter(slot ? selection.cpu : selection.player);
   if (kind === 'special') return (fighter.superName ?? MOVE_NAMES.special).toUpperCase();
@@ -487,6 +493,7 @@ function landed(event: Extract<FightEvent, { type: 'hit' | 'block' }>) {
   if (kind === 'special') {
     if (id === 'albi-sani') spawnSignatureEffect(reach, 0.3, 'ice');
     else if (id === 'big-antonio') spawnSignatureEffect(attacker.x + attacker.facing * 1.5, 0.3, 'slap');
+    else if (id === 'christian') spawnBanquet(defender.x, defender.z);
     else if (id !== 'pasquale') spawnSignatureEffect(reach, 0.3, 'chef');
   }
   if (kind === 'belly_burst') spawnSignatureEffect(reach, -0.15, 'belly');
@@ -501,6 +508,68 @@ function landed(event: Extract<FightEvent, { type: 'hit' | 'block' }>) {
   if (!['punch', 'kick'].includes(kind)) announce(moveName(side, kind) + '!', 'Attacco a segno', 0.65);
 }
 
+/** A small drawing on a canvas, shared by every sprite that shows it. */
+function drawn(draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (context) draw(context);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+const disc = (c: CanvasRenderingContext2D, color: string, x: number, y: number, r: number) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+const pizzaTexture = drawn((c) => {
+  disc(c, '#c96a14', 64, 64, 60); disc(c, '#ffc53a', 64, 64, 48);
+  for (const [x, y] of [[44, 46], [80, 40], [62, 70], [88, 76], [40, 84]]) disc(c, '#d8321f', x, y, 11);
+});
+const foodTextures = [
+  drawn((c) => { disc(c, '#d98b2b', 64, 52, 46); c.fillStyle = '#4f9b3a'; c.fillRect(16, 60, 96, 12); c.fillStyle = '#7a3415'; c.fillRect(18, 72, 92, 18); c.fillStyle = '#d98b2b'; c.fillRect(20, 90, 88, 20); }), // burger
+  drawn((c) => { disc(c, '#b96a1e', 50, 50, 38); c.fillStyle = '#f4e6cc'; c.fillRect(72, 68, 40, 14); disc(c, '#f4e6cc', 112, 68, 10); disc(c, '#f4e6cc', 104, 90, 10); }), // drumstick
+  pizzaTexture,
+];
+const shotSprites: THREE.Sprite[] = [0, 1].map(() => {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: pizzaTexture, transparent: true, depthWrite: false }));
+  sprite.scale.set(0.8, 0.8, 1); sprite.visible = false; sprite.renderOrder = 9; scene.add(sprite);
+  return sprite;
+});
+function drawShots(delta: number) {
+  shotSprites.forEach((sprite, i) => {
+    const shot = ended ? undefined : fight.shots[i];
+    sprite.visible = shot !== undefined;
+    if (!shot) return;
+    sprite.position.set(shot.x, 0.85, 0.6);
+    sprite.material.rotation -= delta * 14 * shot.dir;
+  });
+}
+const food: Array<{ sprite: THREE.Sprite; vx: number; vy: number; life: number }> = [];
+function spawnBanquet(x: number, z: number) {
+  for (let i = 0; i < 14; i++) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: foodTextures[i % foodTextures.length], transparent: true, depthWrite: false }));
+    sprite.scale.set(0.5, 0.5, 1); sprite.position.set(x, 1.3 + z, 0.7); sprite.renderOrder = 10; scene.add(sprite);
+    const angle = (i / 14) * Math.PI * 2;
+    food.push({ sprite, vx: Math.cos(angle) * (2.4 + (i % 3)), vy: Math.sin(angle) * 2.6 + 3, life: 0.9 });
+  }
+}
+function moveFood(delta: number) {
+  for (let i = food.length - 1; i >= 0; i--) {
+    const piece = food[i];
+    piece.life -= delta; piece.vy -= 11 * delta;
+    piece.sprite.position.x += piece.vx * delta; piece.sprite.position.y += piece.vy * delta;
+    piece.sprite.material.rotation += delta * 6; piece.sprite.material.opacity = Math.min(1, piece.life * 2.5);
+    if (piece.life > 0) continue;
+    scene.remove(piece.sprite); piece.sprite.material.dispose(); food.splice(i, 1);
+  }
+}
+/** A quick portrait that slides in from the fighter's side of the screen. */
+function cutIn(slot: 0 | 1, image: string) {
+  const node = document.createElement('img');
+  node.src = image; node.alt = ''; node.className = `cutin side-${slot}`;
+  fxLayer.querySelector(`.cutin.side-${slot}`)?.remove();
+  fxLayer.appendChild(node);
+  window.setTimeout(() => node.remove(), 1200);
+}
+
 function handle(event: FightEvent) {
   if (event.type === 'windup') {
     playCharacterAnimation(event.side, clipFor(event.kind));
@@ -510,6 +579,11 @@ function handle(event: FightEvent) {
     }
   } else if (event.type === 'hit' || event.type === 'block') landed(event);
   else if (event.type === 'whiff') synth.sfx('whiff');
+  else if (event.type === 'shot') { synth.sfx('whiff'); playCharacterAnimation(event.side, 'Pizza'); say(event.side, 900, 'Una pizza e ti distruggo!'); }
+  else if (event.type === 'eat') {
+    synth.sfx('taunt'); cutIn(event.side, '/assets/sprites/christian/eat-cutin.webp'); say(event.side, 1400, 'È ora di mangiare!');
+    floatText((event.side ? cpu : player).x, 2.4, 'GNAM!', 'callout');
+  }
   else if (event.type === 'jump') synth.sfx('jump');
   else if (event.type === 'guardUp') gameAudio.play('guard', event.side ? selection.cpu : selection.player);
   else if (event.type === 'noMeter') {
@@ -560,6 +634,7 @@ function finishRound(winner: 0 | 1 | null) {
     quote: lines.length ? `«${lines[tauntTurn++ % lines.length]}»` : '',
     hint: roundHint(touchDevice(), matchFinished),
     next: !matchFinished,
+    art: winner !== null && (winner ? selection.cpu : selection.player) === 'christian' ? '/assets/sprites/christian/victory-cutin.webp' : undefined,
   });
   if (matchFinished) {
     lastMatchOutcome = { winner: playerRounds > cpuRounds ? 'player' : cpuRounds > playerRounds ? 'cpu' : 'draw', playerName, cpuName, playerRounds, cpuRounds };
@@ -755,7 +830,7 @@ let shared: { player: CharacterId; cpu: CharacterId; stage: StageId } | null = (
 function startLadderStep() {
   chosenCpu = ladder!.rivals[ladder!.index];
   chosenStage = LADDER_STAGES[ladder!.index % LADDER_STAGES.length];
-  setDifficulty(LADDER_LEVELS[ladder!.index], false);
+  setDifficulty(LADDER_LEVELS[Math.min(ladder!.index, LADDER_LEVELS.length - 1)], false);
   flow = { screen: 'vs-screen', player: chosenPlayer, cpu: chosenCpu, stage: chosenStage };
   renderFlow();
 }
@@ -1000,6 +1075,7 @@ function animate() {
   }
   updateHud();
   if (!paused) presentFighters(finale ? delta * 0.4 : delta);
+  if (!paused) { drawShots(delta); moveFood(delta); }
   cameraShake = Math.max(0, cameraShake - delta * 1.8);
   cameraZoom = THREE.MathUtils.damp(cameraZoom, 0, 4.5, frameDelta);
   const distanceFov = THREE.MathUtils.clamp((Math.abs(cpu.x - player.x) - 3.2) * 1.4, 0, 4);

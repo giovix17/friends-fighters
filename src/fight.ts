@@ -14,8 +14,8 @@ export const idleInput = (): FightInput => ({ move: 0, guard: false, jump: false
 
 export interface SideSetup {
   attacks: Readonly<Partial<Record<AttackKind, AttackProfile>>>;
-  /** The fighter's three signature moves, in button order. */
-  signature: readonly [AttackKind, AttackKind, AttackKind];
+  /** The fighter's three signature moves, in button order. 'eat' charges the meter instead of attacking. */
+  signature: readonly [AttackKind, AttackKind, AttackKind | 'eat'];
   walk?: number;
   damage?: number;
 }
@@ -31,6 +31,7 @@ export interface Side {
   /** A press that arrived while busy, replayed as soon as the fighter is free. */
   buffered: { action: Action; ttl: number } | null;
   tauntWait: number;
+  eatWait: number;
 }
 
 export interface Fight {
@@ -40,13 +41,20 @@ export interface Fight {
   over: { winner: 0 | 1 | null; reason: 'ko' | 'time' } | null;
   /** Who goes first when two blows land on the same frame. */
   first: 0 | 1;
+  /** Things thrown across the arena. */
+  shots: Shot[];
 }
+
+export interface Shot { side: 0 | 1; kind: AttackKind; x: number; dir: 1 | -1; left: number }
+
+/** Moves that leave the hand: their profile range is how far they travel. */
+export const PROJECTILE_SPEED: Partial<Record<AttackKind, number>> = { pizza_bomb: 7.5 };
 
 export type FightEvent =
   | { type: 'windup'; side: 0 | 1; kind: AttackKind }
   | { type: 'hit' | 'block'; side: 0 | 1; kind: AttackKind; damage: number; combo: number; counter: boolean }
-  | { type: 'whiff'; side: 0 | 1; kind: AttackKind }
-  | { type: 'guardBreak' | 'guardUp' | 'jump' | 'taunt' | 'noMeter'; side: 0 | 1 }
+  | { type: 'whiff' | 'shot'; side: 0 | 1; kind: AttackKind }
+  | { type: 'guardBreak' | 'guardUp' | 'jump' | 'taunt' | 'eat' | 'noMeter'; side: 0 | 1 }
   | { type: 'over'; winner: 0 | 1 | null; reason: 'ko' | 'time' };
 
 export const BUFFER_SECONDS = 0.28;
@@ -54,20 +62,25 @@ export const GUARD_BREAK_STUN = 1.1;
 export const COUNTER_BONUS = 1.3;
 export const TAUNT_METER = 14;
 export const METER_WHEN_HIT = 6;
+// Eating is a bigger, slower taunt: more meter, longer open to punishment, rarer.
+export const EAT_METER = 22;
+export const EAT_SECONDS = 1.3;
+export const EAT_WAIT = 8;
 
 const side = (state: FighterState, setup: SideSetup): Side => ({
-  state, setup, meter: 0, combo: createComboState(), pending: null, pendingSuper: false, windup: 0, buffered: null, tauntWait: 0,
+  state, setup, meter: 0, combo: createComboState(), pending: null, pendingSuper: false, windup: 0, buffered: null, tauntWait: 0, eatWait: 0,
 });
 
 export function createFight(a: FighterState, b: FighterState, setups: readonly [SideSetup, SideSetup], seconds = 60): Fight {
-  return { sides: [side(a, setups[0]), side(b, setups[1])], time: 0, remaining: seconds, over: null, first: 0 };
+  return { sides: [side(a, setups[0]), side(b, setups[1])], time: 0, remaining: seconds, over: null, first: 0, shots: [] };
 }
 
 export function kindOf(setup: SideSetup, action: Action): AttackKind | null {
   if (action === 'punch' || action === 'kick') return action;
   if (action === 'super') return 'special';
   if (action === 'taunt') return null;
-  return setup.signature[Number(action.slice(-1)) - 1];
+  const move = setup.signature[Number(action.slice(-1)) - 1];
+  return move === 'eat' ? null : move;
 }
 
 const busy = (s: Side): boolean => s.pending !== null || s.state.cooldown > 0 || s.state.stun > 0;
@@ -81,7 +94,15 @@ function perform(s: Side, index: 0 | 1, action: Action, events: FightEvent[]): v
     events.push({ type: 'taunt', side: index });
     return;
   }
-  const kind = kindOf(s.setup, action)!;
+  const kind = kindOf(s.setup, action);
+  if (!kind) {
+    if (!s.state.grounded || s.eatWait > 0) return;
+    s.eatWait = EAT_WAIT;
+    s.state.cooldown = EAT_SECONDS;
+    s.meter = Math.min(100, s.meter + EAT_METER);
+    events.push({ type: 'eat', side: index });
+    return;
+  }
   if (action === 'super') {
     const rest = spendSuperMeter(s.meter);
     if (rest === null) { events.push({ type: 'noMeter', side: index }); return; }
@@ -100,27 +121,15 @@ function cancelPending(s: Side): void {
   s.windup = 0;
 }
 
-function resolve(fight: Fight, index: 0 | 1, events: FightEvent[]): void {
+/** Applies a blow from `attacker` (the fighter, or whatever was thrown) and everything that follows. */
+function land(fight: Fight, index: 0 | 1, attacker: FighterState, kind: AttackKind, combo: number, events: FightEvent[]): boolean {
   const s = fight.sides[index];
   const other = fight.sides[index ? 0 : 1];
-  const kind = s.pending!;
-  s.pending = null;
-  s.pendingSuper = false;
-  s.windup = 0;
-  const { attacks } = s.setup;
   const counter = other.pending !== null && other.windup > 0;
-  const combo = canHit(s.state, other.state, kind, attacks) ? registerComboInput(s.combo, kind, fight.time) : 1;
   const health = other.state.health;
   const guard = other.state.guardMeter;
   const multiplier = combo * (counter ? COUNTER_BONUS : 1) * (s.setup.damage ?? 1);
-  const startup = getAttackProfile(kind, attacks).startup;
-  if (!applyAttack(s.state, other.state, kind, multiplier, attacks)) {
-    // applyAttack already charged the whiff; an invulnerable target still costs recovery.
-    s.state.cooldown = Math.max(0, (s.state.cooldown || getWhiffRecovery(kind, attacks)) - startup);
-    events.push({ type: 'whiff', side: index, kind });
-    return;
-  }
-  s.state.cooldown = Math.max(0, s.state.cooldown - startup);
+  if (!applyAttack(attacker, other.state, kind, multiplier, s.setup.attacks)) return false;
   const blocked = other.state.guardMeter < guard;
   s.meter = chargeSuperMeter(s.meter, kind);
   if (!blocked) {
@@ -135,6 +144,50 @@ function resolve(fight: Fight, index: 0 | 1, events: FightEvent[]): void {
     cancelPending(other);
     events.push({ type: 'guardBreak', side: index ? 0 : 1 });
   }
+  return true;
+}
+
+function resolve(fight: Fight, index: 0 | 1, events: FightEvent[]): void {
+  const s = fight.sides[index];
+  const other = fight.sides[index ? 0 : 1];
+  const kind = s.pending!;
+  s.pending = null;
+  s.pendingSuper = false;
+  s.windup = 0;
+  const { attacks } = s.setup;
+  const profile = getAttackProfile(kind, attacks);
+  if (PROJECTILE_SPEED[kind]) {
+    s.state.cooldown = profile.active + profile.recovery;
+    fight.shots.push({ side: index, kind, x: s.state.x + s.state.facing * 0.7, dir: s.state.facing, left: profile.range });
+    events.push({ type: 'shot', side: index, kind });
+    return;
+  }
+  const combo = canHit(s.state, other.state, kind, attacks) ? registerComboInput(s.combo, kind, fight.time) : 1;
+  if (!land(fight, index, s.state, kind, combo, events)) {
+    // applyAttack already charged the whiff; an invulnerable target still costs recovery.
+    s.state.cooldown = Math.max(0, (s.state.cooldown || getWhiffRecovery(kind, attacks)) - profile.startup);
+    events.push({ type: 'whiff', side: index, kind });
+    return;
+  }
+  s.state.cooldown = Math.max(0, s.state.cooldown - profile.startup);
+}
+
+function flyShots(fight: Fight, delta: number, events: FightEvent[]): void {
+  fight.shots = fight.shots.filter((shot) => {
+    const step = PROJECTILE_SPEED[shot.kind]! * delta;
+    const target = fight.sides[shot.side ? 0 : 1].state;
+    const reached = (target.x - shot.x) * shot.dir <= step + 0.35 && (target.x - shot.x) * shot.dir > -0.35;
+    if (reached) {
+      // The usual rules decide jump, guard and damage, as if the blow came from just behind the pizza.
+      const thrown = { ...fight.sides[shot.side].state, x: target.x - shot.dir * 0.2, z: 0, facing: shot.dir, cooldown: 0, stun: 0, health: 100 };
+      if (land(fight, shot.side, thrown, shot.kind, 1, events)) return false;
+    }
+    shot.x += shot.dir * step;
+    shot.left -= step;
+    if (shot.left > 0 && Math.abs(shot.x) < 7) return true;
+    events.push({ type: 'whiff', side: shot.side, kind: shot.kind });
+    return false;
+  });
 }
 
 export function stepFight(fight: Fight, inputs: readonly [FightInput, FightInput], delta: number): FightEvent[] {
@@ -160,6 +213,7 @@ export function stepFight(fight: Fight, inputs: readonly [FightInput, FightInput
     const s = fight.sides[i];
     tickFighter(s.state, delta);
     s.tauntWait = Math.max(0, s.tauntWait - delta);
+    s.eatWait = Math.max(0, s.eatWait - delta);
   }
   const [a, b] = fight.sides;
   resolveFighterOverlap(a.state, b.state);
@@ -185,6 +239,7 @@ export function stepFight(fight: Fight, inputs: readonly [FightInput, FightInput
   const order: readonly (0 | 1)[] = fight.first ? [1, 0] : [0, 1];
   if (due(0) && due(1)) fight.first = fight.first ? 0 : 1;
   for (const i of order) if (due(i) && fight.sides[i ? 0 : 1].state.health > 0) resolve(fight, i, events);
+  flyShots(fight, delta, events);
 
   const koed = a.state.health <= 0 || b.state.health <= 0;
   if (koed || fight.remaining <= 0) {

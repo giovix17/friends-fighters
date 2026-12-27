@@ -1,4 +1,4 @@
-export type AttackKind = 'punch' | 'kick' | 'special' | 'chef_grab' | 'pan_spin' | 'forced_impact' | 'belly_burst' | 'campanian_punch' | 'grandpa_push';
+export type AttackKind = 'punch' | 'kick' | 'special' | 'chef_grab' | 'pan_spin' | 'forced_impact' | 'belly_burst' | 'campanian_punch' | 'grandpa_push' | 'pizza_bomb' | 'spaghetti_whip';
 
 export interface FighterState {
   health: number;
@@ -34,7 +34,10 @@ export const ATTACKS: Record<AttackKind, AttackProfile> = {
   forced_impact: { damage: 23, range: 1.7, height: 1.0, startup: 0.42, active: 0.16, recovery: 1.12, knockback: 3.8 },
   belly_burst: { damage: 27, range: 2.35, height: 1.3, startup: 0.38, active: 0.22, recovery: 1.45, knockback: 4.6 },
   campanian_punch: { damage: 15, range: 1.75, height: 0.85, startup: 0.12, active: 0.14, recovery: 0.48, knockback: 1.8 },
-  grandpa_push: { damage: 18, range: 1.55, height: 1.2, startup: 0.28, active: 0.2, recovery: 0.78, knockback: 3.1 }
+  grandpa_push: { damage: 18, range: 1.55, height: 1.2, startup: 0.28, active: 0.2, recovery: 0.78, knockback: 3.1 },
+  // Ranged moves hit softer than the chef ones: they are safer to throw. The pizza flies low enough to be jumped.
+  pizza_bomb: { damage: 16, range: 6, height: 0.55, startup: 0.3, active: 0.2, recovery: 0.6, knockback: 2.2 },
+  spaghetti_whip: { damage: 17, range: 2.7, height: 0.9, startup: 0.2, active: 0.16, recovery: 0.55, knockback: 1.6 }
 };
 
 export interface ComboState {
@@ -98,9 +101,9 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
   const rawDamage = Math.round(profile.damage * safeMultiplier * damageScale);
   const appliedDamage = guarded ? Math.max(1, rawDamage) : rawDamage;
   defender.health = Math.max(0, Math.min(100, defender.health - appliedDamage));
-  defender.stun = guarded ? 0.06 : ['special', 'belly_burst', 'forced_impact'].includes(kind) ? 0.7 : ['kick', 'pan_spin', 'grandpa_push'].includes(kind) ? 0.32 : 0.2;
+  defender.stun = guarded ? 0.06 : ['special', 'belly_burst', 'forced_impact'].includes(kind) ? 0.7 : ['kick', 'pan_spin', 'grandpa_push', 'pizza_bomb', 'spaghetti_whip'].includes(kind) ? 0.32 : 0.2;
   defender.knockback = profile.knockback * attacker.facing * (guarded ? 0.16 : 1);
-  if (guarded) defender.guardMeter = Math.max(0, defender.guardMeter - (['special', 'belly_burst'].includes(kind) ? 42 : ['kick', 'pan_spin', 'forced_impact'].includes(kind) ? 24 : 14));
+  if (guarded) defender.guardMeter = Math.max(0, defender.guardMeter - (['special', 'belly_burst'].includes(kind) ? 42 : ['kick', 'pan_spin', 'forced_impact', 'pizza_bomb', 'spaghetti_whip'].includes(kind) ? 24 : 14));
   defender.invulnerable = 0.28;
   attacker.cooldown = profile.startup + profile.active + profile.recovery;
   return true;

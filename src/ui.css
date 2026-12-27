@@ -352,3 +352,19 @@
   #app .touch-pad { transition: opacity .2s; }
   #app .game-shell[data-round="ko"] .touch-pad { opacity: 0; }
 }
+
+/* ---------- Christian: cut-ins, victory portrait, fifth fighter card ---------- */
+#app .cutin { position: absolute; bottom: 6%; width: min(34%, 230px); filter: drop-shadow(0 8px 16px #000b); animation: ui-cutin 1.2s ease-out forwards; }
+#app .cutin.side-0 { left: 0; }
+#app .cutin.side-1 { right: 0; transform-origin: right bottom; }
+@keyframes ui-cutin { 0% { opacity: 0; transform: translateY(30%) scale(.8); } 15%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(8%); } }
+#app .round-art { height: 76px; width: auto; filter: drop-shadow(0 4px 8px #000a); }
+#app .round-art[hidden] { display: none; }
+#app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#app .arcade-grid:not(.stage-grid) .arcade-choice img[src*="christian"] { object-fit: cover; }
+@media (max-width: 720px) { #app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); } #app .arcade-grid:not(.stage-grid) .arcade-choice { height: 128px; } }
+@media (max-height: 520px) and (orientation: landscape) {
+  #app .arcade-panel:has(.arcade-slot-tabs) .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #app .round-art { height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) { #app .cutin { animation: none; } }

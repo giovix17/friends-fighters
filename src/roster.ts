@@ -1,6 +1,6 @@
 import type { AttackKind, AttackProfile } from './combat';
 
-export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani' | 'pasquale';
+export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani' | 'pasquale' | 'christian';
 export interface FighterDefinition {
   id: CharacterId;
   name: string;
@@ -10,7 +10,7 @@ export interface FighterDefinition {
   quote: string;
   moves: readonly string[];
   /** The attacks behind the first three names in `moves`. */
-  signature: readonly [AttackKind, AttackKind, AttackKind];
+  signature: readonly [AttackKind, AttackKind, AttackKind | 'eat'];
   /** Name announced when the super connects. */
   superName?: string;
   stats: Readonly<{ power: number; speed: number; range: number }>;
@@ -90,6 +90,22 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
       special: { damage: 23, range: 2.25, height: 1.12, startup: 0.2, active: 0.2, recovery: 1.25, knockback: 3.2 }
     },
     spritePath: '/assets/sprites/pasquale', costumes: ['classico']
+  },
+  // Heavy and comic: slower than Giovanni up close, the only one with a throw, and he recharges by eating.
+  christian: {
+    id: 'christian', name: 'Christian', subtitle: 'La Forchetta Suprema', available: true,
+    bio: 'Buona forchetta, anime e manga · Pizza a distanza, spaghetti a frusta, e ogni tanto si mangia',
+    quote: '«È ora di mangiare!»',
+    moves: ['Pizza Bomb', 'Spaghetti Frusta', 'Mangiata', 'Banquetto Supremo'],
+    signature: ['pizza_bomb', 'spaghetti_whip', 'eat'],
+    superName: 'Banquetto Supremo',
+    stats: { power: 9, speed: 6, range: 8 },
+    attacks: {
+      punch: { damage: 10, range: 1.55, height: 0.84, startup: 0.085, active: 0.13, recovery: 0.24, knockback: 1.3 },
+      kick: { damage: 14, range: 1.95, height: 0.62, startup: 0.14, active: 0.16, recovery: 0.4, knockback: 2.1 },
+      special: { damage: 27, range: 2.4, height: 1.3, startup: 0.45, active: 0.22, recovery: 1.6, knockback: 4.4 }
+    },
+    spritePath: '/assets/sprites/christian', costumes: ['classico']
   }
 };
 

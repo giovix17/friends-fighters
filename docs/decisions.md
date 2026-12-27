@@ -9,6 +9,8 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - `README.md` ha modifiche non committate da lasciare fuori dai commit.
 
 ## Decisioni tecniche
+- Christian: unico con un proiettile (`PROJECTILE_SPEED`) e con la Mangiata, che ricarica solo la barra super (il gioco non ha cure né potenziamenti). Tarato a metà classifica; nome della super scritto come sulla tavola, «Banquetto».
+- Il bilanciamento si misura con partite simulate da **entrambi i lati** e semi rimescolati: con semi grezzi vinceva chi stava a sinistra.
 - Rapier rimosso: riceveva le posizioni ma nessuno leggeva il risultato. Menu su telefono lento simulato da 3,5 a 1,8 s, JavaScript scaricato da 994 a 157 KB. Per una fisica vera (oggetti, ragdoll) si reintroduce caricandolo con `import()`.
 - `.claude/settings.json` spegne per questo progetto i plugin e i connettori estranei (restano attivi sull’account). Un plugin sincronizzato in futuro parte acceso: aggiungilo all’elenco. Per riaccenderne uno, togli la sua riga.
 - Un solo motore di scontro (`fight.ts`) per CPU, tastiera e touch: ogni regola nuova va lì, non in `main.ts`. La PR 20 (`cpuAi.ts`) è superata.

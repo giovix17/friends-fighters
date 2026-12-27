@@ -5,14 +5,14 @@ import { initialSelection, selectFighter, selectStage } from './selection';
 import { getAttackProfile } from './combat';
 
 describe('roster registry', () => {
-  it('has four selectable fighters including Albisani and Pasquale', () => {
+  it('has five selectable fighters including Albisani, Pasquale and Christian', () => {
     expect(ROSTER.giovanni.available).toBe(true);
     expect(ROSTER['big-antonio'].available).toBe(true);
     expect(ROSTER['albi-sani'].available).toBe(true);
     expect(ROSTER['albi-sani'].moves).toEqual(['White Flash', 'Air Force Kick', 'Ice Breaker', 'Albino Rush']);
     expect(ROSTER['albi-sani'].stats.speed).toBe(10);
     expect(ROSTER['albi-sani'].name).toBe('Albisani');
-    expect(Object.values(ROSTER).filter((fighter) => fighter.available)).toHaveLength(4);
+    expect(Object.values(ROSTER).filter((fighter) => fighter.available)).toHaveLength(5);
   });
   it('selects Albi-Sani and exposes signature combat profiles', () => {
     const selected = selectFighter(initialSelection, 'player', 'albi-sani');

@@ -195,3 +195,24 @@ for (const [screen, viewport, touch] of [
     });
   });
 }
+
+test('Christian can be picked and fights with all of his own drawings', async ({ page }) => {
+  const errors: string[] = [];
+  const missing: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('response', (response) => {
+    if (/sprites\/christian\//.test(response.url()) && !response.headers()['content-type']?.includes('image/') && !response.url().endsWith('.json')) missing.push(response.url());
+  });
+  await page.goto('/');
+  const click = (selector: string) => page.locator(selector).evaluate((element) => (element as HTMLButtonElement).click());
+  for (const selector of ['[data-action="play"]', '[data-action="mode"]', '[data-choice="christian"]', '[data-action="fighters-next"]', '[data-choice="dop"]']) await click(selector);
+  await click('[data-action="skip"]').catch(() => {});
+  await expect(page.locator('#arcade-flow')).toBeHidden();
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-player-fighter', 'christian');
+  await expect(page.locator('.player-status .fighter-name')).toContainText('CHRISTIAN');
+  await expect(page.locator('#move-o')).toHaveText('Mangiata');
+  await page.keyboard.press('o');
+  await expect(page.locator('#fx-layer .cutin')).toBeVisible();
+  expect(missing).toEqual([]);
+  expect(errors).toEqual([]);
+});
