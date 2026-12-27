@@ -85,7 +85,7 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Fase 1 fatta nel branch `fix/audit-phase-1` (in produzione solo dopo il merge). Prossimo passo: punto 4.
+Fase 1 fatta nella PR #22, aperta verso `main`: in produzione solo dopo il merge di Giovanni. Prossimo passo: punto 4.
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ✔ Griglia arene telefono (fatto).
 2. ✔ Posa d’attacco visibile in movimento (fatto).
