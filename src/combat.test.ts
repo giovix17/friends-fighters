@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKS, canGuardAgainst, getHealthRatio, getWhiffRecovery, isFighterDefeated, sanitizeDelta, sanitizeFighterState, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
+import { ATTACKS, canGuardAgainst, getAttackCollision, getAttackPhase, getDefenseOutcome, getHealthRatio, getWhiffRecovery, isFighterDefeated, sanitizeDelta, sanitizeFighterState, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
 
 describe('character signature move profiles', () => {
   it('defines distinct chef and Big Antonio attacks with tuned combat properties', () => {
