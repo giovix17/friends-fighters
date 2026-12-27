@@ -16,21 +16,17 @@ export interface FighterDefinition {
   costumes: readonly string[];
 }
 
-const standardAttacks: Readonly<Partial<Record<AttackKind, AttackProfile>>> = {
-  punch: { damage: 8, range: 1.55, height: 0.78, startup: 0.08, active: 0.12, recovery: 0.22, knockback: 1.1 },
-  kick: { damage: 13, range: 1.95, height: 0.52, startup: 0.14, active: 0.15, recovery: 0.38, knockback: 2.0 },
-  special: { damage: 25, range: 2.65, height: 1.15, startup: 0.24, active: 0.2, recovery: 1.8, knockback: 4.2 }
-};
-
 export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
   giovanni: {
     id: 'giovanni', name: 'Giovanni', subtitle: 'Il Cuoco', available: true,
-    bio: 'Agile e atletico · Ju-Jitsu, prese e combo ravvicinate',
+    bio: 'Agile e tecnico · Ju-Jitsu, prese e combo ravvicinate',
     quote: '«Fidati, so quello che faccio!»',
     moves: ['Presa dello Chef', 'Padella Rotante', 'Impattamento Forzato', 'Ragù Esplosivo'],
-    stats: { power: 7, speed: 9, range: 7 },
+    stats: { power: 7, speed: 9, range: 6 },
     attacks: {
-      ...standardAttacks,
+      punch: { damage: 7, range: 1.42, height: 0.82, startup: 0.07, active: 0.12, recovery: 0.2, knockback: 0.9 },
+      kick: { damage: 11, range: 1.78, height: 0.62, startup: 0.12, active: 0.15, recovery: 0.32, knockback: 1.55 },
+      special: { damage: 23, range: 2.25, height: 1.12, startup: 0.2, active: 0.2, recovery: 1.25, knockback: 3.2 },
       chef_grab: { damage: 17, range: 1.35, height: 1.0, startup: 0.22, active: 0.18, recovery: 0.72, knockback: 1.7 },
       pan_spin: { damage: 20, range: 2.15, height: 1.25, startup: 0.30, active: 0.24, recovery: 0.92, knockback: 2.8 },
       forced_impact: { damage: 23, range: 1.7, height: 1.0, startup: 0.42, active: 0.16, recovery: 1.12, knockback: 3.8 }
@@ -40,14 +36,14 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
   },
   'big-antonio': {
     id: 'big-antonio', name: 'Big Antonio', subtitle: 'Il Mattatore', available: true,
-    bio: 'Corporatura robusta · Potenza e controllo dello spazio',
+    bio: 'Corporatura robusta · Colpi pesanti, pressione e controllo dello spazio',
     quote: '«E mo’ te sistemo io...»',
     moves: ['Pancia d’Urto', 'Pugno Campano', 'Spinta del Nonno', 'Pancia Devastante'],
     stats: { power: 10, speed: 5, range: 9 },
     attacks: {
-      ...standardAttacks,
-      punch: { damage: 11, range: 1.6, height: 0.82, startup: 0.1, active: 0.13, recovery: 0.28, knockback: 1.5 },
-      kick: { damage: 16, range: 2.0, height: 0.58, startup: 0.17, active: 0.16, recovery: 0.44, knockback: 2.4 },
+      punch: { damage: 11, range: 1.6, height: 0.86, startup: 0.11, active: 0.14, recovery: 0.31, knockback: 1.55 },
+      kick: { damage: 16, range: 2.0, height: 0.64, startup: 0.18, active: 0.16, recovery: 0.48, knockback: 2.45 },
+      special: { damage: 29, range: 2.45, height: 1.3, startup: 0.36, active: 0.24, recovery: 1.62, knockback: 4.8 },
       belly_burst: { damage: 27, range: 2.35, height: 1.3, startup: 0.38, active: 0.22, recovery: 1.45, knockback: 4.6 },
       campanian_punch: { damage: 15, range: 1.75, height: 0.85, startup: 0.12, active: 0.14, recovery: 0.48, knockback: 1.8 },
       grandpa_push: { damage: 18, range: 1.55, height: 1.2, startup: 0.28, active: 0.2, recovery: 0.78, knockback: 3.1 }
@@ -57,14 +53,14 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
   },
   'albi-sani': {
     id: 'albi-sani', name: 'Albi-Sani', subtitle: 'Il Fantasma di Ghiaccio', available: true,
-    bio: 'Combattente rapido e tecnico · scatti esplosivi, colpi aerei e controllo del ritmo.',
+    bio: 'Combattente rapidissimo · Scatti, calci lunghi e pressione aerea',
     quote: '«Non mi hai nemmeno visto arrivare.»',
     moves: ['White Flash', 'Air Force Kick', 'Ice Breaker', 'Albino Rush'],
     stats: { power: 8, speed: 10, range: 8 },
     attacks: {
-      punch: { damage: 9, range: 1.55, height: 0.82, startup: 0.06, active: 0.12, recovery: 0.2, knockback: 1.15 },
-      kick: { damage: 15, range: 2.25, height: 0.62, startup: 0.11, active: 0.17, recovery: 0.34, knockback: 2.25 },
-      special: { damage: 26, range: 2.85, height: 1.25, startup: 0.2, active: 0.22, recovery: 1.55, knockback: 4.0 },
+      punch: { damage: 8, range: 1.58, height: 0.86, startup: 0.045, active: 0.1, recovery: 0.18, knockback: 1.0 },
+      kick: { damage: 14, range: 2.3, height: 0.72, startup: 0.085, active: 0.18, recovery: 0.29, knockback: 2.15 },
+      special: { damage: 26, range: 2.9, height: 1.3, startup: 0.17, active: 0.22, recovery: 1.35, knockback: 4.0 },
       grandpa_push: { damage: 19, range: 2.05, height: 1.0, startup: 0.16, active: 0.18, recovery: 0.62, knockback: 3.0 }
     },
     spritePath: '/assets/sprites/albi-sani', costumes: ['classico']
