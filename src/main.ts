@@ -3,7 +3,7 @@ import { createGameAudio } from './audio';
 import { loadCharacter, type SpritePose } from './characterLoader';
 import { getRootFacingScale, isMirrored } from './spriteOrientation';
 import { attackWeight, cancelAttack, createMotion, reactHit, startAttack, stepMotion } from './fighterMotion';
-import { frameFighters } from './cameraFraming';
+import { frameFighters, lyingMargin } from './cameraFraming';
 import { getFighter, getHeadPath, getPortraitPath, ROSTER, type CharacterId } from './roster';
 import { holdsPose, holdsSpecialPose, keepsArtOrientation, usesSpecialPose } from './signatureMoves';
 import { STAGES } from './stages';
@@ -982,7 +982,7 @@ function animate() {
   cameraZoom = THREE.MathUtils.damp(cameraZoom, 0, 4.5, frameDelta);
   const distanceFov = THREE.MathUtils.clamp((Math.abs(cpu.x - player.x) - 3.2) * 1.4, 0, 4);
   const stageFov = selection.stage==='piazza-delle-ancore'?43:36;
-  const framing = frameFighters({ playerX: player.x - player.facing * 2.4 * presented[0].down, cpuX: cpu.x - cpu.facing * 2.4 * presented[1].down, aspect: camera.aspect, baseFov: stageFov });
+  const framing = frameFighters({ playerX: player.x - player.facing * 2.4 * presented[0].down, cpuX: cpu.x - cpu.facing * 2.4 * presented[1].down, playerMargin: player.health <= 0 ? lyingMargin(selection.player) : undefined, cpuMargin: cpu.health <= 0 ? lyingMargin(selection.cpu) : undefined, aspect: camera.aspect, baseFov: stageFov });
   cameraDistance = THREE.MathUtils.damp(cameraDistance, framing.distance, 4, frameDelta);
   cameraX = THREE.MathUtils.damp(cameraX, framing.x, 3, frameDelta);
   cameraLookX = THREE.MathUtils.damp(cameraLookX, framing.lookX, 3, frameDelta);

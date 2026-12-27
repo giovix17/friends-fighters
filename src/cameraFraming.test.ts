@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { frameFighters } from './cameraFraming';
+import { frameFighters, lyingMargin } from './cameraFraming';
 
 /** Projects both fighters' outer edges with a real camera, as the game positions it. */
 function edges(playerX: number, cpuX: number, aspect: number) {
@@ -32,5 +32,33 @@ describe('camera framing', () => {
 
   it('survives a zero or invalid aspect', () => {
     expect(Number.isFinite(frameFighters({ playerX: -3, cpuX: 3, aspect: 0, baseFov: 36 }).distance)).toBe(true);
+  });
+});
+
+describe('a knocked out fighter against the wall', () => {
+  /** Screen x of both ends of the lying drawing, the player standing at its depth of 0.45. */
+  function lyingEdges(x: number, other: number, aspect: number, half: number, margin: number | undefined) {
+    const frame = frameFighters({ playerX: x, cpuX: other, aspect, baseFov: 36, playerMargin: margin });
+    const camera = new PerspectiveCamera(frame.fov, aspect, 0.1, 100);
+    camera.position.set(frame.x, frame.y, frame.distance);
+    camera.lookAt(frame.lookX, 1.48, 0);
+    camera.updateMatrixWorld();
+    return [x - half, x + half].map((edge) => new Vector3(edge, 0.3, 0.45).project(camera).x);
+  }
+
+  // Half widths measured on the knockdown drawings at the size the game draws them.
+  it.each([['big-antonio', 1.6], ['pasquale', 1.6]] as const)('keeps %s whole on every screen', (id, half) => {
+    for (const aspect of [0.55, 0.75, 1, 1.4, 1.75, 2.4]) {
+      for (const [x, other] of [[-5.4, -4.4], [-5.4, 2], [5.4, 4.4], [5.4, -2]]) {
+        for (const edge of lyingEdges(x, other, aspect, half, lyingMargin(id))) {
+          expect(Math.abs(edge), `${aspect} ${x} ${other}`).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  });
+
+  it('does not change the shot for standing fighters or slimmer knockdowns', () => {
+    const plain = frameFighters({ playerX: -5.4, cpuX: 1, aspect: 0.6, baseFov: 36 });
+    expect(frameFighters({ playerX: -5.4, cpuX: 1, aspect: 0.6, baseFov: 36, playerMargin: lyingMargin('albi-sani') })).toEqual(plain);
   });
 });
