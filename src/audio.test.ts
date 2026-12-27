@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AVAILABLE_VOICE_EVENTS, VOICE_ASSET_MAP } from './audio';
 
@@ -14,5 +15,20 @@ describe('Giovanni core voice pack', () => {
     ['ko', 'p1_06_chiusura_forte.mp3']
   ] as const)('%s uses the selected source clip', (event, sourceClip) => {
     expect(VOICE_ASSET_MAP[event]).toEqual({ path: `${event}.mp3`, sourceClip });
+  });
+});
+
+describe('voice manifest and runtime asset map contract', () => {
+  it('keeps every manifest event, path and source clip aligned with VOICE_ASSET_MAP', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../public/assets/audio/giovanni/manifest.json', import.meta.url), 'utf8')) as {
+      files: Array<{ id: string; path: string; sourceClip: string }>;
+    };
+    expect(manifest.files).toHaveLength(AVAILABLE_VOICE_EVENTS.length);
+    expect(manifest.files.map(file => file.id).sort()).toEqual([...AVAILABLE_VOICE_EVENTS].sort());
+    for (const event of AVAILABLE_VOICE_EVENTS) {
+      const file = manifest.files.find(candidate => candidate.id === event);
+      expect(file, `manifest entry for ${event}`).toBeDefined();
+      expect(file).toMatchObject(VOICE_ASSET_MAP[event]);
+    }
   });
 });

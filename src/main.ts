@@ -301,6 +301,9 @@ let messageUntil = 2.2;
 let lastFrameTime = performance.now() / 1000;
 let lastCpuAttack = 0;
 let cpuAttackCount = 0;
+let cpuGuardCooldown = 0;
+let cpuGuardRemaining = 0;
+let cpuGuardAttempted = false;
 let cpuWindup = 0;
 let cpuPendingAttack: AttackKind | null = null;
 let playerWindup = 0;
@@ -388,7 +391,7 @@ function attack(kind: AttackKind) {
 function resetRound() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
-  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; playerWindup = 0; playerPendingAttack = null; playerPendingSuper = false; resolvingPlayerAttack = false; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
+  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuGuardCooldown = 0; cpuGuardRemaining = 0; cpuGuardAttempted = false; cpu.guarding = false; cpuWindup = 0; cpuPendingAttack = null; playerWindup = 0; playerPendingAttack = null; playerPendingSuper = false; resolvingPlayerAttack = false; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
   playerSuperMeter = 0;
   for (const entry of loadedCharacters) { entry.currentPose = 'idle'; entry.lockUntil = 0; entry.setPose('idle'); }
   roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
@@ -580,6 +583,22 @@ function animate() {
     tickFighter(player, delta); tickFighter(cpu, delta);
     resolveFighterOverlap(player, cpu);
     const distance = Math.abs(cpu.x - player.x);
+    cpuGuardCooldown = Math.max(0, cpuGuardCooldown - delta);
+    if (cpuGuardRemaining > 0) {
+      cpuGuardRemaining = Math.max(0, cpuGuardRemaining - delta);
+      if (cpuGuardRemaining === 0) cpu.guarding = false;
+    }
+    if (!playerPendingAttack) cpuGuardAttempted = false;
+    if (playerPendingAttack && !cpuGuardAttempted && cpuGuardCooldown <= 0 && cpu.stun <= 0 && distance <= 2.8 && cpu.guardMeter > 18) {
+      cpuGuardAttempted = true;
+      const guardChance = cpuDifficulty === 'easy' ? 0.15 : cpuDifficulty === 'hard' ? 0.5 : 0.32;
+      if (Math.random() < guardChance) {
+        cpu.facing = player.x > cpu.x ? 1 : -1;
+        cpu.guarding = true;
+        cpuGuardRemaining = 0.42;
+        cpuGuardCooldown = 1.05;
+      }
+    }
     if (playerPendingAttack) {
       if (player.health <= 0 || cpu.health <= 0 || player.stun > 0) {
         if (playerPendingSuper) playerSuperMeter = 100;
@@ -600,7 +619,10 @@ function animate() {
       }
     }
     if (cpu.health > 0 && player.health > 0) {
-      if (cpu.stun > 0) {
+      if (cpu.guarding) {
+        cpuPendingAttack = null;
+        cpuWindup = 0;
+      } else if (cpu.stun > 0) {
         cpuPendingAttack = null;
         cpuWindup = 0;
       } else if (distance > 1.55) {
