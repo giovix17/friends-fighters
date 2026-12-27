@@ -1,0 +1,62 @@
+{
+  "character": "pasquale",
+  "source": "user-provided reference sheet, 1774x887",
+  "format": "WebP lossless",
+  "canvas": [
+    514,
+    374
+  ],
+  "idleFigureHeight": 363,
+  "facing": "right",
+  "anchor": "bottom-center",
+  "poses": {
+    "idle": {
+      "file": "idle.webp",
+      "width": 514,
+      "height": 374,
+      "alpha": true
+    },
+    "walk": {
+      "file": "walk.webp",
+      "width": 514,
+      "height": 374,
+      "alpha": true
+    },
+    "punch": {
+      "file": "punch.webp",
+      "width": 514,
+      "height": 374,
+      "alpha": true
+    },
+    "kick": {
+      "file": "kick.webp",
+      "width": 514,
+      "height": 374,
+      "alpha": true
+    },
+    "special": {
+      "file": "special.webp",
+      "width": 514,
+      "height": 374,
+      "alpha": true
+    },
+    "hit": {
+      "file": "hit.webp",
+      "width": 514,
+      "height": 374,
+      "alpha": true
+    },
+    "knockdown": {
+      "file": "knockdown.webp",
+      "width": 514,
+      "height": 374,
+      "alpha": true
+    },
+    "victory": {
+      "file": "victory.webp",
+      "width": 514,
+      "height": 374,
+      "alpha": true
+    }
+  }
+}

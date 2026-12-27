@@ -6,7 +6,7 @@ import { getRootFacingScale, isMirrored } from './spriteOrientation';
 import { attackWeight, cancelAttack, createMotion, reactHit, startAttack, stepMotion } from './fighterMotion';
 import { frameFighters } from './cameraFraming';
 import { getFighter, getHeadPath, getPortraitPath, ROSTER, type CharacterId } from './roster';
-import { holdsPose, keepsArtOrientation, usesSpecialPose } from './signatureMoves';
+import { holdsPose, holdsSpecialPose, keepsArtOrientation, usesSpecialPose } from './signatureMoves';
 import { STAGES } from './stages';
 import { initialUiFlow, transitionUiFlow, type UiFlowState, type UiFlowEvent } from './uiFlow';
 import { getStage, type StageId } from './stages';
@@ -177,7 +177,7 @@ function presentFighters(delta: number) {
     } else if (!pending && side.pending) {
       cancelAttack(side.motion, delta);
       // The held special pose appears now that the blow is thrown, hit or miss.
-      if (side.motion.attack && !ended && id === 'big-antonio' && usesSpecialPose(side.pending)) playCharacterAnimation(id, 'Special');
+      if (side.motion.attack && !ended && holdsSpecialPose(id) && usesSpecialPose(side.pending)) playCharacterAnimation(id, 'Special');
     }
     side.pending = pending;
     if (fighter.health < side.health) reactHit(side.motion, attackWeight(side.health - fighter.health), fighter.guarding);
@@ -434,7 +434,7 @@ function attack(kind: AttackKind) {
     playImpact(kind);
     if (['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind)) gameAudio.play('super', selection.player);
     spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
-    if(kind==='special' && selection.player==='albi-sani')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'ice');else if(kind==='special')spawnSignatureEffect(player.x+player.facing*(selection.player==='big-antonio'?1.5:1.15),0.3,selection.player==='big-antonio'?'slap':'chef');if(kind==='pan_spin')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'pan');if(kind==='forced_impact'||kind==='campanian_punch')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'impact');if(kind==='chef_grab')spawnImpact((player.x+cpu.x)/2,1.35,0.25,'chef_grab');
+    if(kind==='special' && selection.player==='albi-sani')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'ice');else if(kind==='special'&&selection.player!=='pasquale')spawnSignatureEffect(player.x+player.facing*(selection.player==='big-antonio'?1.5:1.15),0.3,selection.player==='big-antonio'?'slap':'chef');if(kind==='pan_spin')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'pan');if(kind==='forced_impact'||kind==='campanian_punch')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'impact');if(kind==='chef_grab')spawnImpact((player.x+cpu.x)/2,1.35,0.25,'chef_grab');
   } else if (player.cooldown <= 0) {
     announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
     player.cooldown = Math.max(0, getWhiffRecovery(kind,getFighter(selection.player).attacks) - getAttackProfile(kind,getFighter(selection.player).attacks).startup);

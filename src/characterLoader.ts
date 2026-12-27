@@ -36,6 +36,7 @@ export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'run', 'punch', 'kick
 const COSTUMES: Partial<Record<CharacterId, string[]>> = {
   giovanni: ['chef', 'classico', 'casual', 'vacanza'],
   'albi-sani': ['classico'],
+  pasquale: ['classico'],
   'big-antonio': ['classico', 'chef', 'vacanza', 'casual']
 };
 
@@ -137,7 +138,7 @@ export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, cost
   return [
     ...(id === 'albi-sani' ? [`/assets/sprites/albi-sani/${pose}.webp`] : []),
     // The reference sheet has no run pose: the authored walk stands in for it.
-    ...(id === 'big-antonio' ? [`/assets/sprites/big-antonio/${pose === 'run' ? 'walk' : pose}.webp`] : []),
+    ...(id === 'big-antonio' || id === 'pasquale' ? [`/assets/sprites/${id}/${pose === 'run' ? 'walk' : pose}.webp`] : []),
     `/assets/sprites/${id}/${costume}/${pose}.svg`,
     `/assets/sprites/${id}/${costume}/${pose}.png`,
     `/assets/sprites/${id}/${pose}.svg`,
@@ -210,7 +211,7 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
       return texture;
     } catch { /* use the deterministic canvas fallback below */ }
   }
-  if (id === 'albi-sani') throw new Error(`Asset sprite Albi-Sani mancante o non valido: ${getSpriteAssetCandidates(id, pose, costume)[0]}`);
+  if (id === 'albi-sani') throw new Error(`Asset sprite Albisani mancante o non valido: ${getSpriteAssetCandidates(id, pose, costume)[0]}`);
   return createFallbackTexture(id, pose, costume);
 }
 
@@ -226,10 +227,11 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   sprite.name = `hd_sprite_${id}`;
   sprite.center.set(0.5, 0);
   // Big Antonio's canvas is 546x397 around a 350px idle figure, which stands 2.8 units tall.
-  const height = id === 'big-antonio' ? 2.8 * 397 / 350 : id === 'giovanni' ? 3.05 : 3.15;
+  // Pasquale (1.68 m): eye line about a tenth below Big Antonio's; the chef hat rises above it.
+  const height = id === 'big-antonio' ? 2.8 * 397 / 350 : id === 'pasquale' ? 3.12 : id === 'giovanni' ? 3.05 : 3.15;
   // Albi-Sani assets use square 512×512 transparent canvases; the artwork is
   // vertically framed inside them, so retain the same billboard aspect as peers.
-  const widthRatio = id === 'big-antonio' ? 546 / 397 : id === 'giovanni' ? 0.75 : 0.78;
+  const widthRatio = id === 'big-antonio' ? 546 / 397 : id === 'pasquale' ? 514 / 374 : id === 'giovanni' ? 0.75 : 0.78;
   // Albi-Sani's authored WebP artwork faces the opposite local direction to the procedural fighters.
   // Counter-flip the artwork locally; the parent root still follows the shared combat facing value.
   sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1);

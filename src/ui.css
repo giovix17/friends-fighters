@@ -188,3 +188,11 @@
 #app .arcade-grid:not(.stage-grid) .choice-caption b { display: block; font: italic 900 clamp(13px, 2.2vw, 20px)/1.05 var(--display); white-space: nowrap; overflow: hidden; }
 #app .arcade-grid:not(.stage-grid) .choice-caption small { display: block; font: 700 9px var(--display); letter-spacing: 1.5px; color: var(--gold); white-space: nowrap; overflow: hidden; }
 @media (max-width: 720px) { #app .arcade-grid:not(.stage-grid) .choice-caption { padding: 6px; } #app .arcade-grid:not(.stage-grid) .choice-caption small { display: none; } }
+
+/* Four fighters: one row on wide screens, two by two on phones. */
+#app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#app .arcade-grid:not(.stage-grid) .arcade-choice img[src*="pasquale"] { object-fit: cover; }
+@media (max-width: 720px) {
+  #app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #app .arcade-grid:not(.stage-grid) .arcade-choice { height: 138px; }
+}

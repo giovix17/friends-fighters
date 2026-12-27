@@ -1,6 +1,6 @@
 import type { AttackKind, AttackProfile } from './combat';
 
-export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani';
+export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani' | 'pasquale';
 export interface FighterDefinition {
   id: CharacterId;
   name: string;
@@ -55,7 +55,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     costumes: ['classico', 'chef', 'vacanza', 'casual']
   },
   'albi-sani': {
-    id: 'albi-sani', name: 'Albi-Sani', subtitle: 'Il Fantasma di Ghiaccio', available: true,
+    id: 'albi-sani', name: 'Albisani', subtitle: 'Il Fantasma di Ghiaccio', available: true,
     bio: 'Combattente rapidissimo · Scatti, calci lunghi e pressione aerea',
     quote: '«Non mi hai nemmeno visto arrivare.»',
     moves: ['White Flash', 'Air Force Kick', 'Ice Breaker', 'Albino Rush'],
@@ -67,6 +67,22 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
       grandpa_push: { damage: 19, range: 2.05, height: 1.0, startup: 0.16, active: 0.18, recovery: 0.62, knockback: 3.0 }
     },
     spritePath: '/assets/sprites/albi-sani', costumes: ['classico']
+  }
+  ,
+  // Same frame data as Giovanni: a new face, not a new balance. The chef moves are shared.
+  pasquale: {
+    id: 'pasquale', name: 'Pasquale', subtitle: 'Pasquale Angrisani', available: true,
+    bio: 'Cuoco di precisione · Lama veloce e colpi puliti',
+    quote: '«Un taglio netto e passa la paura.»',
+    moves: ['Presa dello Chef', 'Padella Rotante', 'Impattamento Forzato', 'Taglio d’Autore'],
+    superName: 'Taglio d’Autore',
+    stats: { power: 7, speed: 9, range: 6 },
+    attacks: {
+      punch: { damage: 7, range: 1.42, height: 0.82, startup: 0.07, active: 0.12, recovery: 0.2, knockback: 0.9 },
+      kick: { damage: 11, range: 1.78, height: 0.62, startup: 0.12, active: 0.15, recovery: 0.32, knockback: 1.55 },
+      special: { damage: 23, range: 2.25, height: 1.12, startup: 0.2, active: 0.2, recovery: 1.25, knockback: 3.2 }
+    },
+    spritePath: '/assets/sprites/pasquale', costumes: ['classico']
   }
 };
 
