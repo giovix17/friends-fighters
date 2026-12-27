@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ROSTER } from './roster';
 import { ATTACKS, canGuardAgainst, getAttackCollision, getAttackPhase, getDefenseOutcome, getHealthRatio, getWhiffRecovery, isFighterDefeated, sanitizeDelta, sanitizeFighterState, applyAttack, canHit, chargeSuperMeter, createComboState, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter } from './combat';
 
 describe('character signature move profiles', () => {
