@@ -107,11 +107,11 @@ test('mute UI is connected and NSFW intro requires explicit consent', async ({ p
  await page.goto('/');
  await manifestLoaded;
  await expect(page.locator('#nsfw-audio')).not.toBeChecked();
+ await enterDefaultFight(page);
  await page.locator('#sound').click();
  await expect(page.locator('#sound')).toHaveAttribute('aria-label','Attiva audio');
  await page.locator('#sound').click();
  await expect(page.locator('#sound')).toHaveAttribute('aria-label','Disattiva audio');
- await enterDefaultFight(page);
  await page.waitForTimeout(100);
  expect(blockedIntroRequests).toBe(0);
 
