@@ -11,6 +11,8 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - `README.md` ha modifiche non committate da lasciare fuori dai commit.
 
 ## Decisioni tecniche
+- Telefono in orizzontale: i quattro tasti mossa stanno in una striscia sotto l’arena; levetta e attacchi restano sovrapposti agli angoli.
+- La selezione non mostra le `stats` del roster finché non derivano dai valori veri (`power`, `reach`).
 - Uscita e riavvio passano da `resetRound` + `clearEffects`: un effetto nuovo va aggiunto lì.
 - Misure minime touch (44 px, 11 px) imposte da `e2e/ui.spec.ts`; un controllo o un testo nuovo deve rispettarle.
 - Bilanciamento: si agisce su `power` in `roster.ts`, non sui danni della tabella mosse (cambierebbe il peso dello slancio e la portata). `src/balance.test.ts` impone fascia 35–65% e round 30–40 s a normale e difficile; facile è fuori e richiede di toccare la CPU: decide Giovanni. Timer 60 s: nessun round simulato ci arriva.

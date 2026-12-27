@@ -82,7 +82,7 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Punti 1–10 in produzione: **roadmap dell’audit completata**. Restano le voci minori dell’audit (C3, C4, V4, V5, N2, N3, S2, U5, parte di U6) e i nuovi disegni (punto 11).
+Punti 1–10 in produzione. Ritocchi minori (orizzontale, VS, U5 in parte, U6) nel branch `fix/ui-minor-polish`, in attesa di merge. Restano C3, C4, V4, V5, V7, N2, N3, S2, le statistiche nella selezione (U5) e i nuovi disegni (punto 11). Coda condivisa: issue #28.
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ✔ Griglia arene telefono (fatto).
 2. ✔ Posa d’attacco visibile in movimento (fatto).
