@@ -4,7 +4,7 @@ import { loadCharacter, type SpritePose } from './characterLoader';
 import { getRootFacingScale, isMirrored } from './spriteOrientation';
 import { attackWeight, cancelAttack, createMotion, reactHit, startAttack, stepMotion } from './fighterMotion';
 import { fighterDepth, frameFighters, lyingMargin } from './cameraFraming';
-import { getFighter, getHeadPath, getPortraitPath, ROSTER, type CharacterId } from './roster';
+import { combatSetup, getFighter, getHeadPath, getPortraitPath, ROSTER, type CharacterId } from './roster';
 import { holdsPose, keepsCurrentPose, holdsSpecialPose, keepsArtOrientation, usesSpecialPose } from './signatureMoves';
 import { STAGES } from './stages';
 import { initialUiFlow, transitionUiFlow, type UiFlowState, type UiFlowEvent } from './uiFlow';
@@ -235,7 +235,7 @@ function playCharacterAnimation(slot: 0 | 1, clip: string, fromLocomotion = fals
     clip === 'Hit' ? 'hit' :
     clip === 'Knockdown' ? 'knockdown' :
     clip === 'Victory' ? 'victory' : 'idle';
-  if (keepsCurrentPose(entry.currentPose, pose, elapsed < entry.lockUntil, fromLocomotion)) return;
+  if (keepsCurrentPose(entry.currentPose, pose, elapsed < entry.lockUntil || fight.sides[slot].pending !== null || fight.sides[slot].active !== null, fromLocomotion)) return;
   if (entry.currentPose === pose) return;
   if (holdsPose(name, pose, fight.sides[slot].pending)) return;
   entry.currentPose = pose;
@@ -402,9 +402,8 @@ const queued: Array<{ action: Action | null; jump: boolean; down: boolean }> = [
 
 function newFight(): Fight {
   const sides = [selection.player, selection.cpu].map((id, i) => {
-    const fighter = getFighter(id);
     const tune = i === 1 && gameMode !== 'versus' ? CPU_TUNING[cpuDifficulty] : null;
-    return { attacks: fighter.attacks, signature: fighter.signature, down: fighter.down, walk: tune?.walk ?? 1, damage: tune?.damage ?? 1 };
+    return { ...combatSetup(id), walk: tune?.walk ?? 1, damage: tune?.damage ?? 1 };
   });
   return createFight(player, cpu, [sides[0], sides[1]]);
 }

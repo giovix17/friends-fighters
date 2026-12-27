@@ -1,5 +1,5 @@
 /** CPU opponent: reads the fight and presses the same buttons a player would. */
-import { getAttackProfile } from './combat';
+import { DEFAULT_BODY, getAttackProfile } from './combat';
 import { DASHES, idleInput, kindOf, type Action, type Fight, type FightInput } from './fight';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -40,7 +40,8 @@ export function think(brain: Brain, fight: Fight, me: 0 | 1, difficulty: Difficu
     const kind = kindOf(self.setup, action, down);
     if (!kind) return 99;
     const dash = DASHES[kind];
-    return getAttackProfile(kind, self.setup.attacks).range + 0.3 + (dash ? dash.speed * dash.time * 0.8 : 0);
+    const profile = getAttackProfile(kind, self.setup.attacks);
+    return profile.range + (profile.contact ? (foe.state.body ?? DEFAULT_BODY) - 0.15 : 0.3) + (dash ? dash.speed * dash.time * 0.8 : 0);
   };
   // A move without an attack (eating) is decided on its own, not drawn among the blows.
   const usable = (action: Action, down: boolean) => kindOf(self.setup, action, down) !== null && (kindOf(self.setup, action, down) !== 'bald_ray' || self.rayWait <= 0);
@@ -61,7 +62,8 @@ export function think(brain: Brain, fight: Fight, me: 0 | 1, difficulty: Difficu
   // React to a windup only after having seen it for long enough: fast jabs get through.
   if (foe.pending) {
     brain.seen += delta;
-    const danger = distance <= getAttackProfile(foe.pending, foe.setup.attacks).range + 0.6;
+    const incoming = getAttackProfile(foe.pending, foe.setup.attacks);
+    const danger = distance <= incoming.range + (incoming.contact ? (self.state.body ?? DEFAULT_BODY) : 0.48) + 0.12;
     if (!brain.judged && danger && brain.seen >= tune.reaction) {
       brain.judged = true;
       const roll = brain.rng();

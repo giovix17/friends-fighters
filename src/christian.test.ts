@@ -4,9 +4,9 @@ import { createFighter } from './combat';
 import { createFight, idleInput, stepFight, EAT_METER, type Action, type Fight, type FightEvent, type FightInput } from './fight';
 import { createBrain, think } from './cpuBrain';
 import { getSpriteAssetCandidates, getCharacterPoses, SPRITE_POSES } from './characterLoader';
-import { ROSTER, getHeadPath, getPortraitPath, type CharacterId } from './roster';
+import { combatSetup, getHeadPath, getPortraitPath, type CharacterId } from './roster';
 
-const setup = (id: CharacterId) => ({ attacks: ROSTER[id].attacks, signature: ROSTER[id].signature });
+const setup = (id: CharacterId) => combatSetup(id);
 const make = (a: CharacterId, b: CharacterId, gap: number) =>
   createFight(createFighter(-gap / 2, 1), createFighter(gap / 2, -1), [setup(a), setup(b)]);
 const press = (action: Action): FightInput => ({ ...idleInput(), action });
@@ -76,7 +76,7 @@ describe('Pizza Bomb', () => {
 describe('Spaghetti Frusta, Mangiata and Banquetto Supremo', () => {
   it('whips from further than a kick reaches', () => {
     for (const [action, lands] of [['move2', true], ['kick', false]] as const) {
-      const fight = make('christian', 'giovanni', 2.9);
+      const fight = make('christian', 'giovanni', 3.1);
       expect(run(fight, 0.5, press(action)).some((e) => e.type === 'hit'), action).toBe(lands);
     }
   });
@@ -99,7 +99,8 @@ describe('Spaghetti Frusta, Mangiata and Banquetto Supremo', () => {
 describe('the CPU as Christian, and balance', () => {
   it('uses all of his moves, and every windup is followed by its effect', () => {
     const used = new Set<string>();
-    for (let match = 1; match <= 8; match++) {
+    // Eating is rare by design: a wide enough sample.
+    for (let match = 1; match <= 60; match++) {
       const fight = make('christian', 'giovanni', 6);
       const a = createBrain(seeded(match * 11)), b = createBrain(seeded(match * 23));
       while (!fight.over) {

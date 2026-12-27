@@ -96,13 +96,15 @@ export function stepMotion(motion: Motion, delta: number, context: MotionContext
     attack.t += dt;
     const k = POWER[attack.weight];
     const strikeAt = attack.t - attack.startup;
-    if (strikeAt < 0) {
-      const p = easeOut(clamp01(attack.t / attack.startup));
+    const wind = attack.startup * 0.92;
+    if (attack.t < wind) {
+      const p = easeOut(clamp01(attack.t / wind));
       pose.x = -0.18 * k * p; pose.lean = -0.09 * k * p; pose.scaleY = 1 - 0.05 * p; pose.scaleX = 1 + 0.03 * p;
     } else if (strikeAt < attack.active) {
-      const p = easeOut(clamp01(strikeAt / Math.min(0.07, attack.active)));
+      // The limb snaps out at the very end of the windup, so it is fully out when the blow can land.
+      const p = easeOut(clamp01((attack.t - wind) / (attack.startup - wind || 1)));
       pose.x = mix(-0.18 * k, 0.5 * k, p); pose.lean = mix(-0.09 * k, 0.13 * k, p);
-      pose.scaleX = 1 + 0.08 * k * p; pose.scaleY = 1 - 0.04 * p;
+      pose.scaleX = 1 + mix(0.03, 0.08 * k, p); pose.scaleY = 1 - mix(0.05, 0.04, p);
     } else {
       // The follow-through is shorter than the combat recovery, so long cooldowns do not look frozen.
       const p = clamp01((strikeAt - attack.active) / Math.min(0.3, attack.recovery));
