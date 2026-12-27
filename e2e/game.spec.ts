@@ -26,6 +26,7 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
+ await expect(page.locator('#player-health-text')).toHaveText('250 / 250');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage','piazza-delle-ancore');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-background','/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
  await expect(page.locator('#game-canvas')).toHaveAttribute('data-active-stage-texture-applied','true');

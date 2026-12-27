@@ -4,7 +4,7 @@
  */
 import {
   applyAttack, canHit, chargeSuperMeter, createComboState, getAttackProfile, getWhiffRecovery,
-  jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter,
+  jumpFighter, MAX_HEALTH, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, tickFighter,
   type AttackKind, type AttackProfile, type ComboState, type FighterState,
 } from './combat';
 
@@ -65,6 +65,9 @@ export const DASHES: Partial<Record<AttackKind, { speed: number; time: number }>
 /** A dazzle cannot be chained. */
 export const RAY_WAIT = 5;
 
+/** Time limit of a round: typical fights end well before it. */
+export const ROUND_SECONDS = 60;
+
 export const PROJECTILE_SPEED: Partial<Record<AttackKind, number>> = { pizza_bomb: 7.5 };
 
 export type FightEvent =
@@ -88,7 +91,7 @@ const side = (state: FighterState, setup: SideSetup): Side => ({
   state, setup, meter: 0, combo: createComboState(), pending: null, pendingSuper: false, windup: 0, buffered: null, active: null, tauntWait: 0, eatWait: 0, strikes: 0, dash: null, rayWait: 0,
 });
 
-export function createFight(a: FighterState, b: FighterState, setups: readonly [SideSetup, SideSetup], seconds = 60): Fight {
+export function createFight(a: FighterState, b: FighterState, setups: readonly [SideSetup, SideSetup], seconds = ROUND_SECONDS): Fight {
   a.body = setups[0].body;
   b.body = setups[1].body;
   return { sides: [side(a, setups[0]), side(b, setups[1])], time: 0, remaining: seconds, over: null, first: 0, shots: [] };
@@ -251,7 +254,7 @@ function flyShots(fight: Fight, delta: number, events: FightEvent[]): void {
     const reached = (target.x - shot.x) * shot.dir <= step + 0.35 && (target.x - shot.x) * shot.dir > -0.35;
     if (reached) {
       // The usual rules decide jump, guard and damage, as if the blow came from just behind the pizza.
-      const thrown = { ...fight.sides[shot.side].state, x: target.x - shot.dir * 0.2, z: 0, facing: shot.dir, cooldown: 0, stun: 0, health: 100 };
+      const thrown = { ...fight.sides[shot.side].state, x: target.x - shot.dir * 0.2, z: 0, facing: shot.dir, cooldown: 0, stun: 0, health: MAX_HEALTH };
       if (land(fight, shot.side, thrown, shot.kind, 1, events)) return false;
     }
     shot.x += shot.dir * step;

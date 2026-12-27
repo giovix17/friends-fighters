@@ -2,7 +2,7 @@
 
 ## 1. Cos'è
 Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di luoghi reali. Browser, desktop e touch; pubblicazione prevista su Cloudflare. Giocabile dall'inizio al KO, non ancora "da arcade": **circa 65% (stima)**.
-**`main` è allineato** (`63a92b1`): PR #21, #22 (fase 1) e #23 (normalizzazione sprite) mergiate da Giovanni il 27/12/2026 e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
+**`main` è allineato** (`9f71c39`): PR #21–#24 mergiate da Giovanni il 27/12/2026 e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
 
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
@@ -31,7 +31,7 @@ Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza at
 ## 5. Cosa NON funziona / manca
 Dettagli e misure: `docs/audit-qualita.md`.
 **Rotto**
-- Round da 10 s; Albisani vince circa 73%.
+- A difficoltà facile (simulazioni) Albisani vince il 18%, Big Antonio il 74%: a normale e difficile sono in fascia.
 
 **Non fatto**
 - Menu pausa / uscita dal match (`↻` riavvia il match).
@@ -47,7 +47,7 @@ Dettagli e misure: `docs/audit-qualita.md`.
 |---|---|---|---|
 | Giovanni | atlante 4×2 | ok | niente KO a terra; pugno con scarpe bianche |
 | Big Antonio | WebP+SVG | ok | run = walk |
-| Albisani (`albi-sani`) | WebP | troppo forte | ombra dipinta |
+| Albisani (`albi-sani`) | WebP | ok | ombra dipinta; `power` 0,79 |
 | Pasquale | WebP | ok | valori di Giovanni; run = walk |
 | Christian | WebP | ok | vittoria = guardia; Mangiata cut-in |
 | Enzo | WebP | ok | 10 mosse; pose pelata adattate |
@@ -83,7 +83,7 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Punti 1–4 in produzione. Punti 5 e 6 nel branch `fix/hit-sync-range`, in attesa di revisione e merge. Prossimo: punto 7 (salute 250).
+Punti 1–6 in produzione. Punto 7 nel branch `fix/balance-round-length`, in attesa di revisione e merge. Prossimo: punto 8 (menu pausa).
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ✔ Griglia arene telefono (fatto).
 2. ✔ Posa d’attacco visibile in movimento (fatto).
@@ -91,7 +91,7 @@ Punti 1–4 in produzione. Punti 5 e 6 nel branch `fix/hit-sync-range`, in attes
 4. ✔ Normalizzazione sprite (`src/spriteFrame.ts`): proporzioni del canvas, piedi ≤0,02, Giovanni e Albisani a 1,75 m. Portata invariata: da ritarare sul disegno al punto 6.
 5. ✔ Il colpo si decide durante `active`, con l’arto disteso (`strike` in `fight.ts`).
 6. ✔ Portata per posa: `reach` e `body` in `roster.ts`, `combatSetup()`; scarto massimo 0,18 (`e2e/reach.spec.ts`). Scie escluse.
-7. Salute 250, danni −20%, Albisani ritoccato (approvato) — `combat.ts`, `roster.ts`, HUD; fatto: round ~35 s, vittorie simulate 35–65%.
+7. ✔ Salute 250 (`MAX_HEALTH`), danni ×0,8 (`DAMAGE_SCALE`) per `power` del personaggio; round ~32–36 s, vittorie 35–65% a normale e difficile (`src/balance.test.ts`).
 8. Menu pausa (riprendi, round, selezione, menu) — `main.ts`, `uiFlow.ts`; fatto: nessun timer o effetto residuo.
 9. ★ Ombre sfumate per corporatura — `main.ts`.
 10. ★ Bersagli ≥44 px e testi ≥11 px — `ui.css`.

@@ -18,6 +18,8 @@ export interface FighterDefinition {
     super: AttackKind;
     superName: string;
   };
+  /** Damage multiplier used to keep the fighter in line with the others. */
+  power: number;
   /** How far in front of the centre the standing drawing can be touched. */
   body: number;
   /**
@@ -50,6 +52,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
       pan_spin: { damage: 20, range: 2.15, height: 1.25, startup: 0.30, active: 0.24, recovery: 0.92, knockback: 2.8 },
       forced_impact: { damage: 23, range: 1.7, height: 1.0, startup: 0.42, active: 0.16, recovery: 1.12, knockback: 3.8 }
     },
+    power: 1.07,
     body: 1,
     reach: { punch: 1.08, kick: 1.56, chef_grab: 1.48, pan_spin: 1.79, forced_impact: 1.79, special: 1.79 },
     spritePath: '/assets/sprites/giovanni', atlasPath: '/assets/sprites/giovanni/atlas.webp',
@@ -71,6 +74,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
       campanian_punch: { damage: 15, range: 1.75, height: 0.85, startup: 0.12, active: 0.14, recovery: 0.48, knockback: 1.8 },
       grandpa_push: { damage: 18, range: 1.55, height: 1.2, startup: 0.28, active: 0.2, recovery: 0.78, knockback: 3.1 }
     },
+    power: 0.98,
     body: 1.38,
     reach: { punch: 2.33, kick: 2.39, belly_burst: 2.62, campanian_punch: 2.33, grandpa_push: 2.39, special: 2.62 },
     spritePath: '/assets/sprites/big-antonio',
@@ -90,6 +94,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
       special: { damage: 26, range: 2.9, height: 1.3, startup: 0.17, active: 0.22, recovery: 1.35, knockback: 4.0 },
       grandpa_push: { damage: 19, range: 2.05, height: 1.0, startup: 0.16, active: 0.18, recovery: 0.62, knockback: 3.0 }
     },
+    power: 0.79,
     body: 0.97,
     reach: { punch: 1.29, kick: 1.55, chef_grab: 1.62, pan_spin: 1.99, forced_impact: 1.99, special: 1.99 },
     spritePath: '/assets/sprites/albi-sani', costumes: ['classico']
@@ -109,6 +114,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
       kick: { damage: 11, range: 1.78, height: 0.62, startup: 0.12, active: 0.15, recovery: 0.32, knockback: 1.55 },
       special: { damage: 23, range: 2.25, height: 1.12, startup: 0.2, active: 0.2, recovery: 1.25, knockback: 3.2 }
     },
+    power: 1.06,
     body: 1.15,
     reach: { punch: 1.84, kick: 2.26, chef_grab: 2.1, pan_spin: 2, forced_impact: 2, special: 2 },
     spritePath: '/assets/sprites/pasquale', costumes: ['classico']
@@ -127,6 +133,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
       kick: { damage: 14, range: 1.95, height: 0.62, startup: 0.14, active: 0.16, recovery: 0.4, knockback: 2.1 },
       special: { damage: 27, range: 2.4, height: 1.3, startup: 0.45, active: 0.22, recovery: 1.6, knockback: 4.4 }
     },
+    power: 1.04,
     body: 1.32,
     reach: { punch: 2.04, kick: 1.97, special: 2.57 },
     spritePath: '/assets/sprites/christian', costumes: ['classico']
@@ -146,6 +153,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
       kick: { damage: 12, range: 1.9, height: 0.62, startup: 0.11, active: 0.15, recovery: 0.32, knockback: 1.6 },
       special: { damage: 27, range: 2.5, height: 1.25, startup: 0.36, active: 0.22, recovery: 1.55, knockback: 4.6 }
     },
+    power: 1.05,
     body: 1.08,
     reach: { punch: 1.63, kick: 1.77, drill_jab: 2.09, drill_bore: 2.4, jackhammer: 1.33, special: 1.76, headbutt: 1.87 },
     spritePath: '/assets/sprites/enzo', costumes: ['classico']
@@ -168,6 +176,9 @@ export function getHeadPath(id: CharacterId): string {
   return `/assets/sprites/${id}/portrait-head.webp`;
 }
 
+/** Every blow of the move tables is softened by this much, so that rounds last. */
+export const DAMAGE_SCALE = 0.8;
+
 /** What the fight engine needs to know about one fighter. */
 export function combatSetup(id: CharacterId) {
   const fighter = ROSTER[id];
@@ -175,5 +186,5 @@ export function combatSetup(id: CharacterId) {
   for (const [kind, range] of Object.entries(fighter.reach) as [AttackKind, number][]) {
     attacks[kind] = { ...(fighter.attacks?.[kind as 'punch'] ?? ATTACKS[kind]), range, contact: true };
   }
-  return { attacks, signature: fighter.signature, down: fighter.down, body: fighter.body };
+  return { attacks, signature: fighter.signature, down: fighter.down, body: fighter.body, damage: DAMAGE_SCALE * fighter.power };
 }

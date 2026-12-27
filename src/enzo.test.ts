@@ -1,12 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createFighter } from './combat';
+import { createFighter, MAX_HEALTH } from './combat';
 import { createFight, idleInput, stepFight, RAY_WAIT, type Action, type Fight, type FightEvent, type FightInput } from './fight';
 import { createBrain, think } from './cpuBrain';
 import { getCharacterPoses, getSpriteAssetCandidates, SPRITE_POSES } from './characterLoader';
 import { combatSetup, getHeadPath, type CharacterId } from './roster';
 
 const setup = (id: CharacterId) => combatSetup(id);
+/** What a move of the table really takes off, for this fighter. */
+const dealt = (id: CharacterId, base: number) => Math.round(base * combatSetup(id).damage);
 const make = (a: CharacterId, b: CharacterId, gap: number) =>
   createFight(createFighter(-gap / 2, 1), createFighter(gap / 2, -1), [setup(a), setup(b)]);
 const press = (action: Action, down = false): FightInput => ({ ...idleInput(), action, guard: down });
@@ -55,14 +57,14 @@ describe('Enzo at work', () => {
   it('hammers three times, and recoils from the big drill', () => {
     const hammer = make('enzo', 'giovanni', 1.4);
     expect(hits(run(hammer, 1.5, press('move3')))).toHaveLength(3);
-    expect(hammer.sides[1].state.health).toBeLessThanOrEqual(79); // 7 each, plus the combo bonus
+    expect(hammer.sides[1].state.health).toBeLessThanOrEqual(MAX_HEALTH - 3 * dealt('enzo', 7)); // three strikes, plus the combo bonus
     const bore = make('enzo', 'giovanni', 1.4);
     run(bore, 0.45, press('move2'));
     expect(bore.sides[0].state.knockback).toBeLessThan(0);
   });
   it('dazzles from a distance, briefly, and not again straight away', () => {
     const fight = make('enzo', 'giovanni', 3);
-    expect(hits(run(fight, 0.45, press('move1', true)))[0]).toMatchObject({ kind: 'bald_ray', damage: 4 });
+    expect(hits(run(fight, 0.45, press('move1', true)))[0]).toMatchObject({ kind: 'bald_ray', damage: dealt('enzo', 4) });
     expect(fight.sides[1].state.stun).toBeGreaterThan(0.4);
     expect(fight.sides[1].state.stun).toBeLessThan(0.8);
     run(fight, 1.6);
@@ -84,7 +86,7 @@ describe('Enzo at work', () => {
     for (const [down, kind, gap, damage] of [[false, 'special', 2.3, 27], [true, 'polish', 4, 22]] as const) {
       const fight = make('enzo', 'giovanni', gap);
       fight.sides[0].meter = 100;
-      expect(hits(run(fight, 1.1, press('super', down)))[0]).toMatchObject({ kind, damage });
+      expect(hits(run(fight, 1.1, press('super', down)))[0]).toMatchObject({ kind, damage: dealt('enzo', damage) });
     }
   });
 });

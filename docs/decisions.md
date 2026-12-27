@@ -11,6 +11,7 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - `README.md` ha modifiche non committate da lasciare fuori dai commit.
 
 ## Decisioni tecniche
+- Bilanciamento: si agisce su `power` in `roster.ts`, non sui danni della tabella mosse (cambierebbe il peso dello slancio e la portata). `src/balance.test.ts` impone fascia 35–65% e round 30–40 s a normale e difficile; facile è fuori e richiede di toccare la CPU: decide Giovanni. Timer 60 s: nessun round simulato ci arriva.
 - Un colpo vale per tutta la sua durata `active`, una volta sola.
 - Portata = `reach` di chi colpisce (punta dell’arto, slancio compreso, scie escluse) + `body` di chi riceve. Un disegno o uno slancio nuovo richiede di rimisurare: `e2e/reach.spec.ts` lo controlla (punte in `e2e/limbTips.ts`). Lanci, area e cariche tengono `range`.
 - Le simulazioni usano `combatSetup()`, le stesse regole del gioco.

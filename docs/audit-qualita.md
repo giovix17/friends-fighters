@@ -3,7 +3,7 @@
 Base: `d6f906f` + audio spento. Browser: Chromium headless, desktop 1280×800, telefono emulato 390×750 e 844×390.
 Legenda: **V** verificato (misura, codice o schermata) · **I** ipotesi. Gravità: C critica, A alta, M media, B bassa.
 
-Aggiornamento: **V2, N1 e U1 corretti** (fase 1), **V1 e V3 corretti** (normalizzazione), **C1 e C2 corretti**; le voci sotto descrivono lo stato misurato al momento dell’audit.
+Aggiornamento: **V2, N1 e U1 corretti** (fase 1), **V1 e V3 corretti** (normalizzazione), **C1 e C2 corretti**, **B1 e B2 corretti** a normale e difficile; le voci sotto descrivono lo stato misurato al momento dell’audit.
 
 ## Perché non sembra ancora un picchiaduro arcade
 1. Il colpo disegnato e il colpo calcolato non coincidono (C1, C2).
@@ -98,6 +98,19 @@ Misura: contatto tra i pixel all’istante dell’impatto, arti e attrezzi senza
 | tocca ma manca, contando le scie | 184 | 79 |
 
 Simulazioni (100 partite per coppia, CPU normale): round mediano 10,1 → 9,9 s; attacchi a segno 94 → 98%; Albisani 74 → 75%, Big Antonio 57 → 54%.
+
+### Dopo il punto 7
+100 partite per coppia, dai due lati. Salute 100 → 250, danni ×0,8 × `power`, timer 60 s.
+| | facile | normale | difficile |
+|---|---|---|---|
+| round medio | 11,0 → 34,1 s | 9,9 → 32,2 s | 10,6 → 35,8 s |
+| attacchi a segno o parati | 100 → 100% | 98 → 98% | 97 → 97% |
+| Giovanni | 47 → 63 | 42 → 55 | 44 → 49 |
+| Big Antonio | 62 → 74 | 54 → 60 | 41 → 37 |
+| Albisani | 67 → 18 | 75 → 44 | 76 → 56 |
+| Pasquale | 46 → 58 | 38 → 48 | 43 → 51 |
+| Christian | 44 → 52 | 46 → 46 | 48 → 56 |
+| Enzo | 34 → 35 | 45 → 47 | 48 → 52 |
 
 ## C. Bilanciamento
 Attuale (vita 100, timer 60): pugno 7–11, calcio 11–16, super 23–29, mosse 7–27; KO con 7–10 calci. Guardia: 22% del danno.

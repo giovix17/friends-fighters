@@ -1,12 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createFighter } from './combat';
+import { createFighter, MAX_HEALTH } from './combat';
 import { createFight, idleInput, stepFight, EAT_METER, type Action, type Fight, type FightEvent, type FightInput } from './fight';
 import { createBrain, think } from './cpuBrain';
 import { getSpriteAssetCandidates, getCharacterPoses, SPRITE_POSES } from './characterLoader';
 import { combatSetup, getHeadPath, getPortraitPath, type CharacterId } from './roster';
 
 const setup = (id: CharacterId) => combatSetup(id);
+/** What a move of the table really takes off, for this fighter. */
+const dealt = (id: CharacterId, base: number) => Math.round(base * combatSetup(id).damage);
 const make = (a: CharacterId, b: CharacterId, gap: number) =>
   createFight(createFighter(-gap / 2, 1), createFighter(gap / 2, -1), [setup(a), setup(b)]);
 const press = (action: Action): FightInput => ({ ...idleInput(), action });
@@ -48,12 +50,12 @@ describe('Pizza Bomb', () => {
     const fight = make('christian', 'giovanni', gap);
     const events = run(fight, 0.42, press('move1'));
     expect(events.map((e) => e.type)).toEqual(['windup', 'shot']);
-    expect(fight.sides[1].state.health).toBe(100); // nothing lands until the pizza gets there
+    expect(fight.sides[1].state.health).toBe(MAX_HEALTH); // nothing lands until the pizza gets there
     return { fight, events: run(fight, 1, idleInput(), { ...idleInput(), ...defence }) };
   };
   it('flies across and hits from far away', () => {
     const { fight, events } = throwIt();
-    expect(events).toContainEqual(expect.objectContaining({ type: 'hit', side: 0, kind: 'pizza_bomb', damage: 16 }));
+    expect(events).toContainEqual(expect.objectContaining({ type: 'hit', side: 0, kind: 'pizza_bomb', damage: dealt('christian', 16) }));
     expect(fight.shots).toHaveLength(0);
   });
   it('can be blocked', () => expect(throwIt({ guard: true }).events.map((e) => e.type)).toContain('block'));
@@ -63,7 +65,7 @@ describe('Pizza Bomb', () => {
     run(fight, 0.1);
     const events = run(fight, 1, idleInput(), { ...idleInput(), jump: true });
     expect(events.some((e) => e.type === 'hit')).toBe(false);
-    expect(fight.sides[1].state.health).toBe(100);
+    expect(fight.sides[1].state.health).toBe(MAX_HEALTH);
   });
   it('fades out if nothing is in its way', () => {
     const fight = make('christian', 'giovanni', 10);
@@ -91,7 +93,7 @@ describe('Spaghetti Frusta, Mangiata and Banquetto Supremo', () => {
     const fight = make('christian', 'giovanni', 2);
     fight.sides[0].meter = 100;
     const events = run(fight, 0.6, press('super'));
-    expect(events).toContainEqual(expect.objectContaining({ type: 'hit', kind: 'special', damage: 27 }));
+    expect(events).toContainEqual(expect.objectContaining({ type: 'hit', kind: 'special', damage: dealt('christian', 27) }));
     expect(fight.sides[0].meter).toBeLessThan(100);
   });
 });
