@@ -1,4 +1,6 @@
 /** Music and effects generated in the browser: no files, no services. */
+import { COMBAT_AUDIO_ENABLED } from './audioConfig';
+
 export type Sfx = 'punch' | 'heavy' | 'block' | 'whiff' | 'jump' | 'break' | 'ko' | 'bell' | 'warn' | 'taunt' | 'ready' | 'select' | 'drill';
 
 export interface Track { bpm: number; root: number; scale: readonly number[]; lead: readonly (number | null)[]; bass: readonly number[] }
@@ -24,7 +26,7 @@ export function degreeToMidi(track: Track, degree: number): number {
 
 const MUSIC_KEY = 'friends-fighters:music';
 
-export function createSynth(isMuted: () => boolean) {
+export function createSynth(isMuted: () => boolean, combatAudio: boolean = COMBAT_AUDIO_ENABLED) {
   let context: AudioContext | null = null;
   let master: GainNode;
   let music: GainNode;
@@ -127,6 +129,7 @@ export function createSynth(isMuted: () => boolean) {
     sfx(name: Sfx) {
       const c = context;
       if (!c || c.state !== 'running' || isMuted()) return;
+      if (!combatAudio && name !== 'select') return; // 'select' is the menu click
       const t = c.currentTime;
       if (name === 'punch') { hiss('lowpass', 1400, t, 0.09, 0.45); tone('triangle', 190, 60, t, 0.11, 0.35); }
       else if (name === 'heavy') { hiss('lowpass', 800, t, 0.22, 0.6); tone('sine', 130, 32, t, 0.3, 0.6); tone('sawtooth', 90, 40, t, 0.18, 0.2); }
