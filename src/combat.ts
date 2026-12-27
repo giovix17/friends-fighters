@@ -13,6 +13,8 @@ export interface FighterState {
   invulnerable: number;
   guarding: boolean;
   guardMeter: number;
+  /** How far in front of the centre this fighter's drawing can be touched. */
+  body?: number;
 }
 
 export interface AttackProfile {
@@ -23,7 +25,11 @@ export interface AttackProfile {
   active: number;
   recovery: number;
   knockback: number;
+  /** `range` is how far the limb reaches: the target's own body is added to it. */
+  contact?: boolean;
 }
+/** Room a target takes when nothing better is known. */
+export const DEFAULT_BODY = 0.48;
 
 export const ATTACKS: Record<AttackKind, AttackProfile> = {
   punch: { damage: 8, range: 1.55, height: 0.78, startup: 0.08, active: 0.12, recovery: 0.22, knockback: 1.1 },
@@ -295,7 +301,7 @@ export function getAttackCollision(
     horizontalDistance,
     verticalDistance,
     inFront: signedDistance >= 0.12,
-    withinRange: signedDistance <= profile.range + 0.48,
+    withinRange: signedDistance <= profile.range + (profile.contact ? defender.body ?? DEFAULT_BODY : DEFAULT_BODY),
     verticalOverlap: verticalDistance <= profile.height
   };
 }

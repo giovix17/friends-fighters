@@ -4,9 +4,9 @@ import { createFighter } from './combat';
 import { createFight, idleInput, stepFight, RAY_WAIT, type Action, type Fight, type FightEvent, type FightInput } from './fight';
 import { createBrain, think } from './cpuBrain';
 import { getCharacterPoses, getSpriteAssetCandidates, SPRITE_POSES } from './characterLoader';
-import { ROSTER, getHeadPath, type CharacterId } from './roster';
+import { combatSetup, getHeadPath, type CharacterId } from './roster';
 
-const setup = (id: CharacterId) => ({ attacks: ROSTER[id].attacks, signature: ROSTER[id].signature, down: ROSTER[id].down });
+const setup = (id: CharacterId) => combatSetup(id);
 const make = (a: CharacterId, b: CharacterId, gap: number) =>
   createFight(createFighter(-gap / 2, 1), createFighter(gap / 2, -1), [setup(a), setup(b)]);
 const press = (action: Action, down = false): FightInput => ({ ...idleInput(), action, guard: down });

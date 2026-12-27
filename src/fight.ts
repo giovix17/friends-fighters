@@ -18,6 +18,7 @@ export interface SideSetup {
   signature: readonly [AttackKind, AttackKind, AttackKind | 'eat'];
   walk?: number;
   damage?: number;
+  body?: number;
   /** A second set of moves, used while down is held. */
   down?: { signature: readonly [AttackKind, AttackKind, AttackKind]; super: AttackKind };
 }
@@ -25,6 +26,8 @@ export interface SideSetup {
 export interface Side {
   state: FighterState;
   setup: SideSetup;
+  /** A blow that can land right now, and for how much longer. */
+  active: { kind: AttackKind; left: number } | null;
   meter: number;
   combo: ComboState;
   pending: AttackKind | null;
@@ -82,10 +85,12 @@ export const EAT_SECONDS = 1.3;
 export const EAT_WAIT = 8;
 
 const side = (state: FighterState, setup: SideSetup): Side => ({
-  state, setup, meter: 0, combo: createComboState(), pending: null, pendingSuper: false, windup: 0, buffered: null, tauntWait: 0, eatWait: 0, strikes: 0, dash: null, rayWait: 0,
+  state, setup, meter: 0, combo: createComboState(), pending: null, pendingSuper: false, windup: 0, buffered: null, active: null, tauntWait: 0, eatWait: 0, strikes: 0, dash: null, rayWait: 0,
 });
 
 export function createFight(a: FighterState, b: FighterState, setups: readonly [SideSetup, SideSetup], seconds = 60): Fight {
+  a.body = setups[0].body;
+  b.body = setups[1].body;
   return { sides: [side(a, setups[0]), side(b, setups[1])], time: 0, remaining: seconds, over: null, first: 0, shots: [] };
 }
 
@@ -98,7 +103,7 @@ export function kindOf(setup: SideSetup, action: Action, down = false): AttackKi
   return move === 'eat' ? null : move;
 }
 
-const busy = (s: Side): boolean => s.pending !== null || s.state.cooldown > 0 || s.state.stun > 0;
+const busy = (s: Side): boolean => s.pending !== null || s.active !== null || s.state.cooldown > 0 || s.state.stun > 0;
 
 function perform(s: Side, index: 0 | 1, action: Action, events: FightEvent[], down = false): void {
   if (action === 'taunt') {
@@ -141,6 +146,7 @@ function cancelPending(s: Side): void {
   s.windup = 0;
   s.strikes = 0;
   s.dash = null;
+  s.active = null;
 }
 
 /** Applies a blow from `attacker` (the fighter, or whatever was thrown) and everything that follows. */
@@ -171,7 +177,6 @@ function land(fight: Fight, index: 0 | 1, attacker: FighterState, kind: AttackKi
 
 function resolve(fight: Fight, index: 0 | 1, events: FightEvent[]): void {
   const s = fight.sides[index];
-  const other = fight.sides[index ? 0 : 1];
   const kind = s.pending!;
   s.pending = null;
   s.pendingSuper = false;
@@ -190,13 +195,33 @@ function resolve(fight: Fight, index: 0 | 1, events: FightEvent[]): void {
     events.push({ type: 'roll', side: index, kind });
     return;
   }
-  const combo = canHit(s.state, other.state, kind, attacks) ? registerComboInput(s.combo, kind, fight.time) : 1;
-  if (!land(fight, index, s.state, kind, combo, events)) {
-    // applyAttack already charged the whiff; an invulnerable target still costs recovery.
-    s.state.cooldown = Math.max(0, (s.state.cooldown || getWhiffRecovery(kind, attacks)) - profile.startup);
-    events.push({ type: 'whiff', side: index, kind });
-  } else s.state.cooldown = Math.max(0, s.state.cooldown - profile.startup);
+  // The blow is out: it can land at any instant of its active time.
+  s.active = { kind, left: profile.active };
+  s.state.cooldown = profile.active + profile.recovery;
   if (kind === 'drill_bore') s.state.knockback = -s.state.facing * 1.6; // the drill kicks back
+  strike(fight, index, 0, events);
+}
+
+/** An open blow: it lands once, on whoever comes within reach, or misses when its time is up. */
+function strike(fight: Fight, index: 0 | 1, delta: number, events: FightEvent[]): void {
+  const s = fight.sides[index];
+  const other = fight.sides[index ? 0 : 1];
+  if (!s.active) return;
+  if (s.state.stun > 0 || s.state.health <= 0) { cancelPending(s); return; }
+  if (other.state.health <= 0) { s.active = null; s.strikes = 0; return; }
+  const { kind } = s.active;
+  const { attacks } = s.setup;
+  const profile = getAttackProfile(kind, attacks);
+  s.active.left -= delta;
+  const blow = { ...s.state, cooldown: 0, stun: 0 };
+  if (canHit(blow, other.state, kind, attacks)) {
+    land(fight, index, blow, kind, registerComboInput(s.combo, kind, fight.time), events);
+    s.state.cooldown = Math.max(0, s.active.left) + profile.recovery;
+  } else if (s.active.left <= 0) {
+    s.state.cooldown = Math.max(0, getWhiffRecovery(kind, attacks) - profile.startup - profile.active);
+    events.push({ type: 'whiff', side: index, kind });
+  } else return;
+  s.active = null;
   if (--s.strikes > 0) {
     s.pending = kind;
     s.windup = SEQUENCES[kind]!.gap;
@@ -288,6 +313,9 @@ export function stepFight(fight: Fight, inputs: readonly [FightInput, FightInput
   const due = (i: 0 | 1) => fight.sides[i].pending !== null && !started.has(i) && fight.sides[i].windup <= 0;
   const order: readonly (0 | 1)[] = fight.first ? [1, 0] : [0, 1];
   if (due(0) && due(1)) fight.first = fight.first ? 0 : 1;
+  // Blows already out are checked first; the ones opening now get their first instant in resolve().
+  const open = indices.filter((i) => fight.sides[i].active !== null);
+  for (const i of fight.first ? [...open].reverse() : open) strike(fight, i, delta, events);
   for (const i of order) if (due(i) && fight.sides[i ? 0 : 1].state.health > 0) resolve(fight, i, events);
   flyShots(fight, delta, events);
   roll(fight, delta, events);

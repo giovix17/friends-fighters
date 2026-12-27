@@ -3,7 +3,7 @@
 Base: `d6f906f` + audio spento. Browser: Chromium headless, desktop 1280×800, telefono emulato 390×750 e 844×390.
 Legenda: **V** verificato (misura, codice o schermata) · **I** ipotesi. Gravità: C critica, A alta, M media, B bassa.
 
-Aggiornamento: **V2, N1 e U1 corretti** (fase 1), **V1 e V3 corretti** (normalizzazione); le voci sotto descrivono lo stato misurato al momento dell’audit.
+Aggiornamento: **V2, N1 e U1 corretti** (fase 1), **V1 e V3 corretti** (normalizzazione), **C1 e C2 corretti**; le voci sotto descrivono lo stato misurato al momento dell’audit.
 
 ## Perché non sembra ancora un picchiaduro arcade
 1. Il colpo disegnato e il colpo calcolato non coincidono (C1, C2).
@@ -87,6 +87,17 @@ Non misurati: frame rate (rendering software), memoria GPU in byte, telefono rea
 - Pasquale pugno su Christian a 2,6: disegni sovrapposti, logica 1,90 → manca.
 - Calcio di Albisani su Giovanni a 2,7: nessun contatto, logica 2,78 → colpisce.
 - Scarto medio peggiore: Pasquale presa +1,39, Antonio spinta +1,28, Enzo perforazione +1,21; al contrario super di Albisani −1,01.
+
+### Dopo i punti 5 e 6
+Misura: contatto tra i pixel all’istante dell’impatto, arti e attrezzi senza scie, 204 combinazioni.
+| | prima | dopo |
+|---|---|---|
+| fuori soglia (>0,25) | 174 (peggiore 1,74) | 0 (peggiore 0,18) |
+| tocca ma manca | 173 | 0 |
+| colpisce senza toccare | 6 | 0 |
+| tocca ma manca, contando le scie | 184 | 79 |
+
+Simulazioni (100 partite per coppia, CPU normale): round mediano 10,1 → 9,9 s; attacchi a segno 94 → 98%; Albisani 74 → 75%, Big Antonio 57 → 54%.
 
 ## C. Bilanciamento
 Attuale (vita 100, timer 60): pugno 7–11, calcio 11–16, super 23–29, mosse 7–27; KO con 7–10 calci. Guardia: 22% del danno.
