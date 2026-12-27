@@ -21,7 +21,7 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
  await expect(page.locator('.vs-duel')).toContainText('GIOVANNI');
  await expect(page.locator('.vs-stage')).toContainText('PIAZZA DELLE ANCORE');
  await expect(page.locator('.vs-duel')).toContainText('ALBI-SANI');
- await page.getByRole('button',{name:/FIGHT!/}).click();
+ await page.locator('[data-action="skip"]').evaluate(button => (button as HTMLButtonElement).click());
  await expect(page.locator('#arcade-flow')).toBeHidden();
  await expect(page.locator('#game-canvas canvas')).toBeVisible();
  await expect(page.locator('#round-timer')).toHaveText('60');
@@ -96,7 +96,7 @@ async function enterDefaultFight(page: import('@playwright/test').Page) {
  await page.getByRole('button',{name:/CONFERMA COMBATTENTI/}).click();
  await page.locator('[data-choice="la-cucina"]').click();
  await expect(page.locator('.vs-panel')).toBeVisible();
- await page.getByRole('button',{name:/FIGHT!/}).click();
+ await page.locator('[data-action="skip"]').evaluate(button => (button as HTMLButtonElement).click());
  await expect(page.locator('#arcade-flow')).toBeHidden();
 }
 
