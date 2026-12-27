@@ -238,10 +238,16 @@ export function sanitizeFighterState(fighter: FighterState): FighterState {
 export type AttackPhase = 'startup' | 'active' | 'recovery' | 'complete';
 
 export function getAttackPhase(profile: AttackProfile, elapsed: number): AttackPhase {
+  // Quantize to nanosecond precision so decimal frame boundaries (e.g. 0.1 + 0.2)
+  // do not drift into the adjacent phase because of IEEE-754 addition.
   const time = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
-  if (time < profile.startup) return 'startup';
-  if (time < profile.startup + profile.active) return 'active';
-  if (time < profile.startup + profile.active + profile.recovery) return 'recovery';
+  const phaseTime = Math.round(time * 1e9) / 1e9;
+  const startupEnd = Math.round(profile.startup * 1e9) / 1e9;
+  const activeEnd = Math.round((profile.startup + profile.active) * 1e9) / 1e9;
+  const recoveryEnd = Math.round((profile.startup + profile.active + profile.recovery) * 1e9) / 1e9;
+  if (phaseTime < startupEnd) return 'startup';
+  if (phaseTime < activeEnd) return 'active';
+  if (phaseTime < recoveryEnd) return 'recovery';
   return 'complete';
 }
 
