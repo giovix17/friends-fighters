@@ -234,3 +234,29 @@ test('Enzo can be picked and holding down swaps in his bald head moves', async (
   await expect(page.locator('#move-u')).toHaveText('Trapano a Mano');
   expect(errors).toEqual([]);
 });
+
+// Full bars are the case that matters: the number sits over the coloured part.
+for (const [screen, viewport] of [['phone', { width: 390, height: 750 }], ['desktop', { width: 1280, height: 800 }]] as const) {
+  test(`health numbers are readable on top of full bars · ${screen}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const click = (selector: string) => page.locator(selector).evaluate((element) => (element as HTMLButtonElement).click());
+    for (const selector of ['[data-action="play"]', '[data-action="mode"]', '[data-action="fighters-next"]', '[data-choice="dop"]']) await click(selector);
+    await click('[data-action="skip"]').catch(() => {});
+    await expect(page.locator('#arcade-flow')).toBeHidden();
+    const covered = await page.evaluate(() => {
+      const hud = document.querySelector<HTMLElement>('.hud')!;
+      // The HUD ignores the pointer; let it be hit so the topmost element can be asked for.
+      for (const node of [hud, ...hud.querySelectorAll<HTMLElement>('*')]) node.style.pointerEvents = 'auto';
+      return ['#player-health-text', '#cpu-health-text'].flatMap((id) => {
+        const text = document.querySelector(id)!;
+        const box = text.getBoundingClientRect();
+        return [0.1, 0.5, 0.9]
+          .map((at) => document.elementFromPoint(box.x + box.width * at, box.y + box.height / 2))
+          .filter((top) => top !== text)
+          .map((top) => `${id} under ${top?.id || top?.className}`);
+      });
+    });
+    expect(covered).toEqual([]);
+  });
+}

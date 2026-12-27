@@ -381,3 +381,5 @@
 #app .arcade-panel:has(.arcade-slot-tabs) { width: min(980px, 100%); }
 #app .arcade-grid:not(.stage-grid) .choice-caption b { font-size: clamp(12px, 1.5vw, 18px); }
 #app .arcade-grid:not(.stage-grid) .choice-caption small { text-overflow: ellipsis; letter-spacing: .5px; }
+/* The base theme lifts the fill (z-index 1): the number has to sit above it. */
+#app .health-number { z-index: 2; }
