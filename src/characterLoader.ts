@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CharacterId } from './roster';
 import { getArtworkFacingMultiplier } from './spriteOrientation';
+import { spriteFrame } from './spriteFrame';
 export type { CharacterId } from './roster';
 type BasePose = 'idle' | 'walk' | 'run' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
 export type SpritePose = BasePose | 'pizza' | 'spaghetti' | 'drill';
@@ -236,20 +237,21 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   const sprite = new THREE.Sprite(material);
   sprite.name = `hd_sprite_${id}`;
   sprite.center.set(0.5, 0);
-  // Big Antonio's canvas is 546x397 around a 350px idle figure, which stands 2.8 units tall.
-  // Pasquale (1.68 m): eye line about a tenth below Big Antonio's; the chef hat rises above it.
-  // Christian (1.70 m): the idle figure is 300 of the canvas's 305 pixels and stands 2.7 units.
-  // Enzo (1.70 m, slim): 342 of 352 pixels stand 2.7 units.
-  const height = id === 'enzo' ? 2.7 * 352 / 342 : id === 'christian' ? 2.7 * 305 / 300 : id === 'big-antonio' ? 2.8 * 397 / 350 : id === 'pasquale' ? 3.12 : id === 'giovanni' ? 3.05 : 3.15;
-  // Albi-Sani assets use square 512×512 transparent canvases; the artwork is
-  // vertically framed inside them, so retain the same billboard aspect as peers.
-  const widthRatio = id === 'enzo' ? 538 / 352 : id === 'christian' ? 572 / 305 : id === 'big-antonio' ? 546 / 397 : id === 'pasquale' ? 514 / 374 : id === 'giovanni' ? 0.75 : 0.78;
   // Albi-Sani's authored WebP artwork faces the opposite local direction to the procedural fighters.
   // Counter-flip the artwork locally; the parent root still follows the shared combat facing value.
-  sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1);
-  sprite.position.y = 0;
-  root.add(sprite);
+  const mirror = getArtworkFacingMultiplier(id);
   let currentPose: SpritePose = 'idle';
+  let pivot: number | null = null;
+  /** Size and anchor follow the drawing on screen: its own proportions, its own feet. */
+  const place = () => {
+    const image = textures.get(currentPose)!.image as { width: number; height: number };
+    const frame = spriteFrame(id, currentPose, image.width / image.height);
+    sprite.scale.set(frame.width * mirror, frame.height, 1);
+    sprite.center.y = pivot ?? frame.foot;
+    sprite.position.y = pivot === null ? 0 : (pivot - frame.foot) * frame.height;
+  };
+  place();
+  root.add(sprite);
   const costumeTint = new THREE.Color('#ffffff');
 
   return {
@@ -259,6 +261,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
       currentPose = pose;
       material.map = textures.get(pose)!;
       material.needsUpdate = true;
+      place();
     },
     setCostume(name) {
       const normalized = name.trim().toLowerCase();
@@ -272,7 +275,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
       return true;
     },
     // Rolling turns the drawing around its middle instead of its feet.
-    setPivot(height_) { sprite.center.y = height_; sprite.position.y = height_ * height; },
+    setPivot(height) { pivot = height || null; place(); },
     setTint(color) { costumeTint.set(color); material.color.copy(costumeTint); },
     setPresentation(state) { applyPresentation(root, material, costumeTint, state); },
     dispose() {

@@ -2,7 +2,7 @@
 
 ## 1. Cos'è
 Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di luoghi reali. Browser, desktop e touch; pubblicazione prevista su Cloudflare. Giocabile dall'inizio al KO, non ancora "da arcade": **circa 65% (stima)**.
-**`main` è allineato** (`98b9135`): PR #21 mergiata da Giovanni il 27/12/2026 e pubblicata in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
+**`main` è allineato** (`845c857`): PR #21 e PR #22 (fase 1 dell’audit) mergiate da Giovanni il 27/12/2026 e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
 
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
@@ -13,6 +13,7 @@ Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza at
 - `src/fight.ts`: regole di scontro (input → eventi), uguali per i due lati. `src/combat.ts`: stato e colpi. Senza DOM né Three.
 - `src/cpuBrain.ts`: CPU, produce input come un giocatore (`easy/normal/hard`).
 - `src/main.ts`: solo presentazione (input, eventi, scena, effetti, HUD, menu). Monolitico, righe lunghissime.
+- `src/spriteFrame.ts`: dimensioni e linea dei piedi di ogni disegno.
 - `src/characterLoader.ts`, `fighterMotion.ts`, `signatureMoves.ts`, `spriteOrientation.ts`: sprite e pose.
 - `src/roster.ts`, `stages.ts`, `stages/`: registri data-driven. `selection.ts`, `uiFlow.ts`: schermate.
 - `src/synth.ts` (audio generato), `audio.ts` (voci MP3), `audioConfig.ts` (interruttore).
@@ -31,8 +32,6 @@ Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza at
 Dettagli e misure: `docs/audit-qualita.md`.
 **Rotto**
 - Contatto a schermo ≠ colpo: portata `range+0.48` slegata dal disegno (144/204 combinazioni "tocca ma manca"); impatto deciso a fine startup con sprite arretrato; `active` inutilizzato.
-- Albisani schiacciato in larghezza (0,78).
-- Piedi sollevati: Giovanni, Albisani.
 - Round da 10 s; Albisani vince circa 73%.
 
 **Non fatto**
@@ -49,7 +48,7 @@ Dettagli e misure: `docs/audit-qualita.md`.
 |---|---|---|---|
 | Giovanni | atlante 4×2 | ok | niente KO a terra; pugno con scarpe bianche |
 | Big Antonio | WebP+SVG | ok | run = walk |
-| Albisani (`albi-sani`) | WebP | troppo forte | schiacciato; ombra dipinta |
+| Albisani (`albi-sani`) | WebP | troppo forte | ombra dipinta |
 | Pasquale | WebP | ok | valori di Giovanni; run = walk |
 | Christian | WebP | ok | vittoria = guardia; Mangiata cut-in |
 | Enzo | WebP | ok | 10 mosse; pose pelata adattate |
@@ -85,12 +84,12 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Fase 1 fatta nella PR #22, aperta verso `main`: in produzione solo dopo il merge di Giovanni. Prossimo passo: punto 4.
+Fase 1 in produzione (PR #22). Punto 4 nel branch `fix/sprite-normalization`, in attesa di revisione e merge. Prossimo: punto 5.
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ✔ Griglia arene telefono (fatto).
 2. ✔ Posa d’attacco visibile in movimento (fatto).
 3. ✔ Stessa profondità, `fighterDepth` in `cameraFraming.ts` (fatto).
-4. Albisani non stirato e Giovanni a circa 1,75 m, piedi a terra — `characterLoader.ts`; fatto: rapporto preservato, piedi ≤0,02. Poi ritarare la portata di Albisani.
+4. ✔ Normalizzazione sprite (`src/spriteFrame.ts`): proporzioni del canvas, piedi ≤0,02, Giovanni e Albisani a 1,75 m. Portata invariata: da ritarare sul disegno al punto 6.
 5. Impatto sincronizzato e finestra attiva — `fight.ts`, `fighterMotion.ts`; fatto: test sui frame attivi.
 6. Portata per posa — `combat.ts`, `roster.ts`; fatto: scarto visivo ≤0,25.
 7. Salute 250, danni −20%, Albisani ritoccato (approvato) — `combat.ts`, `roster.ts`, HUD; fatto: round ~35 s, vittorie simulate 35–65%.

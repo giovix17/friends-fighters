@@ -47,7 +47,7 @@ describe('a knocked out fighter against the wall', () => {
   }
 
   // Half widths measured on the knockdown drawings at the size the game draws them.
-  it.each([['big-antonio', 1.6], ['pasquale', 1.6]] as const)('keeps %s whole on every screen', (id, half) => {
+  it.each([['big-antonio', 1.6], ['pasquale', 1.6], ['albi-sani', 1.4]] as const)('keeps %s whole on every screen', (id, half) => {
     for (const aspect of [0.55, 0.75, 1, 1.4, 1.75, 2.4]) {
       for (const [x, other] of [[-5.4, -4.4], [-5.4, 2], [5.4, 4.4], [5.4, -2]]) {
         for (const edge of lyingEdges(x, other, aspect, half, lyingMargin(id))) {
@@ -59,7 +59,7 @@ describe('a knocked out fighter against the wall', () => {
 
   it('does not change the shot for standing fighters or slimmer knockdowns', () => {
     const plain = frameFighters({ playerX: -5.4, cpuX: 1, aspect: 0.6, baseFov: 36 });
-    expect(frameFighters({ playerX: -5.4, cpuX: 1, aspect: 0.6, baseFov: 36, playerMargin: lyingMargin('albi-sani') })).toEqual(plain);
+    expect(frameFighters({ playerX: -5.4, cpuX: 1, aspect: 0.6, baseFov: 36, playerMargin: lyingMargin('enzo') })).toEqual(plain);
   });
 });
 
