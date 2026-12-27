@@ -130,3 +130,27 @@ for (const [stage, name] of [['dop', 'DOP'], ['prenditempo', 'PRENDITEMPO']] as 
   expect(errors).toEqual([]);
  });
 }
+
+test('a slow first load does not move the player’s pick to the CPU', async ({ page }) => {
+  // The boot sequence is still loading the CPU fighter while the player is already choosing.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/sprites/big-antonio/*.webp', async (route) => { await held; await route.continue(); });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-action="play"]').click();
+  await page.locator('[data-action="mode"]').click();
+  release();
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-cpu-fighter', 'big-antonio');
+  await page.locator('[data-choice="pasquale"]').click();
+  await expect(page.locator('[data-choice="pasquale"] .role-badge')).toHaveText('P1');
+});
+
+test('Giovanni takes every pose, running included, from his atlas', async ({ page }) => {
+  // A request for a loose pose file means the loader fell through to the placeholder drawing.
+  const loose: string[] = [];
+  page.on('request', (request) => { if (/sprites\/giovanni\/(chef\/)?run\.(svg|png)/.test(request.url())) loose.push(request.url()); });
+  await page.goto('/', { waitUntil: 'load' });
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-player-fighter', 'giovanni');
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-cpu-fighter', 'big-antonio');
+  expect(loose).toEqual([]);
+});
