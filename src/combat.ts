@@ -82,7 +82,15 @@ export function canHit(attacker: FighterState, defender: FighterState, kind: Att
 }
 
 export function applyAttack(attacker: FighterState, defender: FighterState, kind: AttackKind, multiplier = 1, overrides?: Partial<Record<AttackKind, AttackProfile>>): boolean {
-  if (!canHit(attacker, defender, kind, overrides)) return false;
+  // Invalid attack states are not attempted moves and must not incur a whiff penalty.
+  if (isFighterDefeated(attacker) || attacker.cooldown > 0 || attacker.stun > 0 ||
+      isFighterDefeated(defender) || defender.invulnerable > 0) return false;
+
+  // A valid attempt that misses geometry incurs the deterministic whiff recovery.
+  if (!canHit(attacker, defender, kind, overrides)) {
+    attacker.cooldown = getWhiffRecovery(kind, overrides);
+    return false;
+  }
   const profile = getAttackProfile(kind, overrides);
   const safeMultiplier = Number.isFinite(multiplier) ? Math.max(0, Math.min(2, multiplier)) : 1;
   const guarded = getDefenseOutcome(attacker, defender) === 'block';
