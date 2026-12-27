@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createGameAudio } from './audio';
+import { getCpuDecision } from './cpuAi';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { loadCharacter, type SpritePose } from './characterLoader';
 import { getRootFacingScale } from './spriteOrientation';
@@ -586,6 +587,7 @@ function animate() {
     tickFighter(player, delta); tickFighter(cpu, delta);
     resolveFighterOverlap(player, cpu);
     const distance = Math.abs(cpu.x - player.x);
+    const cpuDecision = getCpuDecision({ cpu, opponent: player, attacks: getFighter(selection.cpu).attacks, difficulty: cpuDifficulty, now: elapsed, lastAttackAt: lastCpuAttack, attackCount: cpuAttackCount });
     if (playerPendingAttack) {
       if (player.health <= 0 || cpu.health <= 0 || player.stun > 0) {
         if (playerPendingSuper) playerSuperMeter = 100;
@@ -609,9 +611,9 @@ function animate() {
       if (cpu.stun > 0) {
         cpuPendingAttack = null;
         cpuWindup = 0;
-      } else if (distance > 1.55) {
+      } else if (cpuDecision.action === 'approach') {
         const cpuXBefore = cpu.x;
-        moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * (cpuDifficulty === 'easy' ? 0.48 : cpuDifficulty === 'hard' ? 0.78 : 0.62));
+        moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * cpuDecision.approachSpeed);
         cpuVelocity = delta > 0 ? Math.abs(cpu.x - cpuXBefore) / delta : 0;
         cpuPendingAttack = null;
         cpuWindup = 0;
@@ -637,9 +639,9 @@ function animate() {
             cpu.cooldown = Math.max(0, getWhiffRecovery(cpuMove,getFighter(selection.cpu).attacks) - getAttackProfile(cpuMove,getFighter(selection.cpu).attacks).startup);
           }
         }
-      } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
+      } else if (cpuDecision.action === 'attack' && cpuDecision.attack) {
         cpu.facing = player.x > cpu.x ? 1 : -1;
-        cpuPendingAttack = cpuAttackCount % 5 === 4 ? 'belly_burst' : cpuAttackCount % 3 === 0 ? 'campanian_punch' : 'grandpa_push';
+        cpuPendingAttack = cpuDecision.attack;
         cpuWindup = getAttackProfile(cpuPendingAttack,getFighter(selection.cpu).attacks).startup;
         playCharacterAnimation(selection.cpu, cpuPendingAttack === 'belly_burst' ? 'Special' : cpuPendingAttack === 'grandpa_push' ? 'Kick' : 'Punch');
         cpuVisual.arms[0].rotation.x = -0.55;
