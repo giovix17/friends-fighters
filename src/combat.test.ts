@@ -444,3 +444,41 @@ describe('combat engine phase and collision contracts', () => {
     expect(combo.chain).toBe(1);
   });
 });
+
+
+describe('guard facing edge cases and whiff recovery', () => {
+  it('uses defender facing as the deterministic guard direction when fighters share the same x', () => {
+    const attacker = createFighter(0, 1);
+    const defender = createFighter(0, -1);
+    defender.guarding = true;
+    expect(canGuardAgainst(attacker, defender)).toBe(true);
+    defender.facing = 1;
+    expect(canGuardAgainst(attacker, defender)).toBe(true);
+  });
+
+  it('applies whiff recovery only to a valid missed attempt, not a successful hit', () => {
+    const whiffingAttacker = createFighter(0, 1);
+    const distantDefender = createFighter(5, -1);
+    expect(applyAttack(whiffingAttacker, distantDefender, 'kick')).toBe(false);
+    expect(whiffingAttacker.cooldown).toBeCloseTo(getWhiffRecovery('kick'));
+    expect(distantDefender.health).toBe(100);
+
+    const hittingAttacker = createFighter(0, 1);
+    const nearbyDefender = createFighter(1, -1);
+    expect(applyAttack(hittingAttacker, nearbyDefender, 'kick')).toBe(true);
+    expect(hittingAttacker.cooldown).toBeCloseTo(
+      ATTACKS.kick.startup + ATTACKS.kick.active + ATTACKS.kick.recovery
+    );
+    expect(nearbyDefender.health).toBeLessThan(100);
+  });
+
+  it('keeps guarding in the defense-resolution path rather than rejecting a valid hit check', () => {
+    const attacker = createFighter(1, -1);
+    const defender = createFighter(0, 1);
+    defender.guarding = true;
+    expect(canHit(attacker, defender, 'punch')).toBe(true);
+    expect(applyAttack(attacker, defender, 'punch')).toBe(true);
+    expect(defender.health).toBeLessThan(100);
+    expect(defender.health).toBeGreaterThan(90);
+  });
+});
