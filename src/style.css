@@ -387,3 +387,5 @@ body{color:var(--ff-text);font-family:'DM Sans',sans-serif}
 @media(prefers-reduced-motion:reduce){.vs-stamp{animation:none}.arcade-choice img{transition:none}}
 
 .arcade-choice img[hidden],.portrait-placeholder[hidden]{display:none}
+
+.nsfw-audio-control{display:flex;align-items:center;gap:10px;padding:8px 0;color:#d6deea;font:700 11px 'DM Sans',sans-serif;cursor:pointer}.nsfw-audio-control input{width:18px;height:18px;flex:0 0 auto;accent-color:#eaa64c;cursor:pointer}.arcade-panel:has(.arcade-logo){overflow-y:auto}
