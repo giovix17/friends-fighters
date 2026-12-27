@@ -57,6 +57,19 @@ describe('file guard', () => {
   });
 });
 
+describe('tooling kept for this project', () => {
+  const settings = JSON.parse(readFileSync(`${repo}/.claude/settings.json`, 'utf8'));
+  it('never switches off what the project needs', () => {
+    for (const plugin of ['cloudflare', 'superpowers', 'claude-security', 'frontend-design'])
+      expect(settings.enabledPlugins[`${plugin}@synced`], plugin).not.toBe(false);
+    for (const server of ['Cloudflare', 'claude-code-remote', 'claude-artifacts', 'github'])
+      expect(settings.permissions.deny, server).not.toContain(`mcp__${server}`);
+  });
+  it('keeps the file protections', () => {
+    for (const rule of ['Read(./.env)', 'Read(./.env.local)']) expect(settings.permissions.deny).toContain(rule);
+  });
+});
+
 describe('connector guard', () => {
   it('is wired to every hosting connector', () => {
     const settings = JSON.parse(readFileSync(`${repo}/.claude/settings.json`, 'utf8'));

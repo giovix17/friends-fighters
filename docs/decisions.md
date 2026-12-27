@@ -9,6 +9,7 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - `README.md` ha modifiche non committate da lasciare fuori dai commit.
 
 ## Decisioni tecniche
+- `.claude/settings.json` spegne per questo progetto i plugin e i connettori estranei (restano attivi sull’account). Un plugin sincronizzato in futuro parte acceso: aggiungilo all’elenco. Per riaccenderne uno, togli la sua riga.
 - Un solo motore di scontro (`fight.ts`) per CPU, tastiera e touch: ogni regola nuova va lì, non in `main.ts`. La PR 20 (`cpuAi.ts`) è superata.
 - Pasquale ha i valori di Giovanni: un volto nuovo, non un bilanciamento nuovo.
 - Comandi touch: blocco `.touch-pad` separato dal vecchio CSS; compare con `pointer: coarse` o sotto i 720px.
