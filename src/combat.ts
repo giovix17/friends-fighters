@@ -75,22 +75,17 @@ export const createFighter = (x: number, facing: 1 | -1): FighterState => ({
 export function getAttackProfile(kind: AttackKind, overrides?: Partial<Record<AttackKind, AttackProfile>>): AttackProfile { return overrides?.[kind] ?? ATTACKS[kind]; }
 
 export function canHit(attacker: FighterState, defender: FighterState, kind: AttackKind, overrides?: Partial<Record<AttackKind, AttackProfile>>): boolean {
-  const profile = getAttackProfile(kind, overrides);
-  const signedDistance = (defender.x - attacker.x) * attacker.facing;
-  const verticalDistance = Math.abs(attacker.z - defender.z);
-  const targetInFront = signedDistance >= 0.12 && signedDistance <= profile.range + 0.48;
-  const verticalOverlap = verticalDistance <= profile.height;
+  const collision = getAttackCollision(attacker, defender, kind, overrides);
   return !isFighterDefeated(attacker) && attacker.cooldown <= 0 && attacker.stun <= 0 &&
-    targetInFront && verticalOverlap && defender.health > 0 &&
-    defender.invulnerable <= 0;
+    collision.inFront && collision.withinRange && collision.verticalOverlap &&
+    defender.health > 0 && defender.invulnerable <= 0;
 }
 
 export function applyAttack(attacker: FighterState, defender: FighterState, kind: AttackKind, multiplier = 1, overrides?: Partial<Record<AttackKind, AttackProfile>>): boolean {
   if (!canHit(attacker, defender, kind, overrides)) return false;
   const profile = getAttackProfile(kind, overrides);
   const safeMultiplier = Number.isFinite(multiplier) ? Math.max(0, Math.min(2, multiplier)) : 1;
-  const facingAttacker = defender.facing === (attacker.x > defender.x ? 1 : -1);
-  const guarded = defender.guarding && defender.guardMeter > 0 && facingAttacker;
+  const guarded = getDefenseOutcome(attacker, defender) === 'block';
   const damageScale = guarded ? 0.22 : 1;
   const rawDamage = Math.round(profile.damage * safeMultiplier * damageScale);
   const appliedDamage = guarded ? Math.max(1, rawDamage) : rawDamage;
@@ -233,4 +228,60 @@ export function sanitizeFighterState(fighter: FighterState): FighterState {
   fighter.guarding = Boolean(fighter.guarding) && fighter.guardMeter > 0;
   if (fighter.z === 0 && fighter.jumpVelocity < 0) fighter.jumpVelocity = 0;
   return fighter;
+}
+
+
+/**
+ * Deterministic phase of an attack, measured from the instant its input is accepted.
+ * The renderer may animate these phases, but phase decisions belong to the combat rules.
+ */
+export type AttackPhase = 'startup' | 'active' | 'recovery' | 'complete';
+
+export function getAttackPhase(profile: AttackProfile, elapsed: number): AttackPhase {
+  // Quantize to nanosecond precision so decimal frame boundaries (e.g. 0.1 + 0.2)
+  // do not drift into the adjacent phase because of IEEE-754 addition.
+  const time = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
+  const phaseTime = Math.round(time * 1e9) / 1e9;
+  const startupEnd = Math.round(profile.startup * 1e9) / 1e9;
+  const activeEnd = Math.round((profile.startup + profile.active) * 1e9) / 1e9;
+  const recoveryEnd = Math.round((profile.startup + profile.active + profile.recovery) * 1e9) / 1e9;
+  if (phaseTime < startupEnd) return 'startup';
+  if (phaseTime < activeEnd) return 'active';
+  if (phaseTime < recoveryEnd) return 'recovery';
+  return 'complete';
+}
+
+/** Geometric facts used by hit detection; independent from Three.js/Rapier visuals. */
+export interface AttackCollision {
+  signedDistance: number;
+  horizontalDistance: number;
+  verticalDistance: number;
+  inFront: boolean;
+  withinRange: boolean;
+  verticalOverlap: boolean;
+}
+
+export function getAttackCollision(
+  attacker: FighterState,
+  defender: FighterState,
+  kind: AttackKind,
+  overrides?: Partial<Record<AttackKind, AttackProfile>>
+): AttackCollision {
+  const profile = getAttackProfile(kind, overrides);
+  const signedDistance = (defender.x - attacker.x) * attacker.facing;
+  const horizontalDistance = Math.abs(defender.x - attacker.x);
+  const verticalDistance = Math.abs(attacker.z - defender.z);
+  return {
+    signedDistance,
+    horizontalDistance,
+    verticalDistance,
+    inFront: signedDistance >= 0.12,
+    withinRange: signedDistance <= profile.range + 0.48,
+    verticalOverlap: verticalDistance <= profile.height
+  };
+}
+
+/** A guard only blocks when the defender faces the incoming attacker and has meter. */
+export function getDefenseOutcome(attacker: FighterState, defender: FighterState): 'block' | 'hit' {
+  return canGuardAgainst(attacker, defender) ? 'block' : 'hit';
 }
