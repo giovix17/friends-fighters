@@ -12,7 +12,7 @@ export type UiFlowEvent=
  |{type:'PLAY'}|{type:'CONTROLS'}|{type:'SELECT_MODE';mode:'cpu'|'versus'|'ladder'}
  |{type:'SELECT_FIGHTERS';player:CharacterId;cpu:CharacterId}
  |{type:'SELECT_STAGE';stage:StageId}|{type:'VS_FINISHED'}|{type:'SKIP_VS'}
- |{type:'ROUND_FINISHED'}|{type:'REMATCH'}|{type:'MENU'}|{type:'BACK'};
+ |{type:'ROUND_FINISHED'}|{type:'CHARACTERS'}|{type:'REMATCH'}|{type:'MENU'}|{type:'BACK'};
 export const initialUiFlow:UiFlowState={screen:'menu'};
 export function transitionUiFlow(state:UiFlowState,event:UiFlowEvent):UiFlowState{
  switch(state.screen){
@@ -22,7 +22,7 @@ export function transitionUiFlow(state:UiFlowState,event:UiFlowEvent):UiFlowStat
  case'fighter-select':if(event.type==='SELECT_FIGHTERS')return{screen:'stage-select',player:event.player,cpu:event.cpu};if(event.type==='BACK')return{screen:'mode'};return state;
  case'stage-select':if(event.type==='SELECT_STAGE')return{screen:'vs-screen',player:state.player,cpu:state.cpu,stage:event.stage};if(event.type==='BACK')return{screen:'fighter-select',player:state.player,cpu:state.cpu};return state;
  case'vs-screen':if(event.type==='VS_FINISHED'||event.type==='SKIP_VS')return{screen:'fight',player:state.player,cpu:state.cpu,stage:state.stage};if(event.type==='BACK')return{screen:'stage-select',player:state.player,cpu:state.cpu};return state;
- case'fight':if(event.type==='ROUND_FINISHED')return{screen:'result',player:state.player,cpu:state.cpu,stage:state.stage};if(event.type==='MENU')return initialUiFlow;return state;
+ case'fight':if(event.type==='ROUND_FINISHED')return{screen:'result',player:state.player,cpu:state.cpu,stage:state.stage};if(event.type==='MENU')return initialUiFlow;if(event.type==='CHARACTERS')return{screen:'fighter-select',player:state.player,cpu:state.cpu};return state;
  case'result':if(event.type==='REMATCH')return{screen:'vs-screen',player:state.player,cpu:state.cpu,stage:state.stage};if(event.type==='MENU')return initialUiFlow;return state;
  }
 }

@@ -39,7 +39,15 @@
             </div>
           </div>
           <div id="fx-layer" aria-hidden="true"></div>
-          <div id="round-message" class="round-message" role="status" aria-live="polite"><span>FIGHT</span><small>Preparati allo scontro</small></div><div class="match-tools"><button id="restart" type="button" aria-label="Nuovo match" title="Nuovo match">↻</button><button id="pause" type="button" aria-label="Metti in pausa" title="Pausa (P)">Ⅱ</button><button id="sound" type="button" aria-label="Disattiva audio" title="Audio (M)">♫</button></div><div id="combo-status" class="combo-status" aria-live="polite"></div><button id="difficulty" class="difficulty-button" type="button" aria-label="Cambia difficoltà CPU">CPU · NORMALE</button>
+          <div id="pause-menu" class="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+            <h2 id="pause-title">PAUSA</h2>
+            <p id="pause-hint"></p>
+            <button type="button" data-pause="resume">Riprendi</button>
+            <button type="button" data-pause="round">Ricomincia round</button>
+            <button type="button" data-pause="characters">Selezione personaggio</button>
+            <button type="button" data-pause="menu">Menu principale</button>
+          </div>
+          <div id="round-message" class="round-message" role="status" aria-live="polite"><span>FIGHT</span><small>Preparati allo scontro</small></div><div class="match-tools"><button id="pause" type="button" aria-label="Metti in pausa" title="Pausa (P)">Ⅱ</button><button id="sound" type="button" aria-label="Disattiva audio" title="Audio (M)">♫</button></div><div id="combo-status" class="combo-status" aria-live="polite"></div><button id="difficulty" class="difficulty-button" type="button" aria-label="Cambia difficoltà CPU">CPU · NORMALE</button>
           <div class="arena-label">STAGE 01 <b>LA CUCINA</b></div>
 <details class="asset-debug"><summary>DEBUG ASSET</summary><div id="asset-status" class="asset-status" role="status" aria-live="polite">Caricamento HD Sprite…</div></details>
 <section id="arcade-flow" class="arcade-flow" aria-live="polite"></section>
