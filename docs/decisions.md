@@ -11,6 +11,7 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - `README.md` ha modifiche non committate da lasciare fuori dai commit.
 
 ## Decisioni tecniche
+- Scala e piedi degli sprite stanno in `src/spriteFrame.ts` (2,7 unità = 1,70 m). La larghezza viene dal rapporto del canvas. Un disegno nuovo richiede i suoi pixel vuoti sotto i piedi: `e2e/sprites.spec.ts` li controlla sulle immagini vere.
 - Il workflow GitHub di deploy è stato rimosso: pubblica solo Cloudflare Workers Builds.
 - I due combattenti stanno alla stessa profondità (`fighterDepth`); non usare `renderOrder` sul gruppo, che scavalcherebbe gli effetti.
 - Il loop di movimento non cancella una posa di colpo ancora bloccata (`keepsCurrentPose`).
