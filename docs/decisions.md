@@ -1,0 +1,32 @@
+# Decisioni e lezioni
+
+Memoria del progetto: si legge quando serve capire un perché, non a ogni sessione. Una riga per voce, la più recente in alto. Se il codice dice altro, fa fede il codice: correggi o togli la riga.
+
+## Decisioni del proprietario
+- 27/12/2026: stile di Giovanni, Albisani e Big Antonio confermato; Pasquale, Christian ed Enzo da ridisegnare come loro. Salute 250 e round ~35 s approvati. Stiramento da correggere per Albisani e Giovanni (~1,75 m). PR #21 verso `main` aperta; merge e deploy non autorizzati.
+- Autorizzati nomi e insegne reali nelle arene; libertà su grafica e interfaccia.
+- Push, PR, merge e deploy: un sì esplicito, ogni volta. Commit locali ammessi sul branch di lavoro.
+- Niente React, niente servizi a pagamento. Pubblicazione prevista: Cloudflare. Vercel è ancora collegato al repository e crea anteprime a ogni push.
+- `README.md` ha modifiche non committate da lasciare fuori dai commit.
+
+## Decisioni tecniche
+- Audio di combattimento spento con `src/audioConfig.ts`, in attesa di decisione: restano musica e click dei menu.
+- Secondo repertorio con **giù + tasto** (`down` nel roster): oggi solo Enzo. Giù si legge all’istante della pressione. Sequenze (`SEQUENCES`) e cariche (`DASHES`) sono nel motore.
+- Ciò che un personaggio indossa (casco, occhiali) segue lo spostamento della posa, non la posizione logica.
+- Christian: unico con un proiettile (`PROJECTILE_SPEED`) e con la Mangiata, che ricarica solo la barra super (il gioco non ha cure né potenziamenti). Tarato a metà classifica; nome della super scritto come sulla tavola, «Banquetto».
+- Il bilanciamento si misura con partite simulate da **entrambi i lati** e semi rimescolati: con semi grezzi vinceva chi stava a sinistra.
+- Rapier rimosso: riceveva le posizioni ma nessuno leggeva il risultato. Menu su telefono lento simulato da 3,5 a 1,8 s, JavaScript scaricato da 994 a 157 KB. Per una fisica vera (oggetti, ragdoll) si reintroduce caricandolo con `import()`.
+- `.claude/settings.json` spegne per questo progetto i plugin e i connettori estranei (restano attivi sull’account). Un plugin sincronizzato in futuro parte acceso: aggiungilo all’elenco. Per riaccenderne uno, togli la sua riga.
+- Un solo motore di scontro (`fight.ts`) per CPU, tastiera e touch: ogni regola nuova va lì, non in `main.ts`. La PR 20 (`cpuAi.ts`) è superata.
+- Pasquale ha i valori di Giovanni: un volto nuovo, non un bilanciamento nuovo.
+- Comandi touch: blocco `.touch-pad` separato dal vecchio CSS; compare con `pointer: coarse` o sotto i 720px.
+- Anteprima Cloudflare: `wrangler preview` richiede `"previews": {}` in `wrangler.jsonc`. Indirizzo stabile per branch: `<branch-con-trattini>-friends-fighters.<account>.workers.dev`.
+
+## Lezioni (errori già pagati)
+- Chi pubblica si verifica dai controlli del commit, non dai file del repository: `main` lo pubblica Cloudflare Workers Builds, non il workflow.
+- Ciò che copre il combattimento va fuori dall’arena, non spostato con le coordinate: la fine round sta nella `.dock` sotto. L’ombra di un elemento posizionato si disegna sopra chi lo segue.
+- Una posa va guardata **in movimento**: Giovanni correva con il disegno segnaposto e nessuna schermata da fermo lo mostrava.
+- L'atlante di Giovanni non è in ordine di lettura: vedi `GIOVANNI_ATLAS_INDEX`.
+- Un caricamento asincrono non deve toccare lo stato dell'interfaccia (la scelta finiva sulla CPU): provare anche subito dopo l'apertura, con rete lenta.
+- Un 404 in console può nascondere un ripiego silenzioso: con `vite preview` un file mancante risponde 200 `text/html`, controlla il `content-type`.
+- Sprite Three.js: la scala negativa non specchia; si specchia con le UV.

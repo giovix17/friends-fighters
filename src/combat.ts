@@ -1,4 +1,4 @@
-export type AttackKind = 'punch' | 'kick' | 'special' | 'chef_grab' | 'pan_spin' | 'forced_impact' | 'belly_burst' | 'campanian_punch' | 'grandpa_push';
+export type AttackKind = 'punch' | 'kick' | 'special' | 'chef_grab' | 'pan_spin' | 'forced_impact' | 'belly_burst' | 'campanian_punch' | 'grandpa_push' | 'pizza_bomb' | 'spaghetti_whip' | 'drill_jab' | 'drill_bore' | 'jackhammer' | 'bald_ray' | 'headbutt' | 'bowling' | 'polish';
 
 export interface FighterState {
   health: number;
@@ -34,7 +34,18 @@ export const ATTACKS: Record<AttackKind, AttackProfile> = {
   forced_impact: { damage: 23, range: 1.7, height: 1.0, startup: 0.42, active: 0.16, recovery: 1.12, knockback: 3.8 },
   belly_burst: { damage: 27, range: 2.35, height: 1.3, startup: 0.38, active: 0.22, recovery: 1.45, knockback: 4.6 },
   campanian_punch: { damage: 15, range: 1.75, height: 0.85, startup: 0.12, active: 0.14, recovery: 0.48, knockback: 1.8 },
-  grandpa_push: { damage: 18, range: 1.55, height: 1.2, startup: 0.28, active: 0.2, recovery: 0.78, knockback: 3.1 }
+  grandpa_push: { damage: 18, range: 1.55, height: 1.2, startup: 0.28, active: 0.2, recovery: 0.78, knockback: 3.1 },
+  // Ranged moves hit softer than the chef ones: they are safer to throw. The pizza flies low enough to be jumped.
+  pizza_bomb: { damage: 16, range: 6, height: 0.55, startup: 0.3, active: 0.2, recovery: 0.6, knockback: 2.2 },
+  spaghetti_whip: { damage: 17, range: 2.7, height: 0.9, startup: 0.2, active: 0.16, recovery: 0.55, knockback: 1.6 },
+  // Enzo: the drill, then the bald head. The hammer lands three times; the ray opens a guard of time, not of blindness.
+  drill_jab: { damage: 12, range: 1.65, height: 0.85, startup: 0.09, active: 0.1, recovery: 0.34, knockback: 0.9 },
+  drill_bore: { damage: 21, range: 1.8, height: 1.0, startup: 0.42, active: 0.16, recovery: 0.95, knockback: 3.8 },
+  jackhammer: { damage: 7, range: 1.7, height: 0.9, startup: 0.3, active: 0.1, recovery: 0.8, knockback: 0.5 },
+  bald_ray: { damage: 4, range: 3.4, height: 1.1, startup: 0.34, active: 0.12, recovery: 0.9, knockback: 0.6 },
+  headbutt: { damage: 16, range: 1.4, height: 0.9, startup: 0.15, active: 0.12, recovery: 0.5, knockback: 2.9 },
+  bowling: { damage: 15, range: 0.9, height: 0.55, startup: 0.24, active: 0.45, recovery: 0.6, knockback: 3.0 },
+  polish: { damage: 22, range: 4.2, height: 4, startup: 0.75, active: 0.2, recovery: 1.6, knockback: 3.5 }
 };
 
 export interface ComboState {
@@ -98,9 +109,9 @@ export function applyAttack(attacker: FighterState, defender: FighterState, kind
   const rawDamage = Math.round(profile.damage * safeMultiplier * damageScale);
   const appliedDamage = guarded ? Math.max(1, rawDamage) : rawDamage;
   defender.health = Math.max(0, Math.min(100, defender.health - appliedDamage));
-  defender.stun = guarded ? 0.06 : ['special', 'belly_burst', 'forced_impact'].includes(kind) ? 0.7 : ['kick', 'pan_spin', 'grandpa_push'].includes(kind) ? 0.32 : 0.2;
+  defender.stun = guarded ? 0.06 : ['special', 'belly_burst', 'forced_impact', 'polish', 'bald_ray'].includes(kind) ? 0.7 : ['kick', 'pan_spin', 'grandpa_push', 'pizza_bomb', 'spaghetti_whip', 'drill_bore', 'jackhammer', 'headbutt', 'bowling'].includes(kind) ? 0.32 : 0.2;
   defender.knockback = profile.knockback * attacker.facing * (guarded ? 0.16 : 1);
-  if (guarded) defender.guardMeter = Math.max(0, defender.guardMeter - (['special', 'belly_burst'].includes(kind) ? 42 : ['kick', 'pan_spin', 'forced_impact'].includes(kind) ? 24 : 14));
+  if (guarded) defender.guardMeter = Math.max(0, defender.guardMeter - (['special', 'belly_burst', 'polish'].includes(kind) ? 42 : ['kick', 'pan_spin', 'forced_impact', 'pizza_bomb', 'spaghetti_whip', 'drill_bore', 'headbutt', 'bowling'].includes(kind) ? 24 : 14));
   defender.invulnerable = 0.28;
   attacker.cooldown = profile.startup + profile.active + profile.recovery;
   return true;
@@ -259,7 +270,7 @@ export function getAttackPhase(profile: AttackProfile, elapsed: number): AttackP
   return 'complete';
 }
 
-/** Geometric facts used by hit detection; independent from Three.js/Rapier visuals. */
+/** Geometric facts used by hit detection; independent from Three.js visuals. */
 export interface AttackCollision {
   signedDistance: number;
   horizontalDistance: number;

@@ -1,0 +1,385 @@
+/* Arcade interface. Loaded after style.css; the #app prefix lets these rules win over the older themes. */
+#app {
+  --ink: #0b0d14;
+  --panel: #121623;
+  --line: #2b3145;
+  --gold: #ffc83d;
+  --hot: #ff4d3d;
+  --cold: #2fc4ff;
+  --text: #f6f3ea;
+  --display: 'Barlow Condensed', 'Oswald', 'Arial Narrow', Impact, sans-serif;
+}
+
+/* ---------- shell ---------- */
+#app .game-shell { max-width: 1400px; }
+#app .arena-frame { height: calc(100vh - 168px); min-height: 460px; max-height: 860px; border: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff1f, 0 24px 60px #000a; }
+#app .asset-debug, #app .arena-label { display: none; }
+
+/* ---------- HUD ---------- */
+#app .hud { position: absolute; top: 14px; left: 16px; right: 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: start; pointer-events: none; }
+#app .fighter-status { display: flex; align-items: flex-start; gap: 0; min-width: 0; padding: 0; margin: 0; background: none; border: 0; box-shadow: none; --side: var(--hot); }
+#app .cpu-status { flex-direction: row-reverse; text-align: right; --side: var(--cold); }
+#app .hud-portrait { flex: none; width: 76px; height: 76px; object-fit: cover; object-position: top center; background: radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--side) 65%, #fff), var(--panel) 78%); border: 3px solid var(--text); border-bottom-color: var(--side); border-radius: 14px; box-shadow: 0 6px 18px #0009; position: relative; z-index: 1; }
+#app .cpu-status .hud-portrait { transform: scaleX(-1); }
+#app .hud-body { flex: 1; min-width: 0; margin-left: -6px; }
+#app .cpu-status .hud-body { margin-left: 0; margin-right: -6px; }
+
+#app .health-track { position: relative; height: 26px; margin: 4px 0 0; background: #07080ddd; border: 2px solid var(--text); border-radius: 0; transform: skewX(-18deg); overflow: hidden; box-shadow: 0 4px 14px #0008; }
+#app .cpu-status .health-track { transform: skewX(18deg); }
+#app .health-fill, #app .health-trail { position: absolute; top: 0; bottom: 0; left: 0; height: 100%; border-radius: 0; }
+#app .cpu-status .health-fill, #app .cpu-status .health-trail { left: auto; right: 0; }
+#app .health-trail { background: #fff1b0; transition: width .45s ease .18s; }
+#app .health-fill { background: linear-gradient(180deg, #ffe66b 0%, #ffb21f 55%, #e8781a 100%); transition: width .12s linear; }
+#app .cpu-status .health-fill { background: linear-gradient(180deg, #a5f0ff 0%, #2fc4ff 55%, #1583d6 100%); }
+#app .health-fill.critical { background: linear-gradient(180deg, #ff9a8a, #ff3b2f 60%, #b81212); animation: ui-pulse .5s ease-in-out infinite alternate; }
+#app .health-number { position: absolute; right: 12px; top: 3px; transform: skewX(18deg); font: 800 14px var(--display); letter-spacing: 1px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+#app .cpu-status .health-number { right: auto; left: 12px; transform: skewX(-18deg); }
+
+#app .hud-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 10px 0 12px; }
+#app .cpu-status .hud-row { flex-direction: row-reverse; padding: 3px 12px 0 10px; }
+#app .fighter-name { display: flex; align-items: baseline; gap: 8px; margin: 0; font: italic 900 24px/1 var(--display); letter-spacing: .5px; color: var(--text); text-shadow: 2px 2px 0 var(--ink), 0 0 10px #0009; white-space: nowrap; overflow: hidden; }
+#app .cpu-status .fighter-name { flex-direction: row-reverse; }
+#app .fighter-name small { font: 700 10px var(--display); letter-spacing: 2px; color: var(--side); background: none; border: 0; padding: 0; margin: 0; }
+#app .round-pips { display: flex; gap: 6px; flex: none; }
+#app .round-pips i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--text); background: #07080dcc; }
+#app .round-pips i.won { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+
+#app .hud-bars { display: flex; align-items: center; gap: 8px; padding: 3px 12px 0; }
+#app .cpu-status .hud-bars { flex-direction: row-reverse; }
+#app .guard-track { flex: 0 1 170px; height: 6px; margin: 0; background: #07080dcc; border: 0; border-radius: 3px; overflow: hidden; }
+#app .guard-fill { height: 100%; background: #7df09a; }
+#app .cpu-status .guard-fill { margin-left: auto; }
+#app .guard-fill.critical { background: var(--hot); }
+#app .guard-label { margin: 0; font: 700 9px var(--display); letter-spacing: 1.5px; color: #c9f7d4; text-shadow: 0 1px 2px #000; }
+
+#app .super-row { display: flex; align-items: center; gap: 8px; padding: 3px 12px 0; }
+#app .super-track { flex: 0 1 220px; height: 10px; margin: 0; background: repeating-linear-gradient(90deg, #07080dcc 0 24.5%, #fff3 24.5% 25%); border: 1px solid #fff6; border-radius: 0; transform: skewX(-18deg); overflow: hidden; }
+#app .super-fill { height: 100%; background: linear-gradient(90deg, #b44cff, #ff4fa8); }
+#app .super-fill.ready { background: linear-gradient(90deg, #ffd23d, #fff2a8, #ffd23d); background-size: 200% 100%; animation: ui-shine .7s linear infinite; }
+#app .super-label { margin: 0; font: italic 800 11px var(--display); letter-spacing: 1.5px; color: #ffd1ee; text-shadow: 0 1px 3px #000; }
+#app .super-label.ready { color: var(--gold); }
+
+#app .round-mark { display: flex; flex-direction: column; align-items: center; min-width: 88px; padding: 6px 10px 10px; background: linear-gradient(180deg, #232a40, var(--ink)); border: 3px solid var(--gold); border-radius: 12px 12px 26px 26px; box-shadow: 0 8px 22px #000a; }
+#app .round-label { font: 800 10px var(--display); letter-spacing: 2px; color: var(--gold); }
+#app .round-label b { font-size: 11px; color: var(--gold); margin: 0; }
+#app #round-timer { font: italic 900 42px/1 var(--display); color: var(--text); text-shadow: 3px 3px 0 #000; }
+#app #score-line { font: 700 10px var(--display); letter-spacing: 2px; color: #aeb6c9; }
+
+/* ---------- in-fight calls ---------- */
+#app .round-message { position: absolute; left: 50%; top: 21%; right: auto; bottom: auto; transform: translateX(-50%) skewX(-8deg); width: max-content; max-width: 86%; padding: 4px 22px 6px; text-align: center; background: linear-gradient(90deg, transparent, #0b0d14d9 18% 82%, transparent); border: 0; box-shadow: none; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
+#app .round-message.visible { opacity: 1; }
+#app .round-message span { display: block; font: italic 900 clamp(18px, 2.4vw, 30px)/1 var(--display); letter-spacing: 2px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+#app .round-message small { display: block; margin-top: 2px; font: 700 10px var(--display); letter-spacing: 3px; color: var(--text); text-transform: uppercase; }
+#app .round-message.major { top: 25%; padding: 10px 60px 14px; }
+#app .round-message.major span { font-size: clamp(38px, 7vw, 92px); color: var(--text); text-shadow: 4px 4px 0 var(--hot), 8px 8px 0 var(--ink); animation: ui-slam .28s cubic-bezier(.2, 1.6, .4, 1); }
+#app .round-message.major small { font-size: 13px; color: var(--gold); }
+
+#app .combo-status { left: 22px; right: auto; top: 36%; bottom: auto; transform: skewX(-10deg); min-width: 0; padding: 4px 16px; font: italic 900 30px var(--display); color: var(--gold); background: linear-gradient(90deg, #0b0d14e6, transparent); border: 0; border-left: 5px solid var(--hot); box-shadow: none; }
+#app .combo-status:empty { display: none; }
+
+
+#app .match-tools { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
+#app .match-tools button, #app .difficulty-button { min-width: 38px; height: 38px; margin: 0; padding: 0 12px; font: 800 14px var(--display); letter-spacing: 1px; color: var(--text); background: #0b0d14c4; border: 1px solid #ffffff55; border-radius: 10px; box-shadow: none; cursor: pointer; backdrop-filter: blur(4px); }
+#app .match-tools button:hover, #app .difficulty-button:hover { border-color: var(--gold); color: var(--gold); }
+#app .difficulty-button { position: absolute; left: 14px; bottom: 14px; }
+
+/* ---------- move bar ---------- */
+#app .move-bar { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 8px; padding: 12px 0 4px; }
+#app .move-hint { align-self: center; margin-right: 8px; font: 600 12px var(--display); letter-spacing: 1px; color: #9aa3b8; }
+#app .move-hint b { color: var(--text); }
+#app .move { display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; font: 700 13px var(--display); letter-spacing: .6px; text-transform: uppercase; color: var(--text); background: linear-gradient(180deg, #1c2235, #11141f); border: 1px solid var(--line); border-bottom: 3px solid #05060a; border-radius: 10px; cursor: pointer; }
+#app .move:hover { border-color: var(--gold); }
+#app .move:active { transform: translateY(2px); border-bottom-width: 1px; }
+#app .move kbd { display: grid; place-items: center; width: 24px; height: 24px; font: 900 13px var(--display); color: var(--ink); background: var(--text); border-radius: 6px; }
+#app .move-super kbd { background: #ff8ad0; }
+#app .move-super.ready { border-color: var(--gold); box-shadow: 0 0 18px #ffc83d88; animation: ui-pulse .6s ease-in-out infinite alternate; }
+#app .move-super.ready kbd { background: var(--gold); }
+
+/* ---------- menus ---------- */
+#app .arcade-flow { background: radial-gradient(circle at 50% -10%, #3a2250e6, #0b0d14f2 62%); backdrop-filter: blur(6px); }
+#app .arcade-panel { width: min(760px, 100%); max-height: 100%; overflow: auto; background: linear-gradient(180deg, #171c2df2, #0e111bf2); border: 1px solid #ffffff1c; border-radius: 18px; box-shadow: 0 30px 80px #000b, inset 0 3px 0 var(--gold); padding: clamp(16px, 2.6vw, 30px); }
+#app .arcade-panel h2 { font: italic 900 clamp(26px, 4vw, 44px)/1 var(--display); letter-spacing: 1.5px; color: var(--text); text-shadow: 3px 3px 0 var(--hot); margin: 6px 0 16px; }
+#app .arcade-eyebrow { font: 800 11px var(--display); letter-spacing: 4px; color: var(--gold); background: none; border: 0; padding: 0; text-align: center; }
+#app .arcade-logo h1 { font: italic 900 clamp(46px, 8vw, 92px)/.84 var(--display); letter-spacing: 1px; color: var(--text); text-shadow: 4px 4px 0 var(--hot), 8px 8px 0 var(--ink); }
+#app .arcade-flow button { font-family: var(--display); }
+#app .arcade-primary, #app .arcade-skip { min-height: 52px; font: italic 900 20px var(--display); letter-spacing: 2px; color: var(--ink); background: linear-gradient(180deg, #ffe07a, #ffb21f); border: 0; border-radius: 12px; box-shadow: 0 6px 0 #8a4a0d; }
+#app .arcade-primary:hover, #app .arcade-skip:hover { filter: brightness(1.08); transform: translateY(-1px); }
+#app .arcade-secondary { min-height: 46px; font: 800 15px var(--display); letter-spacing: 2px; color: var(--text); background: #1c2235; border: 1px solid var(--line); border-radius: 12px; }
+#app .arcade-back { font: 800 14px var(--display); color: var(--gold); }
+#app .arcade-slot-tabs button { padding: 9px 28px; font: italic 900 15px var(--display); color: var(--text); background: #1c2235; border: 1px solid var(--line); border-radius: 999px; }
+#app .arcade-slot-tabs button.selected { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+#app .arcade-choice { background: linear-gradient(180deg, #232b44, #10131f); border: 2px solid var(--line); border-radius: 14px; box-shadow: none; transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
+#app .arcade-choice:hover { transform: translateY(-3px); border-color: var(--text); }
+#app .arcade-choice.selected { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 10px 26px #ffc83d40; }
+#app .arcade-grid:not(.stage-grid) .arcade-choice img { height: 130px; object-fit: contain; }
+#app .vs-panel { width: min(900px, 100%); background: linear-gradient(112deg, #7a1620 0 49.6%, var(--gold) 49.6% 50.4%, #0c4a78 50.4%); }
+#app .vs-fighter { background: none; border: 0; }
+#app .vs-fighter img { filter: drop-shadow(0 14px 14px #000c); }
+#app .vs-stamp { font: italic 900 clamp(48px, 9vw, 104px) var(--display); color: var(--gold); text-shadow: 4px 4px 0 var(--ink); background: none; border: 0; box-shadow: none; }
+
+@keyframes ui-pulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+@keyframes ui-shine { from { background-position: 0 0; } to { background-position: -200% 0; } }
+@keyframes ui-slam { from { transform: scale(1.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---------- phones ---------- */
+@media (max-width: 720px) {
+  #app .arena-frame { height: 68vh; min-height: 440px; border-radius: 12px; }
+  #app .move-bar { display: none; }
+  #app .hud { top: 8px; left: 8px; right: 8px; gap: 6px; }
+  #app .hud-portrait { width: 42px; height: 42px; border-width: 2px; border-radius: 9px; }
+  #app .health-track { height: 17px; }
+  #app .health-number { font-size: 10px; top: 1px; right: 6px; }
+  #app .cpu-status .health-number { left: 6px; right: auto; }
+  #app .hud-row { flex-direction: column; align-items: flex-start; gap: 2px; padding: 3px 4px 0 10px; }
+  #app .cpu-status .hud-row { flex-direction: column; align-items: flex-end; padding: 3px 10px 0 4px; }
+  #app .fighter-name { font-size: 14px; }
+  #app .fighter-name small, #app .guard-label, #app #score-line { display: none; }
+  #app .round-pips i { width: 9px; height: 9px; }
+  #app .hud-bars, #app .super-row { padding: 3px 4px 0; }
+  #app .super-label { font-size: 9px; white-space: nowrap; }
+  #app .round-mark { min-width: 52px; padding: 3px 6px 6px; border-width: 2px; }
+  #app #round-timer { font-size: 26px; }
+  #app .round-label { font-size: 8px; }
+  #app .round-message { top: 24%; padding: 3px 14px 5px; }
+  #app .round-message.major { top: 34%; padding: 8px 20px 10px; }
+  #app .combo-status { font-size: 20px; left: 10px; }
+  #app .difficulty-button { left: 8px; bottom: 8px; font-size: 11px; height: 34px; }
+  #app .match-tools { right: 8px; bottom: 8px; }
+  #app .match-tools button { min-width: 34px; height: 34px; padding: 0 8px; }
+  #app .arcade-grid:not(.stage-grid) .arcade-choice img { height: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .health-fill.critical, #app .super-fill.ready, #app .move-super.ready, #app .round-message.major span { animation: none; }
+}
+
+/* ---------- refinements ---------- */
+#app .fighter-name { align-items: center; line-height: 1.15; padding: 0 2px; }
+#app .fighter-name small { line-height: 1; white-space: nowrap; }
+#app .hud-portrait { object-position: center; }
+#app .game-shell:has(#arcade-flow:not([hidden])) .move-bar { visibility: hidden; }
+#app .arcade-eyebrow { display: block; width: 100%; margin: 2px 0 0; box-shadow: none; }
+#app .arcade-grid:not(.stage-grid) .arcade-choice { min-height: 0; }
+#app .arcade-grid:not(.stage-grid) .arcade-choice img { height: clamp(96px, 22vh, 190px); }
+#app .arcade-panel h2 { margin-bottom: 10px; }
+#app .arcade-note { margin: 8px 0 0; }
+#app .vs-fighter img { width: 100%; height: clamp(150px, 36vh, 300px); object-fit: contain; }
+#app .vs-fighter b { font: italic 900 clamp(22px, 4vw, 40px)/1 var(--display); letter-spacing: 1px; }
+#app .arcade-skip small { color: var(--ink); }
+@media (max-width: 720px) {
+  #app .arcade-grid:not(.stage-grid) .arcade-choice img { height: 84px; }
+  #app .vs-fighter img { height: clamp(110px, 22vh, 180px); }
+}
+#app .arcade-grid:not(.stage-grid) .arcade-choice{height:clamp(150px,30vh,250px);overflow:hidden}
+#app .arcade-grid:not(.stage-grid) .arcade-choice img{flex:1 1 0;min-height:0;height:100%}
+#app .arcade-grid:not(.stage-grid) .arcade-choice{justify-content:flex-start}
+#app .arcade-grid:not(.stage-grid) .arcade-choice img{flex:none;height:calc(100% - 52px);width:100%;object-fit:contain}
+/* Big Antonio stands on a wide canvas; fill the card and let the empty sides crop. */
+#app .arcade-grid:not(.stage-grid) .arcade-choice img[src*="big-antonio"]{object-fit:cover}
+/* Fighter cards are laid out here in full, so older theme rules cannot move the caption. */
+#app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#app .arcade-grid:not(.stage-grid) .arcade-choice { position: relative; display: block; width: 100%; min-width: 0; padding: 0; transform: none; }
+#app .arcade-grid:not(.stage-grid) .arcade-choice.selected { transform: translateY(-3px); }
+#app .arcade-grid:not(.stage-grid) .arcade-choice::before, #app .arcade-grid:not(.stage-grid) .arcade-choice::after { display: none; }
+#app .arcade-grid:not(.stage-grid) .arcade-choice img { position: absolute; left: 0; top: 4px; width: 100%; height: calc(100% - 56px); margin: 0; }
+#app .arcade-grid:not(.stage-grid) .choice-caption { position: absolute; left: 0; right: 0; top: auto; bottom: 0; display: block; margin: 0; padding: 8px 10px; text-align: left; background: #0b0d14e6; clip-path: none; transform: none; }
+#app .arcade-grid:not(.stage-grid) .choice-caption b { display: block; font: italic 900 clamp(13px, 2.2vw, 20px)/1.05 var(--display); white-space: nowrap; overflow: hidden; }
+#app .arcade-grid:not(.stage-grid) .choice-caption small { display: block; font: 700 9px var(--display); letter-spacing: 1.5px; color: var(--gold); white-space: nowrap; overflow: hidden; }
+@media (max-width: 720px) { #app .arcade-grid:not(.stage-grid) .choice-caption { padding: 6px; } #app .arcade-grid:not(.stage-grid) .choice-caption small { display: none; } }
+
+/* Four fighters: one row on wide screens, two by two on phones. */
+#app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#app .arcade-grid:not(.stage-grid) .arcade-choice img[src*="pasquale"] { object-fit: cover; }
+@media (max-width: 720px) {
+  #app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #app .arcade-grid:not(.stage-grid) .arcade-choice { height: 138px; }
+}
+
+/* ---------- fight feedback ---------- */
+#app #fx-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+#app .fx { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font: italic 900 24px var(--display); color: #fff; text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink); animation: ui-rise .9s ease-out forwards; }
+#app .fx.damage { color: var(--gold); }
+#app .fx.damage.big { font-size: 42px; color: var(--hot); -webkit-text-stroke: 1px #fff; }
+#app .fx.blocked { font-size: 16px; color: #c9f7d4; }
+#app .fx.callout { font-size: 34px; color: var(--cold); }
+#app .fx.bubble { max-width: 46%; white-space: normal; text-align: center; font: 800 16px var(--display); color: var(--ink); text-shadow: none; padding: 7px 14px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; animation: ui-pop .2s ease-out; }
+#app .fx.bubble::after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: -7px; border: 7px solid transparent; border-top-color: var(--ink); border-bottom-width: 0; border-top-width: 10px; }
+#app .cpu-status .super-row { flex-direction: row-reverse; }
+#app .cpu-status .super-fill { margin-left: auto; }
+#app .versus-hint { display: none; margin: 0; font: 600 13px var(--display); letter-spacing: 1px; color: #aeb6c9; text-align: center; }
+#app .versus-hint b { color: var(--gold); margin-right: 4px; }
+#app .versus-hint span { display: inline-block; width: 22px; }
+#app .versus-hint kbd { font: 900 12px var(--display); color: var(--ink); background: var(--text); border-radius: 4px; padding: 1px 6px; }
+#app .game-shell[data-mode="versus"] .move-bar > :not(.versus-hint) { display: none; }
+#app .game-shell[data-mode="versus"] .versus-hint { display: block; }
+#app .difficulty-button[hidden] { display: none; }
+#app .nsfw-audio-control { justify-content: flex-start; }
+#app .arcade-secondary.wide { margin-top: 10px; }
+#app .arcade-note.champion { font: italic 900 22px var(--display); color: var(--gold); }
+@keyframes ui-rise { 0% { transform: translate(-50%, -30%) scale(1.5); opacity: 0; } 15% { transform: translate(-50%, -60%) scale(1); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-50%, -140%); opacity: 0; } }
+@keyframes ui-pop { from { transform: translate(-50%, -50%) scale(.4); } to { transform: translate(-50%, -50%) scale(1); } }
+#app .touch-pad { display: none; }
+@media (max-width: 720px) {
+  #app .fx { font-size: 18px; }
+  #app .fx.damage.big { font-size: 28px; }
+  #app .fx.callout { font-size: 22px; }
+  #app .fx.bubble { font-size: 12px; }
+}
+
+/* ---------- handheld: analogue stick on the left, buttons on the right ---------- */
+@media (pointer: coarse), (max-width: 720px) {
+  #app .game-shell { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: none; height: 100vh; height: 100dvh; min-height: 0; margin: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  #app .topbar, #app .move-bar { display: none; }
+  #app .arena-frame { flex: 1 1 0; height: auto; min-height: 0; max-height: none; border-radius: 12px; }
+  #app .match-tools { top: 92px; bottom: auto; right: 8px; }
+  #app .difficulty-button { top: 92px; bottom: auto; left: 8px; }
+  #app .touch-pad { display: flex; flex: none; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 0 2px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  #app .game-shell:has(#arcade-flow:not([hidden])) .touch-pad { display: none; }
+
+  #app .stick { position: relative; flex: none; width: min(38vw, 156px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #222a40 0 34%, #12172a 35% 100%); border: 3px solid #ffffff38; touch-action: none; }
+  #app .stick i { position: absolute; font: normal 900 10px var(--display); letter-spacing: 1px; color: #aeb6c9; pointer-events: none; }
+  #app .stick .stick-up { top: 7px; left: 50%; transform: translateX(-50%); }
+  #app .stick .stick-down { bottom: 7px; left: 50%; transform: translateX(-50%); }
+  #app .stick .stick-left { left: 9px; top: 50%; transform: translateY(-50%); }
+  #app .stick .stick-right { right: 9px; top: 50%; transform: translateY(-50%); }
+  #app .knob { position: absolute; left: 29%; top: 29%; width: 42%; height: 42%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #b8c0d6 45%, #6d7794); box-shadow: 0 6px 12px #000b; pointer-events: none; }
+
+  #app .pad-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: 1; min-width: 0; }
+  #app .pad-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; width: 100%; max-width: 230px; }
+  #app .pad-moves button { min-width: 0; height: 30px; padding: 0 4px; font: 800 10px var(--display); letter-spacing: .3px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); background: #1c2235; border: 1px solid #ffffff40; border-radius: 16px; touch-action: none; }
+  #app .pad-face { position: relative; width: 200px; max-width: 100%; height: 132px; }
+  #app .pad-face button { position: absolute; width: 74px; height: 74px; padding: 0; border-radius: 50%; border: 3px solid #fff; font: italic 900 14px var(--display); letter-spacing: .5px; color: #fff; box-shadow: 0 6px 0 #0008; touch-action: none; }
+  #app .pad-face .face-punch { left: 6%; bottom: 6px; background: radial-gradient(circle at 35% 30%, #ff8a7a, #d92c1f); }
+  #app .pad-face .face-kick { right: 0; bottom: 30px; background: radial-gradient(circle at 35% 30%, #7fdcff, #0f7fc4); }
+  #app .pad-face .face-super { left: 26%; top: 0; width: 58px; height: 58px; font-size: 11px; background: radial-gradient(circle at 35% 30%, #7a6a86, #3c2f4a); }
+  #app .pad-face .face-super.ready { background: radial-gradient(circle at 35% 30%, #fff2a8, #ffb21f); color: var(--ink); box-shadow: 0 0 20px var(--gold); animation: ui-pulse .6s ease-in-out infinite alternate; }
+  #app .touch-pad button { -webkit-tap-highlight-color: transparent; }
+  #app .touch-pad button:active { transform: translateY(3px); filter: brightness(1.25); box-shadow: 0 2px 0 #0008; }
+
+  /* Two players need a keyboard. */
+  #app [data-action="mode-versus"] small::after { content: ' · SERVE UNA TASTIERA'; }
+}
+
+/* Sideways the arena takes the whole screen and the controls float over it. */
+@media (pointer: coarse) and (orientation: landscape) {
+  #app .game-shell { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  #app .arena-frame { border-radius: 0; }
+  #app .touch-pad { position: fixed; z-index: 7; left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); pointer-events: none; }
+  #app .stick, #app .pad-face button, #app .pad-moves button { pointer-events: auto; opacity: .82; }
+  #app .stick { width: min(32vh, 150px); }
+  #app .pad-right { flex: none; width: 210px; }
+}
+
+/* Short screens (a phone held sideways): menus must fit without hunting for the button. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #app .super-label, #app .guard-label { white-space: nowrap; }
+  #app .hud { top: 6px; }
+  #app .hud-portrait { width: 52px; height: 52px; }
+  #app .health-track { height: 20px; }
+  #app .fighter-name { font-size: 18px; }
+  #app #round-timer { font-size: 30px; }
+  #app .round-mark { min-width: 66px; padding: 3px 8px 6px; }
+  #app .match-tools, #app .difficulty-button { top: 70px; }
+  #app .arcade-flow { padding: 6px; }
+  #app .arcade-panel { max-height: 100%; padding: 10px 16px; }
+  #app .arcade-logo { margin: 0 0 6px; }
+  #app .arcade-logo > span { display: none; }
+  #app .arcade-logo h1 { font-size: 34px; }
+  #app .arcade-logo h1 br { display: none; }
+  #app .arcade-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; width: 100%; }
+  #app .arcade-actions button { grid-column: 1 / -1; min-height: 40px; margin: 0; }
+  #app .arcade-actions label { font-size: 10px; margin: 0; }
+  #app .arcade-kicker { display: none; }
+  #app .arcade-panel h2 { font-size: 24px; margin: 2px 0 6px; }
+  #app .arcade-note { margin: 2px 0; }
+  #app .arcade-primary, #app .arcade-secondary, #app .arcade-skip { min-height: 38px; }
+  #app .arcade-secondary.wide { margin-top: 6px; }
+  #app .arcade-grid:not(.stage-grid) .arcade-choice { height: 150px; }
+  #app .arcade-grid.stage-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #app .vs-fighter img { height: 34vh; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #app .arcade-panel .arcade-eyebrow, #app .arcade-panel:has(.arcade-slot-tabs) .arcade-note { display: none; }
+  #app .arcade-panel:has(.arcade-slot-tabs) h2 { font-size: 18px; }
+  #app .arcade-slot-tabs { margin: 0 auto 4px; }
+  #app .arcade-slot-tabs button { padding: 5px 22px; min-height: 0; }
+  #app .arcade-panel:has(.arcade-slot-tabs) .arcade-grid:not(.stage-grid) .arcade-choice { height: clamp(80px, 30vh, 130px); }
+  #app .arcade-panel:has(.arcade-slot-tabs) .choice-caption { padding: 3px 8px; }
+  #app .arcade-panel:has(.arcade-slot-tabs) .choice-caption small { display: none; }
+  #app .arcade-panel:has(.arcade-slot-tabs) .arcade-grid:not(.stage-grid) .arcade-choice img { height: calc(100% - 28px); }
+  #app .vs-panel .vs-fighter img { height: 26vh; min-height: 0; }
+  #app .vs-panel .vs-fighter b { font-size: 24px; }
+  #app .vs-panel .vs-fighter small, #app .vs-panel .vs-stage { display: none; }
+  #app .vs-panel .vs-duel { margin: 0; min-height: 0; }
+  #app .vs-panel .arcade-skip { margin: 4px auto 0; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #app .arcade-panel:has(.arcade-slot-tabs) .arcade-grid:not(.stage-grid) .arcade-choice img[src] { object-fit: contain; }
+  #app .arcade-panel.vs-panel { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; min-height: 0; height: 100%; padding: 6px; }
+  #app .vs-panel .vs-duel { width: 100%; height: auto; flex: 0 1 auto; }
+  #app .vs-panel .vs-fighter { min-height: 0; height: auto; padding: 0; }
+  #app .vs-panel .arcade-skip { position: static; flex: none; transform: none; }
+}
+
+/* ---------- the dock under the arena: controls while fighting, the result when a round ends ---------- */
+#app .dock { display: grid; flex: none; }
+#app .dock > * { grid-area: 1 / 1; min-width: 0; }
+#app .round-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 22px; align-self: center; padding: 10px 8px 4px; text-align: center; animation: ui-bar-in .28s ease-out; }
+#app .round-bar[hidden], #app .next-round[hidden] { display: none; }
+#app .round-text { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 14px; }
+#app .round-text strong { font: italic 900 26px/1.1 var(--display); letter-spacing: 1px; color: var(--text); text-shadow: 2px 2px 0 var(--hot); }
+#app .round-text em { font: italic 700 14px var(--display); color: var(--gold); }
+#app .round-text small { font: 700 11px var(--display); letter-spacing: 2px; text-transform: uppercase; color: #aeb6c9; }
+#app .next-round { min-height: 52px; padding: 0 30px; font: italic 900 20px var(--display); letter-spacing: 2px; white-space: nowrap; color: var(--ink); background: var(--gold); border: 3px solid var(--text); border-radius: 12px; box-shadow: 0 5px 0 #8a4a0d; cursor: pointer; }
+#app .game-shell[data-round="over"] .move-bar, #app .game-shell[data-round="over"] .touch-pad { visibility: hidden; }
+@keyframes ui-bar-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* Held upright the bar takes the controls' place, so the arena keeps its size. */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 720px) and (orientation: portrait) {
+  #app .round-bar { flex-direction: column; flex-wrap: nowrap; gap: 14px; }
+  #app .round-text { flex-direction: column; align-items: center; gap: 6px; }
+  #app .round-text strong { font-size: 30px; }
+  #app .next-round { width: min(100%, 320px); min-height: 60px; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #app .round-bar { padding: 6px 8px 8px; }
+  #app .round-text strong { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { #app .round-bar { animation: none; } }
+/* The arena is positioned, so its drop shadow would paint over whatever follows it. */
+#app .dock { position: relative; z-index: 9; }
+@media (pointer: coarse) and (orientation: landscape) {
+  #app .touch-pad { transition: opacity .2s; }
+  #app .game-shell[data-round="ko"] .touch-pad { opacity: 0; }
+}
+
+/* ---------- Christian: cut-ins, victory portrait, fifth fighter card ---------- */
+#app .cutin { position: absolute; bottom: 6%; width: min(34%, 230px); filter: drop-shadow(0 8px 16px #000b); animation: ui-cutin 1.2s ease-out forwards; }
+#app .cutin.side-0 { left: 0; }
+#app .cutin.side-1 { right: 0; transform-origin: right bottom; }
+@keyframes ui-cutin { 0% { opacity: 0; transform: translateY(30%) scale(.8); } 15%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(8%); } }
+#app .round-art { height: 76px; width: auto; filter: drop-shadow(0 4px 8px #000a); }
+#app .round-art[hidden] { display: none; }
+#app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#app .arcade-grid:not(.stage-grid) .arcade-choice img[src*="christian"] { object-fit: cover; }
+@media (max-width: 720px) { #app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); } #app .arcade-grid:not(.stage-grid) .arcade-choice { height: 128px; } }
+@media (max-height: 520px) and (orientation: landscape) {
+  #app .arcade-panel:has(.arcade-slot-tabs) .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #app .round-art { height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) { #app .cutin { animation: none; } }
+
+/* ---------- Enzo: the flash off the head, the second move set, six fighter cards ---------- */
+#app .flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #fffef2 0 25%, #fff6b0cc 60%, #fff6b000); animation: ui-flash .5s ease-out forwards; }
+@keyframes ui-flash { 0% { opacity: 0; } 12% { opacity: .92; } 100% { opacity: 0; } }
+#app .move-hint[data-combo]:not([data-combo=""])::after { content: attr(data-combo); display: block; color: var(--gold); }
+#app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#app .arcade-grid:not(.stage-grid) .arcade-choice img[src*="enzo"] { object-fit: cover; }
+@media (max-width: 720px) { #app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-height: 520px) and (orientation: landscape) { #app .arcade-panel:has(.arcade-slot-tabs) .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* Six fighters need a wider panel so that no name is cut. */
+#app .arcade-panel:has(.arcade-slot-tabs) { width: min(980px, 100%); }
+#app .arcade-grid:not(.stage-grid) .choice-caption b { font-size: clamp(12px, 1.5vw, 18px); }
+#app .arcade-grid:not(.stage-grid) .choice-caption small { text-overflow: ellipsis; letter-spacing: .5px; }
+/* The base theme lifts the fill (z-index 1): the number has to sit above it. */
+#app .health-number { z-index: 2; }

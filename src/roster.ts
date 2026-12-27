@@ -1,6 +1,6 @@
 import type { AttackKind, AttackProfile } from './combat';
 
-export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani';
+export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani' | 'pasquale' | 'christian' | 'enzo';
 export interface FighterDefinition {
   id: CharacterId;
   name: string;
@@ -9,6 +9,17 @@ export interface FighterDefinition {
   bio: string;
   quote: string;
   moves: readonly string[];
+  /** The attacks behind the first three names in `moves`. */
+  signature: readonly [AttackKind, AttackKind, AttackKind | 'eat'];
+  /** A second set of moves and a second super, used while holding down. */
+  down?: {
+    signature: readonly [AttackKind, AttackKind, AttackKind];
+    moves: readonly [string, string, string];
+    super: AttackKind;
+    superName: string;
+  };
+  /** Name announced when the super connects. */
+  superName?: string;
   stats: Readonly<{ power: number; speed: number; range: number }>;
   attacks: Readonly<Partial<Record<AttackKind, AttackProfile>>>;
   spritePath: string;
@@ -22,6 +33,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     bio: 'Agile e tecnico · Ju-Jitsu, prese e combo ravvicinate',
     quote: '«Fidati, so quello che faccio!»',
     moves: ['Presa dello Chef', 'Padella Rotante', 'Impattamento Forzato', 'Ragù Esplosivo'],
+    signature: ['chef_grab', 'pan_spin', 'forced_impact'],
     stats: { power: 7, speed: 9, range: 6 },
     attacks: {
       punch: { damage: 7, range: 1.42, height: 0.82, startup: 0.07, active: 0.12, recovery: 0.2, knockback: 0.9 },
@@ -38,7 +50,9 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     id: 'big-antonio', name: 'Big Antonio', subtitle: 'Il Mattatore', available: true,
     bio: 'Corporatura robusta · Colpi pesanti, pressione e controllo dello spazio',
     quote: '«E mo’ te sistemo io...»',
-    moves: ['Pancia d’Urto', 'Pugno Campano', 'Spinta del Nonno', 'Pancia Devastante'],
+    moves: ['Pancia d’Urto', 'Pugno Campano', 'Spinta del Nonno', 'O’ Schiaffo Napoletano'],
+    signature: ['belly_burst', 'campanian_punch', 'grandpa_push'],
+    superName: 'O’ Schiaffo Napoletano',
     stats: { power: 10, speed: 5, range: 9 },
     attacks: {
       punch: { damage: 11, range: 1.6, height: 0.86, startup: 0.11, active: 0.14, recovery: 0.31, knockback: 1.55 },
@@ -52,10 +66,12 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     costumes: ['classico', 'chef', 'vacanza', 'casual']
   },
   'albi-sani': {
-    id: 'albi-sani', name: 'Albi-Sani', subtitle: 'Il Fantasma di Ghiaccio', available: true,
+    id: 'albi-sani', name: 'Albisani', subtitle: 'Il Fantasma di Ghiaccio', available: true,
     bio: 'Combattente rapidissimo · Scatti, calci lunghi e pressione aerea',
     quote: '«Non mi hai nemmeno visto arrivare.»',
     moves: ['White Flash', 'Air Force Kick', 'Ice Breaker', 'Albino Rush'],
+    signature: ['chef_grab', 'pan_spin', 'forced_impact'],
+    superName: 'Albino Rush',
     stats: { power: 8, speed: 10, range: 8 },
     attacks: {
       punch: { damage: 8, range: 1.58, height: 0.86, startup: 0.045, active: 0.1, recovery: 0.18, knockback: 1.0 },
@@ -65,10 +81,70 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     },
     spritePath: '/assets/sprites/albi-sani', costumes: ['classico']
   }
+  ,
+  // Same frame data as Giovanni: a new face, not a new balance. The chef moves are shared.
+  pasquale: {
+    id: 'pasquale', name: 'Pasquale', subtitle: 'Pasquale Angrisani', available: true,
+    bio: 'Cuoco di precisione · Lama veloce e colpi puliti',
+    quote: '«Un taglio netto e passa la paura.»',
+    moves: ['Presa dello Chef', 'Padella Rotante', 'Impattamento Forzato', 'Taglio d’Autore'],
+    signature: ['chef_grab', 'pan_spin', 'forced_impact'],
+    superName: 'Taglio d’Autore',
+    stats: { power: 7, speed: 9, range: 6 },
+    attacks: {
+      punch: { damage: 7, range: 1.42, height: 0.82, startup: 0.07, active: 0.12, recovery: 0.2, knockback: 0.9 },
+      kick: { damage: 11, range: 1.78, height: 0.62, startup: 0.12, active: 0.15, recovery: 0.32, knockback: 1.55 },
+      special: { damage: 23, range: 2.25, height: 1.12, startup: 0.2, active: 0.2, recovery: 1.25, knockback: 3.2 }
+    },
+    spritePath: '/assets/sprites/pasquale', costumes: ['classico']
+  },
+  // Heavy and comic: slower than Giovanni up close, the only one with a throw, and he recharges by eating.
+  christian: {
+    id: 'christian', name: 'Christian', subtitle: 'La Forchetta Suprema', available: true,
+    bio: 'Buona forchetta, anime e manga · Pizza a distanza, spaghetti a frusta, e ogni tanto si mangia',
+    quote: '«È ora di mangiare!»',
+    moves: ['Pizza Bomb', 'Spaghetti Frusta', 'Mangiata', 'Banquetto Supremo'],
+    signature: ['pizza_bomb', 'spaghetti_whip', 'eat'],
+    superName: 'Banquetto Supremo',
+    stats: { power: 9, speed: 6, range: 8 },
+    attacks: {
+      punch: { damage: 10, range: 1.55, height: 0.84, startup: 0.085, active: 0.13, recovery: 0.24, knockback: 1.3 },
+      kick: { damage: 14, range: 1.95, height: 0.62, startup: 0.14, active: 0.16, recovery: 0.4, knockback: 2.1 },
+      special: { damage: 27, range: 2.4, height: 1.3, startup: 0.45, active: 0.22, recovery: 1.6, knockback: 4.4 }
+    },
+    spritePath: '/assets/sprites/christian', costumes: ['classico']
+  },
+  // Slim, quick and technical: short recoveries up close, plus a bald head with its own repertoire.
+  enzo: {
+    id: 'enzo', name: 'Enzo', subtitle: 'Enzo Bucca · Il Muratore', available: true,
+    bio: 'Muratore svelto e preciso · Trapano e martello pneumatico; tenendo giù, la pelata diventa un’arma',
+    quote: '«Si lavora!»',
+    moves: ['Trapano a Mano', 'Perforazione', 'Martello Pneumatico', 'Cantiere Totale'],
+    signature: ['drill_jab', 'drill_bore', 'jackhammer'],
+    superName: 'Cantiere Totale',
+    down: { signature: ['bald_ray', 'headbutt', 'bowling'], moves: ['Raggio della Pelata', 'Testata a Lucido', 'Palla da Bowling'], super: 'polish', superName: 'Lucidatura Industriale' },
+    stats: { power: 7, speed: 9, range: 7 },
+    attacks: {
+      punch: { damage: 9, range: 1.52, height: 0.82, startup: 0.065, active: 0.11, recovery: 0.2, knockback: 1.0 },
+      kick: { damage: 12, range: 1.9, height: 0.62, startup: 0.11, active: 0.15, recovery: 0.32, knockback: 1.6 },
+      special: { damage: 27, range: 2.5, height: 1.25, startup: 0.36, active: 0.22, recovery: 1.55, knockback: 4.6 }
+    },
+    spritePath: '/assets/sprites/enzo', costumes: ['classico']
+  }
 };
 
 export function getFighter(id: CharacterId): FighterDefinition {
   const item = ROSTER[id];
   if (!item) throw new Error('Unknown fighter: ' + id);
   return item;
+}
+
+/** Still image used by the selection cards and the versus screen. */
+export function getPortraitPath(id: CharacterId): string {
+  return `/assets/sprites/${id}/${id === 'giovanni' ? 'idle-portrait' : 'idle'}.webp`;
+}
+
+/** Head crop used by the in-fight HUD. */
+export function getHeadPath(id: CharacterId): string {
+  return `/assets/sprites/${id}/portrait-head.webp`;
 }

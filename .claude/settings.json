@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledPlugins": {
+    "ai-video-editor@synced": false,
+    "animation-studio@synced": false,
+    "anry@synced": false,
+    "bio-research@synced": false,
+    "canva@synced": false,
+    "claude-code-setup@synced": false,
+    "creative-claw@synced": false,
+    "data@synced": false,
+    "design-skills@synced": false,
+    "design@synced": false,
+    "engineering@synced": false,
+    "equity-research@synced": false,
+    "ffmpeg-llm@synced": false,
+    "finance@synced": false,
+    "ga4-skills-by-automations-app@synced": false,
+    "humanize-writing@synced": false,
+    "humanizer@synced": false,
+    "kling-ai@synced": false,
+    "legal@synced": false,
+    "marketing@synced": false,
+    "mattpocock-skills@synced": false,
+    "meshy-3d-agent@synced": false,
+    "product-management@synced": false,
+    "productivity@synced": false,
+    "research-desk@synced": false,
+    "sales@synced": false,
+    "skill-creator@synced": false,
+    "small-business@synced": false,
+    "social-media-skills@synced": false,
+    "transcribe-so@synced": false,
+    "ui-design-review@synced": false,
+    "unity@synced": false,
+    "unreal-engine-skills-for-claude-code@synced": false,
+    "vercel@synced": false,
+    "video-creation-skills@synced": false,
+    "videodb@synced": false,
+    "watch-video@synced": false,
+    "website-design@synced": false,
+    "youtube-transcriber@synced": false,
+    "zizi-skills@synced": false
+  },
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Edit(./src/**)",
+      "Edit(./server/**)",
+      "Edit(./e2e/**)",
+      "Edit(./docs/**)",
+      "Edit(./index.html)",
+      "Bash(npm test)",
+      "Bash(npm test -- *)",
+      "Bash(npm run build)",
+      "Bash(npm run dev)",
+      "Bash(npm run preview)",
+      "Bash(npm run preview -- *)",
+      "Bash(npm run test:e2e)",
+      "Bash(npm run test:e2e -- *)",
+      "Bash(npm ls *)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx tsc --noEmit -p tsconfig.server.json)",
+      "Bash(npx vitest run)",
+      "Bash(npx vitest run *)",
+      "Bash(npx playwright test)",
+      "Bash(npx playwright test *)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git blame *)",
+      "Bash(git ls-files *)",
+      "Bash(git ls-remote *)",
+      "Bash(git rev-parse *)",
+      "Bash(git branch --show-current)",
+      "Bash(git branch -a)",
+      "Bash(git branch -vv)",
+      "Bash(git branch --list *)",
+      "Bash(git fetch)",
+      "Bash(git fetch origin)",
+      "Bash(git fetch origin main)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr checks *)",
+      "Bash(claude plugin validate .claude)"
+    ],
+    "ask": [
+      "Bash(rm *)",
+      "Bash(rmdir *)",
+      "Edit(./package.json)",
+      "Bash(git config --global *)",
+      "Bash(npm config set *)"
+    ],
+    "deny": [
+      "Read(./dist/**)",
+      "Read(./package-lock.json)",
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "mcp__Booking_com",
+      "mcp__Canva",
+      "mcp__Google_Cloud_BigQuery",
+      "mcp__Netlify",
+      "mcp__Render",
+      "mcp__Spotify",
+      "mcp__Vercel",
+      "mcp__VideoDB",
+      "mcp__vidIQ"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.mjs\"", "timeout": 15 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-files.mjs\"", "timeout": 15, "onFailure": "block" }
+        ]
+      },
+      {
+        "matcher": "Bash|Monitor",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\"", "timeout": 90, "onFailure": "block" }
+        ]
+      },
+      {
+        "matcher": "mcp__(plugin_[^_]+_)?([Cc]loudflare[A-Za-z-]*|Vercel|Netlify|Render)__.*|mcp__.*(create_deployment|trigger_deploy|deploy-services-updater|import-claude-.*-from-url|request_promote|request_rollback|rolling_release|assign_alias|merge_pull_request|approve_blueprint|update_environment_variables|create_project_env|edit_project_env|create_or_update_file|push_files|delete_file|enable_pr_auto_merge|actions_run_trigger).*",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-mcp.mjs\"", "timeout": 15, "onFailure": "block" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-assets.mjs\"", "timeout": 15 }
+        ]
+      }
+    ]
+  }
+}

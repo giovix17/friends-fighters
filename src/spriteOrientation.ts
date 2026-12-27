@@ -15,3 +15,12 @@ export function getCharacterFacingScale(id: CharacterId, facing: number): 1 | -1
   void id; // Artwork-specific counter-flips are already applied on the sprite child in characterLoader.
   return getRootFacingScale(facing);
 }
+
+/**
+ * THREE.Sprite takes its size from the length of the model matrix columns, so a negative
+ * scale never mirrors it: mirroring happens on the texture UVs. All shipped artwork,
+ * Albi-Sani included, is drawn facing right; the counter-flip above has no visible effect.
+ */
+export function isMirrored(facing: number): boolean {
+  return getRootFacingScale(facing) < 0;
+}

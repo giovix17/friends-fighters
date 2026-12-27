@@ -1,0 +1,92 @@
+{
+  "character": "christian",
+  "source": "user-provided reference sheet, 1774x887",
+  "format": "WebP lossless",
+  "canvas": [
+    572,
+    305
+  ],
+  "idleFigureHeight": 300,
+  "facing": "right",
+  "anchor": "bottom-center",
+  "poses": {
+    "idle": {
+      "file": "idle.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "walk": {
+      "file": "walk.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "run": {
+      "file": "run.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "punch": {
+      "file": "punch.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "kick": {
+      "file": "kick.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "pizza": {
+      "file": "pizza.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "spaghetti": {
+      "file": "spaghetti.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "special": {
+      "file": "special.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "hit": {
+      "file": "hit.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "knockdown": {
+      "file": "knockdown.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "getup": {
+      "file": "getup.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true
+    },
+    "victory": {
+      "file": "victory.webp",
+      "width": 572,
+      "height": 305,
+      "alpha": true,
+      "sameDrawingAs": "idle.webp"
+    }
+  },
+  "notLoaded": {
+    "getup": "the game has no get-up state",
+    "eat-cutin": "the sheet draws this pose without legs: shown as a cut-in",
+    "victory-cutin": "legs hidden by the sheet label: shown as a cut-in; the arena uses idle"
+  }
+}

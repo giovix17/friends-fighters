@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { CharacterId } from './roster';
 import { getArtworkFacingMultiplier } from './spriteOrientation';
 export type { CharacterId } from './roster';
-export type SpritePose = 'idle' | 'walk' | 'run' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
+type BasePose = 'idle' | 'walk' | 'run' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
+export type SpritePose = BasePose | 'pizza' | 'spaghetti' | 'drill';
 
 export interface LoadedCharacter {
   id: CharacterId;
@@ -10,13 +11,40 @@ export interface LoadedCharacter {
   sprite: THREE.Sprite;
   setPose(pose: SpritePose): void;
   setCostume(name: string): boolean;
+  setTint(color: string): void;
+  setPivot(height: number): void;
+  setPresentation(state: Presentation): void;
   dispose(): void;
+}
+/** Per-frame look of the sprite: offset and squash, mirroring, tilt around the feet and impact flash. */
+export interface Presentation { x: number; y: number; scaleX: number; scaleY: number; mirrored: boolean; rotation: number; flash: number; blocked: boolean; }
+
+/** `node` must be an ancestor of the sprite: a negative parent scale on x mirrors the offset, not the image. */
+export function applyPresentation(node: THREE.Object3D, material: THREE.SpriteMaterial, costumeTint: THREE.Color, state: Presentation): void {
+  node.position.set(state.x, state.y, 0);
+  node.scale.set(state.scaleX, state.scaleY, 1);
+  const map = material.map;
+  if (map) { map.repeat.x = state.mirrored ? -1 : 1; map.offset.x = state.mirrored ? 1 : 0; }
+  material.rotation = state.rotation;
+  material.color.copy(costumeTint);
+  // Values above 1 brighten the sprite; a block flashes blue instead of white.
+  if (state.flash > 0) {
+    material.color.r *= 1 + state.flash * (state.blocked ? 0 : 2.2);
+    material.color.g *= 1 + state.flash * (state.blocked ? 0.8 : 1.6);
+    material.color.b *= 1 + state.flash * (state.blocked ? 2.6 : 1.2);
+  }
 }
 
 export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'run', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
+// Poses that only some fighters have drawn.
+const EXTRA_POSES: Partial<Record<CharacterId, SpritePose[]>> = { christian: ['pizza', 'spaghetti'], enzo: ['drill'] };
+export const getCharacterPoses = (id: CharacterId): SpritePose[] => [...SPRITE_POSES, ...(EXTRA_POSES[id] ?? [])];
 const COSTUMES: Partial<Record<CharacterId, string[]>> = {
+  christian: ['classico'],
+  enzo: ['classico'],
   giovanni: ['chef', 'classico', 'casual', 'vacanza'],
   'albi-sani': ['classico'],
+  pasquale: ['classico'],
   'big-antonio': ['classico', 'chef', 'vacanza', 'casual']
 };
 
@@ -117,6 +145,9 @@ function createFallbackTexture(id: CharacterId, pose: SpritePose, costume: strin
 export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, costume: string): string[] {
   return [
     ...(id === 'albi-sani' ? [`/assets/sprites/albi-sani/${pose}.webp`] : []),
+    // The reference sheet has no run pose: the authored walk stands in for it.
+    ...(id === 'big-antonio' || id === 'pasquale' ? [`/assets/sprites/${id}/${pose === 'run' ? 'walk' : pose}.webp`] : []),
+    ...(id === 'christian' || id === 'enzo' ? [`/assets/sprites/${id}/${pose}.webp`] : []),
     `/assets/sprites/${id}/${costume}/${pose}.svg`,
     `/assets/sprites/${id}/${costume}/${pose}.png`,
     `/assets/sprites/${id}/${pose}.svg`,
@@ -124,8 +155,9 @@ export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, cost
   ];
 }
 
-const GIOVANNI_ATLAS_INDEX: Record<SpritePose, number> = {
-  idle: 0, walk: 1, run: 1, punch: 2, kick: 3, special: 4, hit: 5, knockdown: 6, victory: 7
+/** Which atlas cell shows each pose. There is no lying-down drawing: the knockout tips over the hit cell. */
+export const GIOVANNI_ATLAS_INDEX: Record<BasePose, number> = {
+  idle: 0, walk: 3, run: 3, punch: 2, kick: 5, special: 4, hit: 7, knockdown: 7, victory: 1
 };
 let giovanniAtlasPromise: Promise<ImageBitmap | null> | null = null;
 
@@ -143,10 +175,10 @@ async function loadGiovanniAtlas(): Promise<ImageBitmap | null> {
 }
 
 async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: string): Promise<THREE.Texture> {
-  if (id === 'giovanni' && pose !== 'run') {
+  if (id === 'giovanni') {
     const atlasBitmap = await loadGiovanniAtlas();
     if (atlasBitmap) {
-      const index = GIOVANNI_ATLAS_INDEX[pose];
+      const index = GIOVANNI_ATLAS_INDEX[pose as BasePose];
       const cellWidth = atlasBitmap.width / 4;
       const cellHeight = atlasBitmap.height / 2;
       const canvas = document.createElement('canvas');
@@ -174,7 +206,8 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
       // Flip in the UV matrix, not in createImageBitmap: browser ImageBitmap orientation options
       // vary across engines, while a negative repeat is deterministic in WebGL for ImageBitmap sources.
       texture.flipY = false;
-      if (id === 'albi-sani') {
+      // ImageBitmap WebP rows arrive top-down; SVG and PNG keep their original handling.
+      if (path.endsWith('.webp')) {
         texture.wrapT = THREE.RepeatWrapping;
         texture.repeat.y = -1;
         texture.offset.y = 1;
@@ -188,7 +221,7 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
       return texture;
     } catch { /* use the deterministic canvas fallback below */ }
   }
-  if (id === 'albi-sani') throw new Error(`Asset sprite Albi-Sani mancante o non valido: ${getSpriteAssetCandidates(id, pose, costume)[0]}`);
+  if (id === 'albi-sani') throw new Error(`Asset sprite Albisani mancante o non valido: ${getSpriteAssetCandidates(id, pose, costume)[0]}`);
   return createFallbackTexture(id, pose, costume);
 }
 
@@ -196,23 +229,28 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   const defaultCostume = id === 'giovanni' ? 'chef' : 'classico';
   let costume = defaultCostume;
   const textures = new Map<SpritePose, THREE.Texture>();
-  await Promise.all(SPRITE_POSES.map(async (pose) => textures.set(pose, await loadPoseTexture(id, pose, costume))));
+  await Promise.all(getCharacterPoses(id).map(async (pose) => textures.set(pose, await loadPoseTexture(id, pose, costume))));
   const root = new THREE.Group();
   root.name = `sprite_fighter_${id}`;
   const material = new THREE.SpriteMaterial({ map: textures.get('idle')!, transparent: true, premultipliedAlpha: false, depthWrite: false, alphaTest: 0.04 });
   const sprite = new THREE.Sprite(material);
   sprite.name = `hd_sprite_${id}`;
   sprite.center.set(0.5, 0);
-  const height = id === 'giovanni' ? 3.05 : 3.15;
+  // Big Antonio's canvas is 546x397 around a 350px idle figure, which stands 2.8 units tall.
+  // Pasquale (1.68 m): eye line about a tenth below Big Antonio's; the chef hat rises above it.
+  // Christian (1.70 m): the idle figure is 300 of the canvas's 305 pixels and stands 2.7 units.
+  // Enzo (1.70 m, slim): 342 of 352 pixels stand 2.7 units.
+  const height = id === 'enzo' ? 2.7 * 352 / 342 : id === 'christian' ? 2.7 * 305 / 300 : id === 'big-antonio' ? 2.8 * 397 / 350 : id === 'pasquale' ? 3.12 : id === 'giovanni' ? 3.05 : 3.15;
   // Albi-Sani assets use square 512×512 transparent canvases; the artwork is
   // vertically framed inside them, so retain the same billboard aspect as peers.
-  const widthRatio = id === 'albi-sani' ? 0.78 : id === 'giovanni' ? 0.75 : 0.78;
+  const widthRatio = id === 'enzo' ? 538 / 352 : id === 'christian' ? 572 / 305 : id === 'big-antonio' ? 546 / 397 : id === 'pasquale' ? 514 / 374 : id === 'giovanni' ? 0.75 : 0.78;
   // Albi-Sani's authored WebP artwork faces the opposite local direction to the procedural fighters.
   // Counter-flip the artwork locally; the parent root still follows the shared combat facing value.
   sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1);
   sprite.position.y = 0;
   root.add(sprite);
   let currentPose: SpritePose = 'idle';
+  const costumeTint = new THREE.Color('#ffffff');
 
   return {
     id, root, sprite,
@@ -228,10 +266,15 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
       costume = normalized;
       // Preserve custom PNG art when available; the material tint differentiates selectable fallback costumes.
       const tint = normalized === 'vacanza' ? '#fff0c8' : normalized === 'casual' ? '#d5e0ff' : '#ffffff';
-      material.color.set(tint);
+      costumeTint.set(tint);
+      material.color.copy(costumeTint);
       if (normalized !== 'chef' && normalized !== 'classico') console.info(`[Friends Fighters] Costume ${id}/${normalized}: tint applicato, texture dedicata non disponibile.`);
       return true;
     },
+    // Rolling turns the drawing around its middle instead of its feet.
+    setPivot(height_) { sprite.center.y = height_; sprite.position.y = height_ * height; },
+    setTint(color) { costumeTint.set(color); material.color.copy(costumeTint); },
+    setPresentation(state) { applyPresentation(root, material, costumeTint, state); },
     dispose() {
       for (const texture of textures.values()) texture.dispose();
       if (id === 'giovanni' && giovanniAtlasPromise) {

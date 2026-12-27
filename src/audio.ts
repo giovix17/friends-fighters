@@ -1,3 +1,5 @@
+import { COMBAT_AUDIO_ENABLED } from './audioConfig';
+
 export type VoiceEvent = 'intro' | 'hit' | 'guard' | 'super' | 'ko';
 
 const STORAGE_KEY = 'friends-fighters:muted';
@@ -22,7 +24,7 @@ export interface GameAudio {
   dispose(): void;
 }
 
-export function createGameAudio(basePath = '/assets/audio/giovanni'): GameAudio {
+export function createGameAudio(basePath = '/assets/audio/giovanni', combatAudio: boolean = COMBAT_AUDIO_ENABLED): GameAudio {
   let muted = readMuted();
   let unlocked = false;
   let nsfwAllowed = false;
@@ -90,6 +92,7 @@ export function createGameAudio(basePath = '/assets/audio/giovanni'): GameAudio 
   }
 
   function play(event: VoiceEvent, fighterId: string): void {
+    if (!combatAudio) return; // every voice line belongs to a fight
     if (!manifestReady) { void manifestReadyPromise.then(() => play(event, fighterId)); return; }
     if (muted || !unlocked || (nsfwEvents.has(event) && !nsfwAllowed)) return;
     if (!AVAILABLE_VOICE_EVENTS.includes(event)) {
