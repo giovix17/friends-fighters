@@ -112,6 +112,7 @@ export function createSynth(isMuted: () => boolean) {
   return {
     /** Browsers only allow sound after a gesture. */
     unlock() { const c = ready(); if (c && c.state === 'suspended') void c.resume(); },
+    suspend() { void context?.suspend(); },
     music(id: string) {
       const wanted = TRACKS[id] ?? TRACKS.menu;
       if (wanted !== track) { track = wanted; step = 0; }

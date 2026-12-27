@@ -526,6 +526,7 @@ function startFinale(winner: 0 | 1 | null, reason: 'ko' | 'time') {
   ended = true;
   finale = { left: reason === 'ko' ? 1.4 : 0.8, winner };
   fxLayer.replaceChildren();
+  hazardSprite.visible = false;
   synth.sfx(reason === 'ko' ? 'ko' : 'bell');
   if (reason === 'ko') {
     cameraShake = 0.5;
@@ -677,7 +678,9 @@ restart.addEventListener('click', resetMatch);
 nextRoundButton.addEventListener('click', () => { if (ended) nextRound(); });
 pauseButton.addEventListener('click', togglePause);
 soundButton.addEventListener('click', toggleSound);
-function setDifficulty(level: 'easy' | 'normal' | 'hard') {
+let preferredDifficulty: 'easy' | 'normal' | 'hard' = 'normal';
+function setDifficulty(level: 'easy' | 'normal' | 'hard', remember = true) {
+  if (remember) preferredDifficulty = level;
   cpuDifficulty = level;
   difficultyButton.textContent = level === 'easy' ? 'CPU · FACILE' : level === 'hard' ? 'CPU · DIFFICILE' : 'CPU · NORMALE';
   difficultyButton.setAttribute('aria-label', `Difficoltà CPU: ${level}`);
@@ -742,7 +745,7 @@ let shared: { player: CharacterId; cpu: CharacterId; stage: StageId } | null = (
 function startLadderStep() {
   chosenCpu = ladder!.rivals[ladder!.index];
   chosenStage = LADDER_STAGES[ladder!.index % LADDER_STAGES.length];
-  setDifficulty(LADDER_LEVELS[ladder!.index]);
+  setDifficulty(LADDER_LEVELS[ladder!.index], false);
   flow = { screen: 'vs-screen', player: chosenPlayer, cpu: chosenCpu, stage: chosenStage };
   renderFlow();
 }
@@ -751,7 +754,7 @@ async function shareChallenge(button: HTMLButtonElement) {
   try {
     if (navigator.share) await navigator.share({ title: 'Friends Fighters', text: 'Ti sfido a Friends Fighters!', url });
     else { await navigator.clipboard.writeText(url); button.textContent = 'LINK COPIATO ✓'; }
-  } catch { button.textContent = url; }
+  } catch (error) { if ((error as Error).name !== 'AbortError') button.textContent = url; }
 }
 function ladderSummary(won: boolean): string {
   if (!ladder) return '';
@@ -768,11 +771,11 @@ function renderFlow(){
  const p=document.createElement('div');p.className='arcade-panel';
  const back='<button class="arcade-back" data-action="back">← INDIETRO</button>';
  if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions">'+(shared?'<button class="arcade-primary" data-action="challenge">ACCETTA LA SFIDA · '+ROSTER[shared.player].name.toUpperCase()+' VS '+ROSTER[shared.cpu].name.toUpperCase()+'</button>':'')+'<label class="nsfw-audio-control"><input id="music-toggle" type="checkbox" '+(synth.isMusicOn()?'checked':'')+'> Musica</label><label class="nsfw-audio-control"><input id="hazard-toggle" type="checkbox" '+(hazardsOn?'checked':'')+'> Eventi d’arena (ciabatte volanti e simili)</label><label class="nsfw-audio-control"><input id="nsfw-audio" type="checkbox" '+(gameAudio.isNsfwAllowed()?'checked':'')+'> Consenti audio contrassegnato NSFW</label><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 O 2 GIOCATORI · AL MEGLIO DI TRE</p>';
- else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>CONTRO LA CPU</small></button><button class="arcade-secondary wide" data-action="mode-ladder">TORNEO <small>TRE RIVALI DI FILA</small></button><button class="arcade-secondary wide" data-action="mode-versus">2 GIOCATORI <small>STESSA TASTIERA</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">FACILE / NORMALE / DIFFICILE</button></p>';
+ else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>CONTRO LA CPU</small></button><button class="arcade-secondary wide" data-action="mode-ladder">TORNEO <small>TRE RIVALI DI FILA</small></button><button class="arcade-secondary wide" data-action="mode-versus">2 GIOCATORI <small>STESSA TASTIERA</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">'+({easy:'FACILE',normal:'NORMALE',hard:'DIFFICILE'} as const)[preferredDifficulty]+' ⟳</button></p>';
  else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"'+(gameMode==='ladder'?' hidden':'')+'><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">'+(gameMode==='versus'?'GIOCATORE 1':'PLAYER')+'</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">'+(gameMode==='versus'?'GIOCATORE 2':'CPU')+'</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?getPortraitPath(f.id):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
  else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.subtitle,!s.available,chosenStage===s.id,s.preview)).join('')+'</div>';
  else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+'<img src="'+getPortraitPath(a.id)+'" alt="'+a.name+'">'+'<b>'+a.name.toUpperCase()+'</b><small>'+(gameMode==='versus'?'GIOCATORE 1':'PLAYER')+'</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+'<img src="'+getPortraitPath(b.id)+'" alt="'+b.name+'">'+'<b>'+b.name.toUpperCase()+'</b><small>'+(gameMode==='versus'?'GIOCATORE 2':'CPU')+'</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
- else if(flow.screen==='result'){const outcome=lastMatchOutcome;const title=outcome?.winner==='player'?'VITTORIA!':outcome?.winner==='cpu'?'SCONFITTA':outcome?'PAREGGIO':'MATCH TERMINATO';const subtitle=outcome?(outcome.winner==='draw'?`${outcome.playerName} ${outcome.playerRounds} — ${outcome.cpuRounds} ${outcome.cpuName}`:`${outcome.winner==='player'?outcome.playerName:outcome.cpuName} VINCE (${outcome.playerRounds} — ${outcome.cpuRounds})`):'RIVINCITA?';p.innerHTML=`<p class="arcade-eyebrow">${title}</p><h2>${subtitle}</h2>${ladderSummary(outcome?.winner==='player')}${ladder&&outcome?.winner==='player'&&ladder.index<ladder.rivals.length-1?'<button class="arcade-primary wide" data-action="ladder-next">PROSSIMO AVVERSARIO →</button>':'<button class="arcade-primary wide" data-action="rematch">REMATCH</button>'}<button class="arcade-secondary wide" data-action="share">SFIDA UN AMICO</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>`;}
+ else if(flow.screen==='result'){const outcome=lastMatchOutcome;const title=gameMode==='versus'&&outcome&&outcome.winner!=='draw'?(outcome.winner==='player'?'VINCE IL GIOCATORE 1!':'VINCE IL GIOCATORE 2!'):outcome?.winner==='player'?'VITTORIA!':outcome?.winner==='cpu'?'SCONFITTA':outcome?'PAREGGIO':'MATCH TERMINATO';const subtitle=outcome?(outcome.winner==='draw'?`${outcome.playerName} ${outcome.playerRounds} — ${outcome.cpuRounds} ${outcome.cpuName}`:`${outcome.winner==='player'?outcome.playerName:outcome.cpuName} VINCE (${outcome.playerRounds} — ${outcome.cpuRounds})`):'RIVINCITA?';p.innerHTML=`<p class="arcade-eyebrow">${title}</p><h2>${subtitle}</h2>${ladderSummary(outcome?.winner==='player')}${ladder&&outcome?.winner==='player'&&ladder.index<ladder.rivals.length-1?'<button class="arcade-primary wide" data-action="ladder-next">PROSSIMO AVVERSARIO →</button>':'<button class="arcade-primary wide" data-action="rematch">REMATCH</button>'}<button class="arcade-secondary wide" data-action="share">SFIDA UN AMICO</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>`;}
  else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note"><b>1 giocatore</b><br>Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L · Mosse U / I / O · Sfottò T<br><br><b>2 giocatori</b><br>P1: A/D W S · F G H · mosse R T Y · sfottò V<br>P2: frecce · K L Ò · mosse I O P · sfottò punto (o tastierino)<br><br>Colpisci chi sta caricando per il contropiede. La guardia si può rompere.</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
  arcadeRoot.appendChild(p);
  p.querySelector<HTMLInputElement>('#music-toggle')?.addEventListener('change',event=>synth.setMusicOn((event.currentTarget as HTMLInputElement).checked));
@@ -784,12 +787,12 @@ function renderFlow(){
  if(flow.screen==='vs-screen'){p.addEventListener('click',(event)=>{if((event.target as HTMLElement).closest('button'))return;void beginFight();});countVs();}
 }
 async function action(a:string){
- if(a==='play')sendFlow({type:'PLAY'});else if(a==='mode'||a==='mode-ladder'||a==='mode-versus'){gameMode=a==='mode-ladder'?'ladder':a==='mode-versus'?'versus':'cpu';ladder=null;selectedSlot='player';sendFlow({type:'SELECT_MODE',mode:gameMode});}
- else if(a==='challenge'&&shared){gameMode='cpu';ladder=null;chosenPlayer=shared.player;chosenCpu=shared.cpu;chosenStage=shared.stage;shared=null;flow={screen:'vs-screen',player:chosenPlayer,cpu:chosenCpu,stage:chosenStage};renderFlow();}
+ if(a==='play')sendFlow({type:'PLAY'});else if(a==='mode'||a==='mode-ladder'||a==='mode-versus'){gameMode=a==='mode-ladder'?'ladder':a==='mode-versus'?'versus':'cpu';ladder=null;setDifficulty(preferredDifficulty,false);selectedSlot='player';sendFlow({type:'SELECT_MODE',mode:gameMode});}
+ else if(a==='challenge'&&shared){gameMode='cpu';ladder=null;setDifficulty(preferredDifficulty,false);chosenPlayer=shared.player;chosenCpu=shared.cpu;chosenStage=shared.stage;shared=null;flow={screen:'vs-screen',player:chosenPlayer,cpu:chosenCpu,stage:chosenStage};renderFlow();}
  else if(a==='ladder-next'&&ladder){ladder.index++;startLadderStep();}else if(a==='back')sendFlow({type:'BACK'});
  else if(a==='controls')sendFlow({type:'CONTROLS'});else if(a==='fighters-next'){if(gameMode==='ladder'){ladder={rivals:(Object.keys(ROSTER) as CharacterId[]).filter(id=>id!==chosenPlayer&&ROSTER[id].available),index:0,startedAt:performance.now()};startLadderStep();}else sendFlow({type:'SELECT_FIGHTERS',player:chosenPlayer,cpu:chosenCpu});}
  else if(a==='skip')await beginFight();else if(a==='menu'){clearTimeout(vsTimer);fightActive=false;flow=initialUiFlow;renderFlow();}
- else if(a==='rematch')sendFlow({type:'REMATCH'});else if(a==='difficulty'){setDifficulty(cpuDifficulty==='easy'?'normal':cpuDifficulty==='normal'?'hard':'easy');renderFlow();}
+ else if(a==='rematch')sendFlow({type:'REMATCH'});else if(a==='difficulty'){setDifficulty(preferredDifficulty==='easy'?'normal':preferredDifficulty==='normal'?'hard':'easy');renderFlow();}
 }
 function countVs(){clearTimeout(vsTimer);vsDeadline=performance.now()+2000;const tick=()=>{const left=Math.max(0,(vsDeadline-performance.now())/1000);const n=document.querySelector<HTMLElement>('#vs-count');if(n)n.textContent=left.toFixed(1);if(left<=0)void beginFight();else vsTimer=window.setTimeout(tick,50);};tick();}
 let starting=false;
@@ -810,6 +813,7 @@ renderer.domElement.addEventListener('webglcontextlost', (event) => { event.prev
 renderer.domElement.addEventListener('webglcontextrestored', () => { lastFrameTime = performance.now() / 1000; announce('GRAFICA RIPRISTINATA', 'Puoi riprendere il combattimento', 1.4); });
 document.addEventListener('visibilitychange', () => {
   clearInput();
+  if (document.hidden) synth.suspend(); else synth.unlock();
   if (document.hidden && !paused && !ended) togglePause();
 });
 
@@ -821,7 +825,7 @@ window.addEventListener('keydown', (event) => {
   if (!fightActive) return;
   const solo = gameMode !== 'versus';
   if (code === 'Escape' || (solo && code === 'KeyP')) { togglePause(); return; }
-  if (ended && (code === 'Enter' || code === 'KeyR')) { event.preventDefault(); if (!finale && !matchFinished) nextRound(); return; }
+  if (ended && (code === 'Enter' || (solo && code === 'KeyR'))) { event.preventDefault(); if (!finale && !matchFinished) nextRound(); return; }
   if (solo && code === 'KeyR') { resetMatch(); return; }
   if (gameMode === 'cpu' && /^Digit[123]$/.test(code)) { setDifficulty((['easy', 'normal', 'hard'] as const)[Number(code.at(-1)) - 1]); return; }
   if (ended || paused) return;
@@ -1041,6 +1045,7 @@ function cleanupGame() {
   physicsWorld.free();
   renderer.dispose();
 }
-window.addEventListener('pagehide', cleanupGame, { once: true });
+// A page kept in the back/forward cache must come back alive.
+window.addEventListener('pagehide', (event) => { if (!event.persisted) cleanupGame(); });
 resize();
 animate();

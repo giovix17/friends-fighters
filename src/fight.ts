@@ -38,6 +38,8 @@ export interface Fight {
   time: number;
   remaining: number;
   over: { winner: 0 | 1 | null; reason: 'ko' | 'time' } | null;
+  /** Who goes first when two blows land on the same frame. */
+  first: 0 | 1;
 }
 
 export type FightEvent =
@@ -58,7 +60,7 @@ const side = (state: FighterState, setup: SideSetup): Side => ({
 });
 
 export function createFight(a: FighterState, b: FighterState, setups: readonly [SideSetup, SideSetup], seconds = 60): Fight {
-  return { sides: [side(a, setups[0]), side(b, setups[1])], time: 0, remaining: seconds, over: null };
+  return { sides: [side(a, setups[0]), side(b, setups[1])], time: 0, remaining: seconds, over: null, first: 0 };
 }
 
 export function kindOf(setup: SideSetup, action: Action): AttackKind | null {
@@ -106,7 +108,7 @@ function resolve(fight: Fight, index: 0 | 1, events: FightEvent[]): void {
   s.pendingSuper = false;
   s.windup = 0;
   const { attacks } = s.setup;
-  const counter = other.pending !== null;
+  const counter = other.pending !== null && other.windup > 0;
   const combo = canHit(s.state, other.state, kind, attacks) ? registerComboInput(s.combo, kind, fight.time) : 1;
   const health = other.state.health;
   const guard = other.state.guardMeter;
@@ -178,12 +180,11 @@ export function stepFight(fight: Fight, inputs: readonly [FightInput, FightInput
   }
   // A fresh windup starts counting on the next frame.
   const started = new Set(events.filter((e) => e.type === 'windup').map((e) => (e as { side: number }).side));
-  for (const i of indices) {
-    const s = fight.sides[i];
-    if (!s.pending || started.has(i)) continue;
-    s.windup -= delta;
-    if (s.windup <= 0 && fight.sides[i ? 0 : 1].state.health > 0) resolve(fight, i, events);
-  }
+  for (const i of indices) if (fight.sides[i].pending && !started.has(i)) fight.sides[i].windup -= delta;
+  const due = (i: 0 | 1) => fight.sides[i].pending !== null && !started.has(i) && fight.sides[i].windup <= 0;
+  const order: readonly (0 | 1)[] = fight.first ? [1, 0] : [0, 1];
+  if (due(0) && due(1)) fight.first = fight.first ? 0 : 1;
+  for (const i of order) if (due(i) && fight.sides[i ? 0 : 1].state.health > 0) resolve(fight, i, events);
 
   const koed = a.state.health <= 0 || b.state.health <= 0;
   if (koed || fight.remaining <= 0) {

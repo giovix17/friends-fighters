@@ -50,6 +50,17 @@ describe('fight simulation', () => {
     expect(hit).toMatchObject({ counter: true, side: 0 });
     expect(fight.sides[1].pending).toBeNull();
   });
+  it('gives simultaneous blows to each side in turn, without a counter bonus', () => {
+    const fight = make('giovanni', 'pasquale');
+    const winners = [0, 1].map(() => {
+      fight.sides.forEach((s) => { s.state.cooldown = 0; s.state.stun = 0; s.state.invulnerable = 0; s.state.knockback = 0; });
+      fight.sides[0].state.x = -0.7; fight.sides[1].state.x = 0.7;
+      const hit = run(fight, 0.3, press('punch'), press('punch')).find((e) => e.type === 'hit');
+      expect(hit).toMatchObject({ counter: false });
+      return (hit as { side: number }).side;
+    });
+    expect(winners).toEqual([0, 1]);
+  });
   it('breaks a guard that runs out of meter', () => {
     const fight = make('giovanni', 'big-antonio');
     fight.sides[1].state.guardMeter = 10;
