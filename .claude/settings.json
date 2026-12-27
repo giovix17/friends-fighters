@@ -135,7 +135,7 @@
         ]
       },
       {
-        "matcher": "mcp__(Cloudflare|Vercel|Netlify|Render)__.*|mcp__.*(create_deployment|trigger_deploy|deploy-services-updater|import-claude-.*-from-url|request_promote|request_rollback|rolling_release|assign_alias|merge_pull_request|approve_blueprint|update_environment_variables|create_project_env|edit_project_env|create_or_update_file|push_files|delete_file).*",
+        "matcher": "mcp__(plugin_[^_]+_)?([Cc]loudflare[A-Za-z-]*|Vercel|Netlify|Render)__.*|mcp__.*(create_deployment|trigger_deploy|deploy-services-updater|import-claude-.*-from-url|request_promote|request_rollback|rolling_release|assign_alias|merge_pull_request|approve_blueprint|update_environment_variables|create_project_env|edit_project_env|create_or_update_file|push_files|delete_file).*",
         "hooks": [
           { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-mcp.mjs\"", "timeout": 15, "onFailure": "block" }
         ]

@@ -45,7 +45,25 @@ describe('shell guard', () => {
     'npm test', 'echo "git push origin main"', 'curl https://api.github.com/repos/o/r',
   ])('lets %s through', (command) => expect(bash(command)).toBe('pass'));
 
-  it('keeps the reviewer read only', () => expect(bash('git commit -m x', 'senior-code-reviewer')).toBe('deny'));
+  // Bypasses found by the independent review.
+  it.each([
+    'gh api repos/o/r/git/refs -fref=refs/heads/main -fsha=abc',
+    'gh api repos/o/r -X DELETE',
+    "gh api -X DELETE -H 'Accept: x' repos/o/r",
+    "gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:\"X\"}){clientMutationId}}'",
+  ])('denies the variant %s', (command) => expect(bash(command)).toBe('deny'));
+  it.each([
+    'curl -sX DELETE https://api.cloudflare.com/client/v4/zones/Z/dns_records/R',
+    "curl --json '{\"a\":1}' https://api.vercel.com/v9/projects",
+    "curl -d'{\"a\":1}' https://api.github.com/repos/o/r/issues",
+    'gh api repos/o/r/issues -ftitle=x',
+    "gh api graphql -f query='mutation{addStar(input:{starrableId:\"X\"}){clientMutationId}}'",
+  ])('asks before the variant %s', (command) => expect(bash(command)).toBe('ask'));
+  it.each([
+    'curl -s -f https://api.github.com/repos/o/r', 'curl -D h.txt https://api.github.com/x', "gh api graphql -f query='query{viewer{login}}'",
+  ])('does not mistake %s for a write', (command) => expect(bash(command)).toBe('pass'));
+
+  it('keeps the reviewer read only',() => expect(bash('git commit -m x', 'senior-code-reviewer')).toBe('deny'));
 });
 
 describe('file guard', () => {
@@ -89,7 +107,19 @@ describe('connector guard', () => {
     for (const tool of ['mcp__Vercel__delete_drive', 'mcp__Vercel__get_access_to_vercel_url', 'mcp__Render__create_web_service', 'mcp__Netlify__netlify-project-services-updater'])
       expect(mcp(tool), tool).toBe('ask');
   });
-  it('still denies deploys and variables', () => {
+  it('is not fooled by a GET that is rewritten later, and covers plugin servers', () => {
+    for (const code of [
+      'const o = {method:"GET", path:p}; o.method = "DELETE"; return cloudflare.request(o)',
+      'cloudflare.request({method:"GET", path:p, ["meth"+"od"]:"DELETE"})',
+      'const r = cloudflare.request; await cloudflare.request({method:"GET",path:a}); return r({["meth"+"od"]:"DELETE",path:p})',
+      'cloudflare.request({method:"GET", ...extra})',
+    ]) expect(mcp('mcp__Cloudflare__execute', { code }), code).toBe('ask');
+    expect(mcp('mcp__plugin_cloudflare_cloudflare__execute', { code: 'cloudflare.request(o)' })).toBe('ask');
+    const settings = JSON.parse(readFileSync(`${repo}/.claude/settings.json`, 'utf8'));
+    const matcher = new RegExp(`^(${settings.hooks.PreToolUse.find((h: { matcher: string }) => h.matcher.startsWith('mcp__')).matcher})$`);
+    expect(matcher.test('mcp__plugin_cloudflare_cloudflare__execute')).toBe(true);
+  });
+  it('still denies deploys and variables',() => {
     expect(mcp('mcp__Vercel__create_deployment')).toBe('deny');
     expect(mcp('mcp__Render__update_environment_variables')).toBe('deny');
   });
