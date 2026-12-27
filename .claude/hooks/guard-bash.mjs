@@ -46,6 +46,15 @@ if (written.some(isAsset) || has(/\bfind\b[^;&|]*(public\/assets|assets-source|\
 if (written.some(isSecret) || has(/\b(wrangler\s+secret|vercel\s+env\s+(add|rm|remove|update)|gh\s+(secret|variable)\s+(set|delete|remove))\b/))
   decide('deny', 'Segreti e variabili d’ambiente li modifica solo il proprietario.');
 
+// --- Writes through the GitHub API or gh subcommands, which would sidestep the git rules above
+const apiWrites = segments.filter((s) => /(^|\s)gh\s+api\s/.test(s)
+  && (/\s(-X|--method)[\s=]*(POST|PUT|PATCH|DELETE)\b/i.test(s)
+    || (/\s(-f|-F|--field|--raw-field|--input)([\s=]|$)/.test(s) && !/\s(-X|--method)[\s=]*GET\b/i.test(s))));
+if (has(/\bgh\s+repo\s+delete\b/) || apiWrites.some((s) => /\s(-X|--method)[\s=]*DELETE\s+['"]?\/?repos\/[^/\s]+\/[^/\s'"]+['"]?(\s|$)/i.test(s)))
+  decide('deny', 'Cancellazione del repository: non consentita.');
+if (apiWrites.some((s) => /refs\/heads\/main\b|\bbranch=['"]?main\b/.test(s) || (/\/contents\//.test(s) && !/\bbranch=/.test(s))))
+  decide('deny', 'Scrittura su main tramite API: non consentita.');
+
 // --- Commit checks
 if (has(/\bgit\s+commit\b/)) {
   if (has(/\bgit\s+add\b/)) decide('deny', 'Esegui git add e git commit separatamente, così i controlli vedono i file in stage.');
@@ -77,6 +86,12 @@ if (pushes.length)
     ? 'Force push o cancellazione di un branch remoto.'
     : 'Un push crea un’anteprima Vercel e può avviare una build Cloudflare.');
 if (has(/\bgh\s+workflow\s+run\b/)) decide('ask', 'Avvia un workflow, che può pubblicare.');
+if (apiWrites.length) decide('ask', 'Scrive sul repository remoto tramite API.');
+if (has(/\bgh\s+(repo\s+(edit|rename|archive|create|sync)|release\s+(create|delete|edit|upload)|pr\s+(create|close|edit|ready))\b/))
+  decide('ask', 'Modifica il repository remoto.');
+if (segments.some((s) => /(^|\s)(curl|wget)\s/.test(s) && /api\.(github|cloudflare|vercel|netlify|render)\.com/.test(s)
+  && /\s(-X|--request|--method)[\s=]*(POST|PUT|PATCH|DELETE)\b|\s(-d|--data\S*|-F|--form\S*|--post-data\S*|-T|--upload-file)([\s=]|$)/i.test(s)))
+  decide('ask', 'Scrive su un servizio remoto.');
 if (has(/\brm\s+(-\w*\s+)*-\w*[rRf]|\bfind\b[^;&|]*-delete\b/)) decide('ask', 'Cancellazione ricorsiva o forzata.');
 if (written.some(isSensitive)) decide('ask', 'Il comando modifica CI, deploy o le protezioni di Claude Code.');
 const { files: dirty } = preexisting(cwd, data.session_id);

@@ -23,7 +23,7 @@ Per modifiche alla sola documentazione, i passi 6-8 sono `NON ESEGUITO (solo doc
 
 Servono un sì esplicito, uno per volta: **commit**, **push**, **apertura PR**, **merge**, **deploy**.
 
-- **Un push non è neutro**: crea un'anteprima Vercel e può avviare Cloudflare Workers Builds. Dillo quando chiedi il permesso; se le anteprime non sono ammesse, fermati al commit.
+- **Un push non è neutro**: crea un'anteprima Vercel e una con Cloudflare Workers Builds. Dillo quando chiedi il permesso; se le anteprime non sono ammesse, fermati al commit.
 - **Il merge su `main` pubblica** in produzione. `main` non è protetta: nulla lo impedisce lato GitHub.
 
 ## PR (passo 10)
@@ -69,7 +69,8 @@ Oltre ai vincoli di `CLAUDE.md`: niente lavoro fuori scope (un problema trovato 
 
 - `src/*.test.ts`, `src/stages/*.test.ts`: Vitest in ambiente Node (niente DOM).
 - `e2e/game.spec.ts`: Playwright sulla build servita da `vite preview`.
-- `src/main.ts` non ha test unitari: verificalo nel browser.
+- `src/main.ts` non ha test unitari: verificalo nel browser, con `e2e/helpers/play.mjs`.
+- `src/claudeHooks.test.ts`: le protezioni, provate con chiamate simulate.
 
 ## Protezioni automatiche (`.claude/hooks/`)
 
@@ -80,7 +81,8 @@ Oltre ai vincoli di `CLAUDE.md`: niente lavoro fuori scope (un problema trovato 
 | Prima di un comando | Blocca deploy, merge, push verso `main`; chiede conferma per push, git distruttivo e dipendenze |
 | Prima di `git commit` | Blocca artefatti, segreti, conflitti ed errori di tipo |
 | Agenti limitati | `qa-engineer`: ispezione e test; `senior-code-reviewer`: ispezione |
-| Connettori | Blocca deploy, merge e variabili d'ambiente |
+| Connettori | Blocca deploy, merge e variabili d'ambiente; su Cloudflare, Vercel, Netlify e Render lascia leggere e chiede conferma per il resto |
+| API GitHub | `gh api` che scrive chiede conferma; su `main` o sul repository è bloccato |
 | Fine turno | Segnala asset cambiati per altre vie |
 
 **Sessioni cloud**:

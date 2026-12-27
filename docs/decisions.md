@@ -1,0 +1,22 @@
+# Decisioni e lezioni
+
+Memoria del progetto: si legge quando serve capire un perché, non a ogni sessione. Una riga per voce, la più recente in alto. Se il codice dice altro, fa fede il codice: correggi o togli la riga.
+
+## Decisioni del proprietario
+- Autorizzati nomi e insegne reali nelle arene; libertà su grafica e interfaccia.
+- Push, PR, merge e deploy: un sì esplicito, ogni volta. Commit locali ammessi sul branch di lavoro.
+- Niente React, niente servizi a pagamento. Pubblicazione prevista: Cloudflare. Vercel è ancora collegato al repository e crea anteprime a ogni push.
+- `README.md` ha modifiche non committate da lasciare fuori dai commit.
+
+## Decisioni tecniche
+- Un solo motore di scontro (`fight.ts`) per CPU, tastiera e touch: ogni regola nuova va lì, non in `main.ts`. La PR 20 (`cpuAi.ts`) è superata.
+- Pasquale ha i valori di Giovanni: un volto nuovo, non un bilanciamento nuovo.
+- Comandi touch: blocco `.touch-pad` separato dal vecchio CSS; compare con `pointer: coarse` o sotto i 720px.
+- Anteprima Cloudflare: `wrangler preview` richiede `"previews": {}` in `wrangler.jsonc`. Indirizzo stabile per branch: `<branch-con-trattini>-friends-fighters.<account>.workers.dev`.
+
+## Lezioni (errori già pagati)
+- Una posa va guardata **in movimento**: Giovanni correva con il disegno segnaposto e nessuna schermata da fermo lo mostrava.
+- L'atlante di Giovanni non è in ordine di lettura: vedi `GIOVANNI_ATLAS_INDEX`.
+- Un caricamento asincrono non deve toccare lo stato dell'interfaccia (la scelta finiva sulla CPU): provare anche subito dopo l'apertura, con rete lenta.
+- Un 404 in console può nascondere un ripiego silenzioso: con `vite preview` un file mancante risponde 200 `text/html`, controlla il `content-type`.
+- Sprite Three.js: la scala negativa non specchia; si specchia con le UV.

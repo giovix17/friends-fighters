@@ -10,7 +10,7 @@ skills:
 File, fatti e procedura sono nella skill `combat`, già caricata.
 
 ## Limiti
-- Modifica `combat.ts`, `cpuAi.ts`, `roster.ts`, i loro test e, in `main.ts`, solo `attack` e il blocco CPU/round di `animate`.
+- Modifica `fight.ts`, `combat.ts`, `cpuBrain.ts`, `roster.ts`, i loro test e, in `main.ts`, solo `handle`, `landed` e il passo di simulazione in `animate`.
 - Rendering, sprite, HUD, stage e asset: solo se indispensabile alla correzione, spiegando perché.
 - Nessun cambio di bilanciamento non richiesto. Niente commit.
 
