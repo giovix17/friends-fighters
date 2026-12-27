@@ -1,12 +1,12 @@
 # HANDOFF Friends Fighters — 27/12/2026
 
 ## 1. Cos'è
-Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di luoghi reali. Browser, desktop e touch; pubblicazione prevista su Cloudflare. Giocabile dall'inizio al KO, non ancora "da arcade": **circa 65% (stima)**.
-**`main` è allineato** (`9b9c926`): PR #21–#26 mergiate da Giovanni il 27/12/2026 e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
+Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di luoghi reali. Browser, desktop e touch; pubblicazione prevista su Cloudflare. Giocabile dall'inizio al KO, roadmap audit 1-10 in produzione. Multiplayer online: non interessa a Giovanni (28/12/2026).
+**`main` è allineato** (`8142e3f`): PR #21–#27 mergiate il 27-28/12/2026 (PR #27 README da Piccitto) e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
 
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
-`npm run dev` · `npm test` (294) · `npm run build` (tipi inclusi) · `npm run test:e2e` (15, richiede la build).
+`npm run dev` · `npm test` (346) · `npm run build` (tipi inclusi) · `npm run test:e2e` (30 su `main`, 44 con la PR #31; richiede la build).
 Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza attendere la CI; la CI (`ci.yml`) non pubblica. Ogni push su altri branch crea anteprime Cloudflare e Vercel.
 
 ## 3. Architettura
@@ -38,8 +38,8 @@ Dettagli e misure: `docs/audit-qualita.md`.
 - 2 giocatori su touch.
 - Asset: corsa di Antonio e Pasquale; KO a terra di Giovanni ed Enzo; vittoria e Mangiata a figura intera di Christian; pose della pelata di Enzo; volto di Enzo senza foto.
 
-**Rimandato**: audio di combattimento; redesign, hitbox e bilanciamento (in attesa di decisioni sull'audit); multiplayer online.
-**Limiti**: mai provato su telefono reale, audio mai ascoltato, frame rate non misurato. `README.md`, `IMPROVEMENTS.md` superati (citano Rapier).
+**Rimandato**: audio di combattimento. Multiplayer online: escluso da Giovanni.
+**Limiti**: mai provato su telefono reale, audio mai ascoltato, frame rate non misurato. `IMPROVEMENTS.md` superato (cita Rapier); README aggiornato in PR #27.
 
 ## 6. Roster e stage
 | Nome | Asset | Gameplay | Note |
@@ -76,13 +76,13 @@ Slot futuri non selezionabili: non presenti.
 ## 8. Convenzioni
 - UI e documenti in italiano; codice e commit in inglese, conventional commits (`feat:`, `fix:`…).
 - Branch di lavoro; push, PR, merge, deploy solo con sì esplicito di Giovanni. Mai `main`.
-- Non toccare asset, sprite, audio, `wrangler.jsonc`, `.github/workflows/`, `README.md` senza richiesta. Non includere modifiche locali altrui.
+- Non toccare asset, sprite, audio, `wrangler.jsonc`, `.github/workflows/` senza richiesta. README aggiornato da Piccitto (PR #27). Non includere modifiche locali altrui.
 - Niente nuove dipendenze senza autorizzazione.
 - Bug: prima un test che fallisce. Visibile: provare in gioco, in movimento, anche su telefono. Mai disattivare test.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Punti 1–10 in produzione. Ritocchi minori (orizzontale, VS, U5 in parte, U6) nel branch `fix/ui-minor-polish`, in attesa di merge. Restano C3, C4, V4, V5, V7, N2, N3, S2, le statistiche nella selezione (U5) e i nuovi disegni (punto 11). Coda condivisa: issue #28.
+Punti 1–10 in produzione: **roadmap dell’audit completata**. Bacheca condivisa Piccitto/Claude Code: issue #28. Ritocchi minori (orizzontale, VS, U5 in parte, U6) nella PR #31, in attesa di merge. Restano C3, C4, V4, V5, V7, N2, N3, S2, le statistiche in selezione (U5) e i nuovi disegni (punto 11).
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ✔ Griglia arene telefono (fatto).
 2. ✔ Posa d’attacco visibile in movimento (fatto).
@@ -97,7 +97,7 @@ Punti 1–10 in produzione. Ritocchi minori (orizzontale, VS, U5 in parte, U6) n
 11. Nuovi disegni di Pasquale, Christian, Enzo nello stile di Giovanni — asset; serve l'arte (chi la produce: da definire). Dopo: rifare scale e portate.
 
 ## 10. Collaborazione
-Piccitto legge commit e file, prepara specifiche, rivede dopo il push, aggiorna la dashboard. Claude implementa (sessione cloud, non sul PC di Giovanni).
+Piccitto e Claude Code lavorano in parallelo (issue #28): Claude codice pesante e asset, Piccitto compiti indipendenti, documenti, test, revisione. Entrambi possono branch/push/PR; merge con sì esplicito di Giovanni (pubblica in produzione). Piccitto ha mergiato la PR #27 con autorizzazione di Giovanni.
 **Prompt ideale**: obiettivo in una frase · voce dell'audit o del roadmap · cosa è escluso · criteri di completamento · branch · se il push è autorizzato da Giovanni.
 **Mai chiedere**: merge/deploy/push senza sì di Giovanni; indebolire test o hook; segreti; modificare sprite originali o `main`; usare Vercel.
 **A fine sessione** Claude aggiorna `HANDOFF.md`, `docs/decisions.md`, `docs/known-issues.md`.
