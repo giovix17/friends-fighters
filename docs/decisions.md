@@ -3,6 +3,7 @@
 Memoria del progetto: si legge quando serve capire un perché, non a ogni sessione. Una riga per voce, la più recente in alto. Se il codice dice altro, fa fede il codice: correggi o togli la riga.
 
 ## Decisioni del proprietario
+- 27/12/2026: stile di Giovanni, Albisani e Big Antonio confermato; Pasquale, Christian ed Enzo da ridisegnare come loro. Salute 250 e round ~35 s approvati. Stiramento da correggere per Albisani e Giovanni (~1,75 m). PR #21 verso `main` aperta; merge e deploy non autorizzati.
 - Autorizzati nomi e insegne reali nelle arene; libertà su grafica e interfaccia.
 - Push, PR, merge e deploy: un sì esplicito, ogni volta. Commit locali ammessi sul branch di lavoro.
 - Niente React, niente servizi a pagamento. Pubblicazione prevista: Cloudflare. Vercel è ancora collegato al repository e crea anteprime a ogni push.

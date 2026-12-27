@@ -2,7 +2,7 @@
 
 ## 1. Cos'è
 Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di luoghi reali. Browser, desktop e touch; pubblicazione prevista su Cloudflare. Giocabile dall'inizio al KO, non ancora "da arcade": **circa 65% (stima)**.
-Branch più avanzato su GitHub: `claude/compassionate-clarke-3624wn` (`d6f906f`). `audit/quality` lo estende (audio spento, audit). `main` (`9f8babb`) è molto indietro.
+Branch più avanzato: `audit/quality`, con **PR #21 aperta verso `main`** (nessun conflitto; 294 unit e 15 e2e verdi su `49ef9f8`). Merge e deploy **non autorizzati**: il merge pubblica in produzione. PR #20 chiusa senza merge (superata); PR #10 ancora aperta. `main` (`9f8babb`) resta indietro.
 
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
@@ -73,6 +73,12 @@ Slot futuri non selezionabili: non presenti.
 - Giù si legge all'istante della pressione. Ciò che si indossa segue la posa.
 - Audio spento con un solo flag, senza rimuovere file.
 
+**Decisioni di Giovanni (27/12/2026)**
+- Stile: Giovanni, Albisani e Big Antonio vanno bene; **Pasquale, Christian ed Enzo sono da ridisegnare come loro**.
+- Salute 250 e round di circa 35 s: approvati.
+- Stiramento da correggere solo per Albisani e Giovanni, altezza circa 1,75 m. Nota: le misure dell'audit mostrano stiramento solo in Albisani (Giovanni: canvas 0,75 = resa 0,75); per Giovanni intervenire su altezza e piedi, non sul rapporto.
+- Push e PR autorizzati il 27/12/2026; merge e deploy no.
+
 ## 8. Convenzioni
 - UI e documenti in italiano; codice e commit in inglese, conventional commits (`feat:`, `fix:`…).
 - Branch di lavoro; push, PR, merge, deploy solo con sì esplicito di Giovanni. Mai `main`.
@@ -82,17 +88,18 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-★ = adatto a un prompt singolo.
+★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ★ Griglia arene telefono — `style.css`, `ui.css`; fatto: 4 schede intere, non sovrapposte, test e2e.
 2. ★ Posa d'attacco in movimento — `main.ts`; fatto: pugno visibile camminando.
 3. ★ Stessa profondità — `main.ts`; fatto: piedi alla stessa y.
-4. Normalizzazione sprite (manifest scala/piedi) — `characterLoader.ts`; fatto: rapporto preservato, piedi ≤0,02.
-5. Impatto sincronizzato e finestra attiva — `fight.ts`, `fighterMotion.ts`; fatto: test su frame attivi.
+4. Albisani non stirato e Giovanni a circa 1,75 m, piedi a terra — `characterLoader.ts`; fatto: rapporto preservato, piedi ≤0,02. Poi ritarare la portata di Albisani.
+5. Impatto sincronizzato e finestra attiva — `fight.ts`, `fighterMotion.ts`; fatto: test sui frame attivi.
 6. Portata per posa — `combat.ts`, `roster.ts`; fatto: scarto visivo ≤0,25.
-7. Round da 30–40 s (salute 250 costante, danni −20%, Albisani ritoccato) — `combat.ts`, `roster.ts`, HUD; fatto: simulazioni 35–65%.
+7. Salute 250, danni −20%, Albisani ritoccato (approvato) — `combat.ts`, `roster.ts`, HUD; fatto: round ~35 s, vittorie simulate 35–65%.
 8. Menu pausa (riprendi, round, selezione, menu) — `main.ts`, `uiFlow.ts`; fatto: nessun timer o effetto residuo.
 9. ★ Ombre sfumate per corporatura — `main.ts`.
 10. ★ Bersagli ≥44 px e testi ≥11 px — `ui.css`.
+11. Nuovi disegni di Pasquale, Christian, Enzo nello stile di Giovanni — asset; serve l'arte (chi la produce: da definire). Dopo: rifare scale e portate.
 
 ## 10. Collaborazione
 Piccitto legge commit e file, prepara specifiche, rivede dopo il push, aggiorna la dashboard. Claude implementa (sessione cloud, non sul PC di Giovanni).
@@ -101,8 +108,6 @@ Piccitto legge commit e file, prepara specifiche, rivede dopo il push, aggiorna 
 **A fine sessione** Claude aggiorna `HANDOFF.md`, `docs/decisions.md`, `docs/known-issues.md`.
 
 ## 11. Domande per Giovanni
-1. Push di `audit/quality`, così Piccitto legge questo file?
-2. Giovanni e Albisani: ridisegnati in stile cartoon come gli altri, o restano realistici?
-3. Approvi salute 250 e round da circa 35 s?
-4. Altezze reali di Giovanni, Big Antonio e Albisani?
-5. Quando portare tutto su `main`?
+1. Merge della PR #21 (pubblica in produzione)?
+2. Chi produce i nuovi disegni di Pasquale, Christian ed Enzo?
+3. Big Antonio resta alto com'è rispetto a Giovanni a 1,75 m?
