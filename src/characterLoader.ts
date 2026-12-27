@@ -10,6 +10,7 @@ export interface LoadedCharacter {
   sprite: THREE.Sprite;
   setPose(pose: SpritePose): void;
   setCostume(name: string): boolean;
+  setTint(color: string): void;
   setPresentation(state: Presentation): void;
   dispose(): void;
 }
@@ -146,8 +147,9 @@ export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, cost
   ];
 }
 
-const GIOVANNI_ATLAS_INDEX: Record<SpritePose, number> = {
-  idle: 0, walk: 1, run: 1, punch: 2, kick: 3, special: 4, hit: 5, knockdown: 6, victory: 7
+/** Which atlas cell shows each pose. There is no lying-down drawing: the knockout tips over the hit cell. */
+export const GIOVANNI_ATLAS_INDEX: Record<SpritePose, number> = {
+  idle: 0, walk: 3, run: 3, punch: 2, kick: 5, special: 4, hit: 7, knockdown: 7, victory: 1
 };
 let giovanniAtlasPromise: Promise<ImageBitmap | null> | null = null;
 
@@ -259,6 +261,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
       if (normalized !== 'chef' && normalized !== 'classico') console.info(`[Friends Fighters] Costume ${id}/${normalized}: tint applicato, texture dedicata non disponibile.`);
       return true;
     },
+    setTint(color) { costumeTint.set(color); material.color.copy(costumeTint); },
     setPresentation(state) { applyPresentation(root, material, costumeTint, state); },
     dispose() {
       for (const texture of textures.values()) texture.dispose();

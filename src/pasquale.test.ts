@@ -39,3 +39,10 @@ describe('Pasquale', () => {
     for (const kind of ['punch', 'kick', 'special'] as const) expect(ROSTER.pasquale.attacks[kind]).toEqual(ROSTER.giovanni.attacks[kind]);
   });
 });
+
+describe('Giovanni’s atlas', () => {
+  it('shows a different drawing for each action', async () => {
+    const { GIOVANNI_ATLAS_INDEX: cell } = await import('./characterLoader');
+    expect([cell.idle, cell.punch, cell.kick, cell.special, cell.hit, cell.victory]).toEqual([0, 2, 5, 4, 7, 1]);
+  });
+});

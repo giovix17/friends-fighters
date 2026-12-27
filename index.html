@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101116" />
     <meta name="description" content="Friends Fighters — arena 3D, combattimenti tra amici." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc83d'/%3E%3Ctext x='16' y='23' font-family='Arial Black,sans-serif' font-size='17' font-style='italic' text-anchor='middle' fill='%230b0d14'%3EFF%3C/text%3E%3C/svg%3E">
     <title>Friends Fighters</title>
   </head>
   <body>
@@ -33,9 +34,11 @@
                 <div class="health-track"><div id="cpu-health-trail" class="health-trail"></div><div id="cpu-health" class="health-fill"></div><span id="cpu-health-text" class="health-number">100 / 100</span></div>
                 <div class="hud-row"><div class="fighter-name">BIG ANTONIO <small>IL MATTATORE</small></div><div class="round-pips" id="cpu-pips" aria-label="Round vinti"><i></i><i></i></div></div>
                 <div class="hud-bars"><div class="guard-track cpu-guard-track"><div id="cpu-guard" class="guard-fill"></div></div><div id="cpu-guard-text" class="guard-label">DIFESA 100%</div></div>
+                <div class="super-row"><div class="super-track" aria-label="Carica super avversario"><div id="cpu-super" class="super-fill"></div></div><div id="cpu-super-text" class="super-label">SUPER 0%</div></div>
               </div>
             </div>
           </div>
+          <div id="fx-layer" aria-hidden="true"></div>
           <div id="round-message" class="round-message" role="status" aria-live="polite"><span>FIGHT</span><small>Preparati allo scontro</small></div><button id="next-round" class="next-round" type="button" hidden>ROUND SUCCESSIVO ▶</button><div class="match-tools"><button id="restart" type="button" aria-label="Nuovo match" title="Nuovo match">↻</button><button id="pause" type="button" aria-label="Metti in pausa" title="Pausa (P)">Ⅱ</button><button id="sound" type="button" aria-label="Disattiva audio" title="Audio (M)">♫</button></div><div id="combo-status" class="combo-status" aria-live="polite"></div><button id="difficulty" class="difficulty-button" type="button" aria-label="Cambia difficoltà CPU">CPU · NORMALE</button>
           <div class="arena-label">STAGE 01 <b>LA CUCINA</b></div>
 <details class="asset-debug"><summary>DEBUG ASSET</summary><div id="asset-status" class="asset-status" role="status" aria-live="polite">Caricamento HD Sprite…</div></details>
@@ -47,10 +50,13 @@
         </section>
         <footer class="move-bar" aria-label="Mosse">
           <div class="move-hint"><b>MUOVI</b> A D · <b>SALTA</b> W · <b>GUARDIA</b> S</div>
-          <button type="button" class="move " data-key="j"><kbd>J</kbd><span id="move-j">Pugno</span></button><button type="button" class="move " data-key="k"><kbd>K</kbd><span id="move-k">Calcio</span></button><button type="button" class="move " data-key="u"><kbd>U</kbd><span id="move-u">Presa dello Chef</span></button><button type="button" class="move " data-key="i"><kbd>I</kbd><span id="move-i">Padella Rotante</span></button><button type="button" class="move " data-key="o"><kbd>O</kbd><span id="move-o">Impattamento Forzato</span></button><button type="button" class="move move-super" data-key="l"><kbd>L</kbd><span id="move-l">Super</span></button>
+          <button type="button" class="move " data-key="j"><kbd>J</kbd><span id="move-j">Pugno</span></button><button type="button" class="move " data-key="k"><kbd>K</kbd><span id="move-k">Calcio</span></button><button type="button" class="move " data-key="u"><kbd>U</kbd><span id="move-u">Presa dello Chef</span></button><button type="button" class="move " data-key="i"><kbd>I</kbd><span id="move-i">Padella Rotante</span></button><button type="button" class="move " data-key="o"><kbd>O</kbd><span id="move-o">Impattamento Forzato</span></button><button type="button" class="move" data-key="t"><kbd>T</kbd><span>Sfottò</span></button>
+          <button type="button" class="move move-super" data-key="l"><kbd>L</kbd><span id="move-l">Super</span></button>
+          <p class="versus-hint"><b>P1</b> A D W S · <kbd>F</kbd> pugno <kbd>G</kbd> calcio <kbd>H</kbd> super · <kbd>R T Y</kbd> mosse <span></span> <b>P2</b> frecce · <kbd>K</kbd> pugno <kbd>L</kbd> calcio <kbd>Ò</kbd> super · <kbd>I O P</kbd> mosse</p>
         </footer>
         <div class="mobile-controls" aria-label="Controlli touch">
           <div class="touch-dpad" aria-label="Movimento"><button data-key="a" aria-label="Muovi a sinistra">◀</button><button data-key="w" aria-label="Salta">▲</button><button data-key="d" aria-label="Muovi a destra">▶</button></div>
+          <div class="touch-moves" aria-label="Mosse"><button data-key="u" aria-label="Mossa 1">M1</button><button data-key="i" aria-label="Mossa 2">M2</button><button data-key="o" aria-label="Mossa 3">M3</button><button data-key="t" aria-label="Sfottò">😜</button></div>
           <div class="touch-actions" aria-label="Attacchi e difesa"><button class="touch-punch" data-key="j" aria-label="Pugno">P</button><button class="touch-kick" data-key="k" aria-label="Calcio">K</button><button class="touch-super" data-key="l" aria-label="Super">SP</button><button class="touch-guard" data-key="s" aria-label="Tieni premuto per difenderti">GUARD</button></div>
         </div>
       </main>

@@ -9,7 +9,7 @@ export type UiFlowState=
  |{screen:'fight';player:CharacterId;cpu:CharacterId;stage:StageId}
  |{screen:'result';player:CharacterId;cpu:CharacterId;stage:StageId};
 export type UiFlowEvent=
- |{type:'PLAY'}|{type:'CONTROLS'}|{type:'SELECT_MODE';mode:'cpu'}
+ |{type:'PLAY'}|{type:'CONTROLS'}|{type:'SELECT_MODE';mode:'cpu'|'versus'|'ladder'}
  |{type:'SELECT_FIGHTERS';player:CharacterId;cpu:CharacterId}
  |{type:'SELECT_STAGE';stage:StageId}|{type:'VS_FINISHED'}|{type:'SKIP_VS'}
  |{type:'ROUND_FINISHED'}|{type:'REMATCH'}|{type:'MENU'}|{type:'BACK'};

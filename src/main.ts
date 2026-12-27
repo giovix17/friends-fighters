@@ -13,9 +13,13 @@ import { getStage, type StageId } from './stages';
 import { buildPiazzaDelleAncoreStage } from './stages/piazzaDelleAncore';
 import { applyScreenDrop, buildPaintedStage, PAINTED_STAGES } from './stages/paintedStage';
 import { initialSelection, selectFighter as updateSelection, selectStage as updateStage, type FighterSlot } from './selection';
-import { applyAttack, canHit, createComboState, getAttackProfile, getWhiffRecovery, sanitizeDelta, createFighter, jumpFighter, moveFighter, registerComboInput, resolveFighterOverlap, spendSuperMeter, chargeSuperMeter, tickFighter, type AttackKind, type FighterState } from './combat';
+import { getAttackProfile, sanitizeDelta, createFighter, tickFighter, type AttackKind, type FighterState } from './combat';
 import './style.css';
 import './ui.css';
+import { createFight, stepFight, type Action, type Fight, type FightEvent, type FightInput } from './fight';
+import { CPU_TUNING, createBrain, think } from './cpuBrain';
+import { createHazard, stepHazard, HAZARD_HEIGHT, type HazardEvent } from './arenaEvent';
+import { createSynth } from './synth';
 
 // Voice event assets are declared in public/assets/audio/giovanni/manifest.json.
 const gameAudio = createGameAudio();
@@ -160,7 +164,7 @@ cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1);
 
 // Presentation only: reads combat state and never writes it.
-const presented = [player, cpu].map((fighter) => ({ fighter, motion: createMotion(), health: fighter.health, pending: null as AttackKind | null }));
+const presented = [player, cpu].map((fighter) => ({ fighter, motion: createMotion(), health: fighter.health, pending: null as AttackKind | null, down: 0 }));
 function presentFighters(delta: number) {
   presented.forEach((side, index) => {
     const isPlayer = index === 0;
@@ -168,16 +172,16 @@ function presentFighters(delta: number) {
     const other = isPlayer ? cpu : player;
     const id = isPlayer ? selection.player : selection.cpu;
     const visual = isPlayer ? playerVisual : cpuVisual;
-    const pending = isPlayer ? playerPendingAttack : cpuPendingAttack;
+    const pending = fight.sides[index].pending;
     if (pending && pending !== side.pending) {
       const profile = getAttackProfile(pending, getFighter(id).attacks);
       // The remaining windup keeps the lunge in step with the moment the hit resolves.
-      const startup = Math.max(0.01, isPlayer ? playerWindup : cpuWindup);
+      const startup = Math.max(0.01, fight.sides[index].windup);
       startAttack(side.motion, { startup, active: profile.active, recovery: profile.recovery }, attackWeight(profile.damage), delta);
     } else if (!pending && side.pending) {
       cancelAttack(side.motion, delta);
       // The held special pose appears now that the blow is thrown, hit or miss.
-      if (side.motion.attack && !ended && holdsSpecialPose(id) && usesSpecialPose(side.pending)) playCharacterAnimation(id, 'Special');
+      if (side.motion.attack && !ended && holdsSpecialPose(id) && usesSpecialPose(side.pending)) playCharacterAnimation(index as 0 | 1, 'Special');
     }
     side.pending = pending;
     if (fighter.health < side.health) reactHit(side.motion, attackWeight(side.health - fighter.health), fighter.guarding);
@@ -187,12 +191,15 @@ function presentFighters(delta: number) {
       airborne: !fighter.grounded && !ended,
       guarding: fighter.guarding && !ended,
       defeated: fighter.health <= 0,
-      victorious: ended && fighter.health > other.health
+      victorious: ended && !finale && fighter.health > other.health
     });
     visual.shadow.position.x = fighter.x + pose.x * fighter.facing;
+    // Giovanni has no lying-down art, so his knockout falls backwards from the feet.
+    side.down = fighter.health <= 0 && id === 'giovanni' ? Math.min(1, side.down + delta * 6) : 0;
+    const fall = side.down * side.down;
     // A mirror match shares one sprite: only the slot that currently holds it may pose it.
-    const asset = characterAssets.get(id);
-    if (asset?.root.parent === visual.root) asset.setPresentation({ ...pose, mirrored: isMirrored(fighter.facing) && !keepsArtOrientation(id, loadedCharacters.find((entry) => entry.source === visual.root)?.currentPose), rotation: -pose.lean * fighter.facing });
+    const asset = characterAssets.get(`${index}:${id}`);
+    if (asset?.root.parent === visual.root) asset.setPresentation({ ...pose, mirrored: isMirrored(fighter.facing) && !keepsArtOrientation(id, loadedCharacters.find((entry) => entry.source === visual.root)?.currentPose), rotation: -pose.lean * fighter.facing + fighter.facing * fall * 1.42, y: pose.y + fall * 0.5 });
   });
 }
 
@@ -205,15 +212,16 @@ type SpriteFighterEntry = {
   lockUntil: number;
 };
 const loadedCharacters: SpriteFighterEntry[] = [];
-const characterAssets = new Map<CharacterId, Awaited<ReturnType<typeof loadCharacter>>>();
+const characterAssets = new Map<string, Awaited<ReturnType<typeof loadCharacter>>>();
 let selection = { ...initialSelection };
-let selectionBusy = false;
+let chooseQueue: Promise<void> = Promise.resolve();
 let fightActive = false;
 let playerVelocity = 0;
 let cpuVelocity = 0;
 let stageGroup: THREE.Group | null = stageRuntime.group;
-function playCharacterAnimation(name: CharacterId, clip: string) {
-  const source = name === selection.player ? playerVisual.root : cpuVisual.root;
+function playCharacterAnimation(slot: 0 | 1, clip: string) {
+  const name = slot ? selection.cpu : selection.player;
+  const source = slot ? cpuVisual.root : playerVisual.root;
   const entry = loadedCharacters.find((item) => item.source === source);
   if (!entry) return;
   const pose: SpritePose =
@@ -227,7 +235,7 @@ function playCharacterAnimation(name: CharacterId, clip: string) {
     clip === 'Victory' ? 'victory' : 'idle';
   if ((pose === 'idle' || pose === 'walk') && !['idle', 'walk'].includes(entry.currentPose) && elapsed < entry.lockUntil) return;
   if (entry.currentPose === pose) return;
-  if (holdsPose(name, pose, source === playerVisual.root ? playerPendingAttack : cpuPendingAttack)) return;
+  if (holdsPose(name, pose, fight.sides[slot].pending)) return;
   entry.currentPose = pose;
   entry.lockUntil = elapsed + (pose === 'special' ? 0.82 : pose === 'knockdown' || pose === 'victory' ? 99 : pose === 'hit' ? 0.34 : pose === 'punch' || pose === 'kick' ? 0.46 : 0);
   entry.setPose(pose);
@@ -251,7 +259,6 @@ function refreshAssetStatus() {
 }
 setAssetStatus('Caricamento HD Sprite…');
 
-const keys = new Set<string>();
 const impactEffects: Array<{ mesh: THREE.Mesh; life: number }> = [];
 const smearEffects: Array<{ sprite: THREE.Sprite; life: number; duration: number; direction: number }> = [];
 const impactFlashCanvas = document.createElement('canvas');
@@ -274,33 +281,6 @@ if (impactFlashContext) {
 const impactFlashTexture = new THREE.CanvasTexture(impactFlashCanvas);
 impactFlashTexture.colorSpace = THREE.SRGBColorSpace;
 const signatureEffects: Array<{ group: THREE.Group; life: number; duration: number; kind: 'chef' | 'belly' | 'pan' | 'impact' | 'ice' | 'slap' }> = [];
-let audioContext: AudioContext | null = null;
-
-function playImpact(kind: AttackKind, fighterId: CharacterId = selection.player) {
-  if (muted) return;
-  gameAudio.play('hit', fighterId);
-  try {
-    audioContext ??= new AudioContext();
-    if (audioContext.state === 'suspended') void audioContext.resume();
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    const now = audioContext.currentTime;
-    const isHeavy = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind);
-    const base = isHeavy ? 95 : ['kick', 'grandpa_push'].includes(kind) ? 145 : 210;
-    oscillator.type = isHeavy ? 'sawtooth' : 'triangle';
-    oscillator.frequency.setValueAtTime(base, now);
-    oscillator.frequency.exponentialRampToValueAtTime(42, now + 0.13);
-    gain.gain.setValueAtTime(isHeavy ? 0.2 : 0.11, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (isHeavy ? 0.34 : 0.18));
-    oscillator.connect(gain);
-    gain.connect(audioContext.destination);
-    oscillator.start(now);
-    oscillator.stop(now + 0.36);
-  } catch {
-    // Audio is an enhancement; combat must remain playable if browser audio is unavailable.
-  }
-}
-
 function spawnSmear(visual: FighterVisual, direction: number) {
   visual.root.updateMatrixWorld(true);
   const source = visual.body.children.find((child): child is THREE.Sprite => child instanceof THREE.Sprite);
@@ -334,7 +314,6 @@ let elapsed = 0;
 let cameraDistance = 10.8, cameraX = 0, cameraLookX = 0;
 let animationFrameId = 0;
 let cleanupStarted = false;
-let remaining = 60;
 let ended = false;
 let paused = false;
 let muted = gameAudio.isMuted();
@@ -345,19 +324,9 @@ let cpuRounds = 0;
 let lastMatchOutcome: { winner: 'player' | 'cpu' | 'draw'; playerName: string; cpuName: string; playerRounds: number; cpuRounds: number } | null = null;
 let messageUntil = 2.2;
 let lastFrameTime = performance.now() / 1000;
-let lastCpuAttack = 0;
-let cpuAttackCount = 0;
-let cpuWindup = 0;
-let cpuPendingAttack: AttackKind | null = null;
-let playerWindup = 0;
-let playerPendingAttack: AttackKind | null = null;
-let playerPendingSuper = false;
-let resolvingPlayerAttack = false;
 let cameraShake=0;let hitstopRemaining=0;let cameraZoom=0;
 let cpuDifficulty: 'easy' | 'normal' | 'hard' = 'normal';
-let playerSuperMeter = 0;
 let comboStatusUntil = 0;
-const combo = createComboState();
 const message = document.querySelector<HTMLDivElement>('#round-message')!;
 const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
 const restart = document.querySelector<HTMLButtonElement>('#restart')!;
@@ -371,6 +340,9 @@ const cpuGuardText = document.querySelector<HTMLElement>('#cpu-guard-text')!;
 const superFill = document.querySelector<HTMLDivElement>('#player-super')!;
 const superText = document.querySelector<HTMLElement>('#player-super-text')!;
 const comboStatus = document.querySelector<HTMLDivElement>('#combo-status')!;
+const cpuSuperFill = document.querySelector<HTMLDivElement>('#cpu-super')!;
+const cpuSuperText = document.querySelector<HTMLElement>('#cpu-super-text')!;
+const fxLayer = document.querySelector<HTMLDivElement>('#fx-layer')!;
 const roundNumberLabel = document.querySelector<HTMLElement>('#round-number')!;
 const scoreLine = document.querySelector<HTMLElement>('#score-line')!;
 const difficultyButton = document.querySelector<HTMLButtonElement>('#difficulty')!;
@@ -397,57 +369,273 @@ function updateHealth(id:string,textId:string,fighter:FighterState){const bar=do
   document.querySelector<HTMLElement>(textId)!.textContent = `${fighter.health} / 100`;
   bar.classList.toggle('critical', fighter.health <= 30);
 }
-function attack(kind: AttackKind) {
-  if (!fightActive || ended || paused) return;
-  if (ended || paused) return;
-  if (!resolvingPlayerAttack) {
-    if (playerPendingAttack || player.cooldown > 0 || player.stun > 0) return;
-    if (!fightActive || ended || paused) return;
-  if (kind === 'special' || kind === 'belly_burst') {
-    const remaining = spendSuperMeter(playerSuperMeter);
-    if (remaining === null) { announce('SUPER NON CARICA', 'Colpisci con pugni e calci per riempire la barra', 0.8); return; }
-    playerSuperMeter = remaining;
-    }
-    playerPendingSuper = kind === 'special' || kind === 'belly_burst';
-    playerPendingAttack = kind;
-    playerWindup = getAttackProfile(kind,getFighter(selection.player).attacks).startup;
-    playCharacterAnimation(selection.player, ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
+
+type GameMode = 'cpu' | 'versus' | 'ladder';
+let gameMode: GameMode = 'cpu';
+const synth = createSynth(() => muted);
+let brain = createBrain();
+let hazard = createHazard();
+const stored = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+const store = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* storage may be disabled */ } };
+let hazardsOn = stored('friends-fighters:hazards') !== 'off';
+let finale: { left: number; winner: 0 | 1 | null } | null = null;
+let resultDelay = 0;
+const held = new Set<string>();
+const queued: Array<{ action: Action | null; jump: boolean }> = [{ action: null, jump: false }, { action: null, jump: false }];
+
+function newFight(): Fight {
+  const sides = [selection.player, selection.cpu].map((id, i) => {
+    const fighter = getFighter(id);
+    const tune = i === 1 && gameMode !== 'versus' ? CPU_TUNING[cpuDifficulty] : null;
+    return { attacks: fighter.attacks, signature: fighter.signature, walk: tune?.walk ?? 1, damage: tune?.damage ?? 1 };
+  });
+  return createFight(player, cpu, [sides[0], sides[1]]);
+}
+let fight: Fight = newFight();
+
+const KEYS = {
+  solo: [{ left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['KeyW', 'ArrowUp'], guard: ['KeyS', 'ArrowDown', 'ShiftLeft', 'ShiftRight'],
+    actions: { KeyJ: 'punch', KeyK: 'kick', KeyL: 'super', KeyU: 'move1', KeyI: 'move2', KeyO: 'move3', KeyT: 'taunt' } as Record<string, Action> }],
+  versus: [
+    { left: ['KeyA'], right: ['KeyD'], jump: ['KeyW'], guard: ['KeyS', 'ShiftLeft'],
+      actions: { KeyF: 'punch', KeyG: 'kick', KeyH: 'super', KeyR: 'move1', KeyT: 'move2', KeyY: 'move3', KeyV: 'taunt' } as Record<string, Action> },
+    { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp'], guard: ['ArrowDown', 'ShiftRight'],
+      actions: { KeyK: 'punch', KeyL: 'kick', Semicolon: 'super', KeyI: 'move1', KeyO: 'move2', KeyP: 'move3', Period: 'taunt',
+        Numpad1: 'punch', Numpad2: 'kick', Numpad3: 'super', Numpad4: 'move1', Numpad5: 'move2', Numpad6: 'move3', Numpad0: 'taunt' } as Record<string, Action> },
+  ],
+};
+const keyMaps = () => (gameMode === 'versus' ? KEYS.versus : KEYS.solo);
+
+function press(code: string) {
+  if (held.has(code)) return;
+  held.add(code);
+  keyMaps().forEach((map, i) => {
+    if (map.actions[code]) queued[i].action = map.actions[code];
+    if (map.jump.includes(code)) queued[i].jump = true;
+  });
+}
+function clearInput() { held.clear(); for (const q of queued) { q.action = null; q.jump = false; } }
+function humanInput(i: number): FightInput {
+  const map = keyMaps()[i];
+  const down = (codes: string[]) => codes.some((code) => held.has(code));
+  return { move: (down(map.right) ? 1 : 0) - (down(map.left) ? 1 : 0), guard: down(map.guard), jump: queued[i].jump, action: queued[i].action };
+}
+
+// ---- floating text over the fighters
+function screenPoint(x: number, y: number) {
+  const point = new THREE.Vector3(x, y, 0.3).project(camera);
+  return { left: `${((point.x + 1) / 2) * 100}%`, top: `${((1 - point.y) / 2) * 100}%` };
+}
+function floatText(x: number, y: number, text: string, kind: string, life = 900) {
+  const node = document.createElement('span');
+  node.className = `fx ${kind}`;
+  node.textContent = text;
+  Object.assign(node.style, screenPoint(x, y));
+  fxLayer.appendChild(node);
+  window.setTimeout(() => node.remove(), life);
+}
+const TAUNTS: Record<CharacterId, string[]> = {
+  giovanni: ['Fidati, so quello che faccio!', 'Ti cucino a fuoco lento!', 'Manca il sale!'],
+  'big-antonio': ['E mo’ te sistemo io…', 'Guagliò, ma che staje facenno?', 'Alla mia età ti stendo ancora!'],
+  'albi-sani': ['Non mi hai nemmeno visto.', 'Troppo lento, fra.', 'Gelo.'],
+  pasquale: ['Un taglio netto.', 'Questo piatto è servito!', 'Si vede che non sai affettare.'],
+};
+let tauntTurn = 0;
+function say(slot: 0 | 1, life = 1600) {
+  const lines = TAUNTS[slot ? selection.cpu : selection.player];
+  const fighter = slot ? cpu : player;
+  fxLayer.querySelector(`.bubble.side-${slot}`)?.remove();
+  floatText(Math.max(-4.2, Math.min(4.2, fighter.x)), 3.35 + fighter.z, lines[tauntTurn++ % lines.length], `bubble side-${slot}`, life);
+}
+
+const HEAVY: AttackKind[] = ['special', 'belly_burst', 'forced_impact', 'pan_spin'];
+const clipFor = (kind: AttackKind) => (usesSpecialPose(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
+const MOVE_NAMES: Record<AttackKind, string> = { punch: 'PUGNO', kick: 'CALCIO', special: 'SUPER', chef_grab: 'PRESA DELLO CHEF', pan_spin: 'PADELLA ROTANTE', forced_impact: 'IMPATTAMENTO FORZATO', belly_burst: 'PANCIA D’URTO', campanian_punch: 'PUGNO CAMPANO', grandpa_push: 'SPINTA DEL NONNO' };
+function moveName(slot: 0 | 1, kind: AttackKind): string {
+  const fighter = getFighter(slot ? selection.cpu : selection.player);
+  if (kind === 'special') return (fighter.superName ?? MOVE_NAMES.special).toUpperCase();
+  const index = fighter.signature.indexOf(kind);
+  return (index >= 0 ? fighter.moves[index] : MOVE_NAMES[kind]).toUpperCase();
+}
+const isChef = (id: CharacterId) => id === 'giovanni' || id === 'pasquale';
+
+function landed(event: Extract<FightEvent, { type: 'hit' | 'block' }>) {
+  const { side, kind } = event;
+  const victim = side ? 0 : 1;
+  const attacker = side ? cpu : player;
+  const defender = side ? player : cpu;
+  const id = side ? selection.cpu : selection.player;
+  const heavy = HEAVY.includes(kind) || kind === 'campanian_punch';
+  const x = (attacker.x + defender.x) / 2;
+  spawnSmear(side ? cpuVisual : playerVisual, attacker.facing);
+  if (event.type === 'block') {
+    synth.sfx('block');
+    floatText(defender.x, 2.5 + defender.z, `PARATA ${event.damage}`, 'blocked');
+    cameraShake = Math.max(cameraShake, 0.06);
     return;
   }
-  const multiplier = canHit(player, cpu, kind, getFighter(selection.player).attacks) ? registerComboInput(combo, kind, elapsed) : 1;
-  if (applyAttack(player, cpu, kind, multiplier, getFighter(selection.player).attacks)) {
-    player.cooldown = Math.max(0, player.cooldown - getAttackProfile(kind,getFighter(selection.player).attacks).startup);
-    playerSuperMeter = chargeSuperMeter(playerSuperMeter, kind);
-    comboStatus.textContent = multiplier > 1.2 ? 'COMBO SPECIALE ×1.5' : multiplier > 1 ? `COMBO ×${multiplier.toFixed(2)}` : '';
+  playCharacterAnimation(victim, 'Hit');
+  synth.sfx(heavy ? 'heavy' : 'punch');
+  if (heavy) gameAudio.play('hit', id);
+  if (HEAVY.includes(kind)) gameAudio.play('super', id);
+  cameraShake = heavy ? 0.38 : ['kick', 'grandpa_push'].includes(kind) ? 0.22 : 0.12;
+  hitstopRemaining = Math.max(hitstopRemaining, kind === 'special' || kind === 'belly_burst' ? 0.14 : heavy ? 0.09 : event.counter ? 0.08 : 0.045);
+  if (kind === 'special') cameraZoom = 3.5;
+  spawnImpact(x, 1.45 + (attacker.z + defender.z) / 2, 0.3, kind);
+  const reach = attacker.x + attacker.facing * 1.15;
+  if (kind === 'special') {
+    if (id === 'albi-sani') spawnSignatureEffect(reach, 0.3, 'ice');
+    else if (id === 'big-antonio') spawnSignatureEffect(attacker.x + attacker.facing * 1.5, 0.3, 'slap');
+    else if (id !== 'pasquale') spawnSignatureEffect(reach, 0.3, 'chef');
+  }
+  if (kind === 'belly_burst') spawnSignatureEffect(reach, -0.15, 'belly');
+  if (kind === 'pan_spin' && isChef(id)) spawnSignatureEffect(reach, 0.3, 'pan');
+  if (kind === 'forced_impact' || kind === 'campanian_punch') spawnSignatureEffect(reach, 0.3, 'impact');
+  floatText(defender.x, 2.5 + defender.z, String(event.damage), heavy || event.counter ? 'damage big' : 'damage');
+  if (event.counter) floatText(x, 3 + defender.z, 'CONTROPIEDE!', 'callout');
+  if (event.combo > 1) {
+    comboStatus.textContent = event.combo > 1.2 ? 'COMBO SPECIALE ×1.5' : `COMBO ×${event.combo.toFixed(2)}`;
     comboStatusUntil = elapsed + 1.25;
-    const heavyHit=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);cameraShake=heavyHit?0.38:['kick','grandpa_push'].includes(kind)?0.22:0.12;if(heavyHit)hitstopRemaining=Math.max(hitstopRemaining,kind==='special'||kind==='belly_burst'?0.068:0.052);if(kind==='special')cameraZoom=3.5;
-    playCharacterAnimation(selection.player, ['special', 'pan_spin', 'forced_impact'].includes(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
-    spawnSmear(playerVisual, player.facing);
-    playerVisual.arms[1].rotation.x = ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -1.05 : ['kick', 'grandpa_push'].includes(kind) ? -0.65 : -0.85;
-    playerVisual.arms[0].rotation.x = 0.18;
-    const moveNames: Record<AttackKind, string> = { punch: 'PUGNO!', kick: 'CALCIO!', special: 'SUPER CHEF!', chef_grab: 'PRESA DELLO CHEF!', pan_spin: 'PADELLA ROTANTE!', forced_impact: 'IMPATTAMENTO FORZATO!', belly_burst: 'PANCIA D’URTO!', campanian_punch: 'PUGNO CAMPANO!', grandpa_push: 'SPINTA DEL NONNO!' };
-    const shared = ['chef_grab', 'pan_spin', 'forced_impact'].indexOf(kind);
-    const superName = kind === 'special' ? getFighter(selection.player).superName : getFighter(selection.player).moves[shared];
-    announce(superName ? superName.toUpperCase() + '!' : moveNames[kind], 'Attacco a segno', 0.65);
-    cpuVisual.body.rotation.z = -0.22 * player.facing;
-    playerVisual.body.rotation.z = ['kick', 'grandpa_push'].includes(kind) ? -0.42 * player.facing : ['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind) ? -0.3 * player.facing : -0.18 * player.facing;
-    playImpact(kind);
-    if (['special', 'belly_burst', 'forced_impact', 'pan_spin'].includes(kind)) gameAudio.play('super', selection.player);
-    spawnImpact((player.x + cpu.x) / 2, 1.45 + (player.z + cpu.z) / 2, 0.3, kind);
-    if(kind==='special' && selection.player==='albi-sani')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'ice');else if(kind==='special'&&selection.player!=='pasquale')spawnSignatureEffect(player.x+player.facing*(selection.player==='big-antonio'?1.5:1.15),0.3,selection.player==='big-antonio'?'slap':'chef');if(kind==='pan_spin')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'pan');if(kind==='forced_impact'||kind==='campanian_punch')spawnSignatureEffect(player.x+player.facing*1.15,0.3,'impact');if(kind==='chef_grab')spawnImpact((player.x+cpu.x)/2,1.35,0.25,'chef_grab');
-  } else if (player.cooldown <= 0) {
-    announce('A VUOTO!', 'Avvicinati per colpire', 0.45);
-    player.cooldown = Math.max(0, getWhiffRecovery(kind,getFighter(selection.player).attacks) - getAttackProfile(kind,getFighter(selection.player).attacks).startup);
+  }
+  if (!['punch', 'kick'].includes(kind)) announce(moveName(side, kind) + '!', 'Attacco a segno', 0.65);
+}
+
+function handle(event: FightEvent) {
+  if (event.type === 'windup') {
+    playCharacterAnimation(event.side, clipFor(event.kind));
+    if (event.kind === 'special' || event.kind === 'belly_burst') {
+      cameraZoom = Math.max(cameraZoom, 2.2);
+      announce(moveName(event.side, event.kind) + '!', event.side && gameMode !== 'versus' ? 'Para o salta!' : 'Colpo grosso in arrivo', 0.7);
+    }
+  } else if (event.type === 'hit' || event.type === 'block') landed(event);
+  else if (event.type === 'whiff') synth.sfx('whiff');
+  else if (event.type === 'jump') synth.sfx('jump');
+  else if (event.type === 'guardUp') gameAudio.play('guard', event.side ? selection.cpu : selection.player);
+  else if (event.type === 'noMeter') {
+    if (!event.side || gameMode === 'versus') announce('SUPER NON CARICA', 'Colpisci con pugni e calci per riempire la barra', 0.8);
+  } else if (event.type === 'guardBreak') {
+    synth.sfx('break');
+    cameraShake = 0.3;
+    playCharacterAnimation(event.side, 'Hit');
+    announce('GUARDIA ROTTA!', 'Colpisci adesso', 1);
+  } else if (event.type === 'taunt') { synth.sfx('taunt'); say(event.side); }
+  else if (event.type === 'over') startFinale(event.winner, event.reason);
+}
+
+function startFinale(winner: 0 | 1 | null, reason: 'ko' | 'time') {
+  ended = true;
+  finale = { left: reason === 'ko' ? 1.4 : 0.8, winner };
+  fxLayer.replaceChildren();
+  synth.sfx(reason === 'ko' ? 'ko' : 'bell');
+  if (reason === 'ko') {
+    cameraShake = 0.5;
+    for (const [slot, fighter] of [[0, player], [1, cpu]] as const) if (fighter.health <= 0) {
+      gameAudio.play('ko', slot ? selection.cpu : selection.player);
+      playCharacterAnimation(slot, 'Knockdown');
+    }
+  }
+  announce(reason === 'ko' ? 'K.O.!' : 'TEMPO!', reason === 'ko' ? 'Che botta' : 'Contano i punti vita', 999);
+}
+
+function finishRound(winner: 0 | 1 | null) {
+  if (winner !== null) { playCharacterAnimation(winner, 'Victory'); say(winner, 2600); }
+  const playerName = getFighter(selection.player).name.toUpperCase();
+  const cpuName = getFighter(selection.cpu).name.toUpperCase();
+  const banner = winner === null ? 'PAREGGIO' : winner === 0 ? `${playerName} VINCE!` : `${cpuName} VINCE!`;
+  if (winner === 0) playerRounds++;
+  else if (winner === 1) cpuRounds++;
+  scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
+  updatePips();
+  matchFinished = playerRounds === 2 || cpuRounds === 2 || roundNumber >= 3;
+  const perfect = winner !== null && (winner ? cpu : player).health === 100;
+  announce(matchFinished ? (playerRounds > cpuRounds ? (gameMode === 'versus' ? `${playerName} VINCE IL MATCH!` : 'MATCH VINTO!') : cpuRounds > playerRounds ? `${cpuName} VINCE IL MATCH!` : 'MATCH IN PARITÀ') : perfect ? 'PERFETTO!' : banner,
+    matchFinished ? 'Che incontro' : 'Premi Invio o il pulsante per continuare', 999);
+  nextRoundButton.hidden = matchFinished;
+  if (matchFinished) {
+    lastMatchOutcome = { winner: playerRounds > cpuRounds ? 'player' : cpuRounds > playerRounds ? 'cpu' : 'draw', playerName, cpuName, playerRounds, cpuRounds };
+    resultDelay = 2.6;
   }
 }
+
+function showResult() {
+  fightActive = false;
+  fxLayer.replaceChildren();
+  flow = { screen: 'result', player: selection.player, cpu: selection.cpu, stage: selection.stage };
+  renderFlow();
+}
+
+// ---- the arena hazard
+const HAZARDS: Record<StageId, { name: string; draw(c: CanvasRenderingContext2D): void }> = {
+  'la-cucina': { name: 'PADELLA VOLANTE', draw: (c) => { c.fillStyle = '#2b2f38'; c.fillRect(150, 112, 100, 26); c.beginPath(); c.arc(100, 125, 72, 0, 7); c.fill(); c.fillStyle = '#8d97a8'; c.beginPath(); c.arc(100, 125, 52, 0, 7); c.fill(); } },
+  'piazza-delle-ancore': { name: 'PESCE VOLANTE', draw: (c) => { c.fillStyle = '#6fc3e8'; c.beginPath(); c.ellipse(112, 128, 92, 48, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(190, 128); c.lineTo(250, 80); c.lineTo(250, 176); c.fill(); c.fillStyle = '#10131a'; c.beginPath(); c.arc(62, 115, 10, 0, 7); c.fill(); } },
+  dop: { name: 'ARANCIA VAGANTE', draw: (c) => { c.fillStyle = '#ff8a1e'; c.beginPath(); c.arc(128, 140, 80, 0, 7); c.fill(); c.fillStyle = '#3e9b4f'; c.beginPath(); c.ellipse(160, 56, 40, 18, -0.5, 0, 7); c.fill(); c.fillStyle = '#ffd08a'; c.beginPath(); c.arc(100, 112, 18, 0, 7); c.fill(); } },
+  prenditempo: { name: 'LA CIABATTA DELLA NONNA', draw: (c) => { c.fillStyle = '#c2374e'; c.beginPath(); c.ellipse(128, 150, 112, 46, 0, 0, 7); c.fill(); c.fillStyle = '#f1c27d'; c.beginPath(); c.ellipse(132, 138, 92, 26, 0, 0, 7); c.fill(); c.strokeStyle = '#7a1b2c'; c.lineWidth = 26; c.beginPath(); c.arc(92, 140, 46, Math.PI, 0); c.stroke(); } },
+};
+const hazardSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+hazardSprite.scale.set(0.95, 0.95, 1);
+hazardSprite.visible = false;
+hazardSprite.renderOrder = 9;
+scene.add(hazardSprite);
+let hazardStage: StageId | null = null;
+function prepareHazard() {
+  hazard = createHazard();
+  hazardSprite.visible = false;
+  if (hazardStage === selection.stage) return;
+  hazardStage = selection.stage;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const context = canvas.getContext('2d');
+  if (context) { context.lineJoin = 'round'; HAZARDS[hazardStage].draw(context); }
+  hazardSprite.material.map?.dispose();
+  hazardSprite.material.map = new THREE.CanvasTexture(canvas);
+  hazardSprite.material.map.colorSpace = THREE.SRGBColorSpace;
+  hazardSprite.material.needsUpdate = true;
+}
+function runHazard(delta: number) {
+  if (!hazardsOn) return;
+  for (const event of stepHazard(hazard, [player, cpu], delta) as HazardEvent[]) {
+    if (event.type === 'warn') { synth.sfx('warn'); announce(`${HAZARDS[selection.stage].name}!`, event.dir === 1 ? 'Arriva da sinistra · salta o para' : 'Arriva da destra · salta o para', 1.15); }
+    else if (event.type === 'launch') synth.sfx('whiff');
+    else if (event.type === 'hit') { const f = event.side ? cpu : player; synth.sfx('punch'); playCharacterAnimation(event.side, 'Hit'); cameraShake = 0.25; floatText(f.x, 2.5, 'BONK!', 'callout'); }
+    else if (event.type === 'block') synth.sfx('block');
+  }
+  hazardSprite.visible = hazard.flying !== null;
+  if (hazard.flying) {
+    hazardSprite.position.set(hazard.flying.x, HAZARD_HEIGHT + 0.35, 0.6);
+    hazardSprite.material.rotation -= delta * 9 * hazard.flying.dir;
+  }
+}
+
+function updateHud() {
+  const [a, b] = fight.sides;
+  timer.textContent = String(Math.ceil(fight.remaining)).padStart(2, '0');
+  updateHealth('#player-health', '#player-health-text', player);
+  updateHealth('#cpu-health', '#cpu-health-text', cpu);
+  for (const [fill, text, state] of [[guardFill, guardText, player], [cpuGuardFill, cpuGuardText, cpu]] as const) {
+    fill.style.width = `${state.guardMeter}%`;
+    text.textContent = `DIFESA ${Math.round(state.guardMeter)}%`;
+    fill.classList.toggle('critical', state.guardMeter < 25);
+  }
+  for (const [fill, text, meter, key] of [[superFill, superText, a.meter, gameMode === 'versus' ? 'H' : 'L'], [cpuSuperFill, cpuSuperText, b.meter, gameMode === 'versus' ? 'Ò' : '']] as const) {
+    fill.style.width = `${meter}%`;
+    fill.classList.toggle('ready', meter >= 100);
+    text.classList.toggle('ready', meter >= 100);
+    text.textContent = meter >= 100 ? `SUPER PRONTA${key ? ` · ${key}` : ''}` : `SUPER ${Math.round(meter)}%`;
+  }
+  const readySuper = document.querySelector('.move-super');
+  if (readySuper && a.meter >= 100 && !readySuper.classList.contains('ready')) synth.sfx('ready');
+  readySuper?.classList.toggle('ready', a.meter >= 100);
+  synth.setIntense(!ended && Math.min(player.health, cpu.health) <= 30);
+}
+
 function resetRound() {
   Object.assign(player, createFighter(-3, 1));
   Object.assign(cpu, createFighter(3, -1));
   delete previousHealth['#player-health'];
   delete previousHealth['#cpu-health'];
-  for (const side of presented) { side.motion = createMotion(); side.health = side.fighter.health; side.pending = null; }
-  remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; playerWindup = 0; playerPendingAttack = null; playerPendingSuper = false; resolvingPlayerAttack = false; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
-  playerSuperMeter = 0;
+  for (const side of presented) { side.motion = createMotion(); side.health = side.fighter.health; side.pending = null; side.down = 0; }
+  fight = newFight(); brain = createBrain(); finale = null; resultDelay = 0; clearInput(); fxLayer.replaceChildren(); prepareHazard(); synth.sfx('bell');
+  elapsed = 0; ended = false; paused = false; matchFinished = false; cameraShake = 0;
   for (const entry of loadedCharacters) { entry.currentPose = 'idle'; entry.lockUntil = 0; entry.setPose('idle'); }
   roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
   scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
@@ -459,19 +647,7 @@ function resetRound() {
   playerVisual.root.position.set(player.x, 0, 0.45);
   cpuVisual.root.position.set(cpu.x, 0, -0.15);
   announce('FIGHT', `ROUND ${roundNumber} · AL MEGLIO DI TRE`, 2);
-  updateHealth('#player-health', '#player-health-text', player);
-  updateHealth('#cpu-health', '#cpu-health-text', cpu);
-  guardFill.style.width = `${player.guardMeter}%`;
-  guardText.textContent = `DIFESA ${Math.round(player.guardMeter)}%`;
-  guardFill.classList.toggle('critical', player.guardMeter < 30);
-  cpuGuardFill.style.width = `${cpu.guardMeter}%`;
-  cpuGuardText.textContent = `DIFESA ${Math.round(cpu.guardMeter)}%`;
-  cpuGuardFill.classList.toggle('critical', cpu.guardMeter < 30);
-  superFill.style.width = `${playerSuperMeter}%`;
-  superFill.classList.toggle('ready', playerSuperMeter >= 100);
-  superText.textContent = playerSuperMeter >= 100 ? 'SUPER READY · L' : `SUPER ${Math.round(playerSuperMeter)}%`;
-  document.querySelector('.move-super')?.classList.toggle('ready', playerSuperMeter >= 100);
-  superText.classList.toggle('ready', playerSuperMeter >= 100);
+  updateHud();
 }
 function resetMatch() {
   roundNumber = 1; playerRounds = 0; cpuRounds = 0;
@@ -485,10 +661,10 @@ function nextRound() {
 function togglePause() {
   if (ended) return;
   paused = !paused;
-  keys.clear();
+  clearInput();
   pauseButton.textContent = paused ? '▶' : 'Ⅱ';
   pauseButton.setAttribute('aria-label', paused ? 'Riprendi partita' : 'Metti in pausa');
-  if (paused) announce('PAUSA', 'Premi P o ▶ per riprendere', 999);
+  if (paused) announce('PAUSA', 'Premi Esc o ▶ per riprendere', 999);
   else announce('FIGHT', 'La partita continua', 0.8);
 }
 function toggleSound() {
@@ -505,6 +681,7 @@ function setDifficulty(level: 'easy' | 'normal' | 'hard') {
   cpuDifficulty = level;
   difficultyButton.textContent = level === 'easy' ? 'CPU · FACILE' : level === 'hard' ? 'CPU · DIFFICILE' : 'CPU · NORMALE';
   difficultyButton.setAttribute('aria-label', `Difficoltà CPU: ${level}`);
+  if (gameMode !== 'versus') fight.sides[1].setup = { ...fight.sides[1].setup, walk: CPU_TUNING[level].walk, damage: CPU_TUNING[level].damage };
   announce('DIFFICOLTÀ', level === 'easy' ? 'Allenamento rilassato' : level === 'hard' ? 'La CPU non farà sconti' : 'Sfida equilibrata', 1);
 }
 difficultyButton.addEventListener('click', () => setDifficulty(cpuDifficulty === 'easy' ? 'normal' : cpuDifficulty === 'normal' ? 'hard' : 'easy'));
@@ -512,11 +689,13 @@ const mainMenu=document.querySelector<HTMLElement>('#main-menu')!;const rosterPa
 const rosterName=document.querySelector<HTMLElement>('#roster-name')!;const rosterDescription=document.querySelector<HTMLElement>('#roster-description')!;const rosterQuote=document.querySelector<HTMLElement>('#roster-quote')!;const rosterMoves=document.querySelector<HTMLElement>('#roster-moves')!;const costumeSelect=document.querySelector<HTMLSelectElement>('#costume-select')!;const costumeStatus=document.querySelector<HTMLElement>('#costume-status')!;let selectedSlot:FighterSlot='player';
 const playerHudName=document.querySelector<HTMLElement>('.player-status .fighter-name')!;const cpuHudName=document.querySelector<HTMLElement>('.cpu-status .fighter-name')!;
 function syncFighterHud(){const p=getFighter(selection.player),c=getFighter(selection.cpu);
+  document.querySelector<HTMLElement>('.game-shell')!.dataset.mode=gameMode;difficultyButton.hidden=gameMode!=='cpu';
   document.querySelector<HTMLImageElement>('#player-portrait')!.src=getHeadPath(p.id);document.querySelector<HTMLImageElement>('#cpu-portrait')!.src=getHeadPath(c.id);
   p.moves.slice(0,3).forEach((name,index)=>{document.querySelector<HTMLElement>('#move-'+'uio'[index])!.textContent=name;});
   document.querySelector<HTMLElement>('#move-l')!.textContent=p.superName??p.moves[3]??'Super';
   playerHudName.innerHTML=p.name.toUpperCase()+' <small>'+p.subtitle.toUpperCase()+'</small>';cpuHudName.innerHTML=c.name.toUpperCase()+' <small>'+c.subtitle.toUpperCase()+'</small>';}
-async function chooseFighter(id:CharacterId,slot:FighterSlot=selectedSlot){if(selectionBusy)return;const definition=getFighter(id);if(!definition.available)return;selectionBusy=true;try{const next=updateSelection(selection,slot,id);let asset=characterAssets.get(id);if(!asset){asset=await loadCharacter(id);characterAssets.set(id,asset);}const target=slot==='player'?playerVisual.root:cpuVisual.root;for(let index=loadedCharacters.length-1;index>=0;index--){const entry=loadedCharacters[index];if(entry.source===target||entry.model===asset.root){entry.source.remove(entry.model);loadedCharacters.splice(index,1);}}if(asset.root.parent)asset.root.parent.remove(asset.root);target.add(asset.root);const costume=definition.costumes[0]??'classico';asset.setCostume(costume);asset.setPose('idle');const albiAsset=characterAssets.get('albi-sani');const albiIsActive=!!albiAsset&&(albiAsset.root.parent===playerVisual.root||albiAsset.root.parent===cpuVisual.root);if(albiIsActive&&albiAsset){const activeMaterial=albiAsset.sprite.material as THREE.SpriteMaterial;const activeTexture=activeMaterial.map;const validUv=!!activeTexture&&activeTexture.flipY===false&&activeTexture.wrapT===THREE.RepeatWrapping&&activeTexture.repeat.y===-1&&activeTexture.offset.y===1;if(validUv){mount!.dataset.albiSpriteOrientation='uv-repeat-y-negative';mount!.dataset.albiSpriteScaleY=String(albiAsset.sprite.scale.y);}else{mount!.dataset.albiSpriteOrientation='invalid';delete mount!.dataset.albiSpriteScaleY;}}else{delete mount!.dataset.albiSpriteOrientation;delete mount!.dataset.albiSpriteScaleY;}loadedCharacters.push({source:target,model:asset.root,setCostume:asset.setCostume,setPose:asset.setPose,currentPose:'idle',lockUntil:0});selection=next;mount!.dataset.playerFighter=selection.player;mount!.dataset.cpuFighter=selection.cpu;selectedSlot=slot;rosterName.textContent=(definition.name+' · '+definition.subtitle).toUpperCase();rosterDescription.textContent=definition.bio;rosterQuote.textContent=definition.quote;rosterMoves.textContent=definition.moves.join(' · ');costumeSelect.innerHTML=definition.costumes.map(value=>'<option value="'+value+'">'+value.toUpperCase()+'</option>').join('');costumeSelect.value=costume;costumeStatus.textContent='Costume '+costume+' applicato.';document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.classList.toggle('selected',button.dataset.fighter===id));syncFighterHud();}catch(error){console.error('[Friends Fighters] Cambio personaggio non riuscito:',error);costumeStatus.textContent='Caricamento non riuscito.';}finally{selectionBusy=false;}}
+function chooseFighter(id:CharacterId,slot:FighterSlot=selectedSlot):Promise<void>{chooseQueue=chooseQueue.then(()=>placeFighter(id,slot)).catch(error=>{console.error(error);});return chooseQueue;}
+async function placeFighter(id:CharacterId,slot:FighterSlot){const definition=getFighter(id);if(!definition.available)return;try{const next=updateSelection(selection,slot,id);const cacheKey=`${slot==='player'?0:1}:${id}`;let asset=characterAssets.get(cacheKey);if(!asset){asset=await loadCharacter(id);characterAssets.set(cacheKey,asset);}const target=slot==='player'?playerVisual.root:cpuVisual.root;for(let index=loadedCharacters.length-1;index>=0;index--){const entry=loadedCharacters[index];if(entry.source===target||entry.model===asset.root){entry.source.remove(entry.model);loadedCharacters.splice(index,1);}}if(asset.root.parent)asset.root.parent.remove(asset.root);target.add(asset.root);const costume=definition.costumes[0]??'classico';asset.setCostume(costume);(asset.sprite.material as THREE.SpriteMaterial).userData.twin=false;asset.setTint(slot==='cpu'&&selection.player===id?'#a9c6ff':'#ffffff');asset.setPose('idle');const albiAsset=[characterAssets.get('0:albi-sani'),characterAssets.get('1:albi-sani')].find(candidate=>candidate?.root.parent);const albiIsActive=!!albiAsset&&(albiAsset.root.parent===playerVisual.root||albiAsset.root.parent===cpuVisual.root);if(albiIsActive&&albiAsset){const activeMaterial=albiAsset.sprite.material as THREE.SpriteMaterial;const activeTexture=activeMaterial.map;const validUv=!!activeTexture&&activeTexture.flipY===false&&activeTexture.wrapT===THREE.RepeatWrapping&&activeTexture.repeat.y===-1&&activeTexture.offset.y===1;if(validUv){mount!.dataset.albiSpriteOrientation='uv-repeat-y-negative';mount!.dataset.albiSpriteScaleY=String(albiAsset.sprite.scale.y);}else{mount!.dataset.albiSpriteOrientation='invalid';delete mount!.dataset.albiSpriteScaleY;}}else{delete mount!.dataset.albiSpriteOrientation;delete mount!.dataset.albiSpriteScaleY;}loadedCharacters.push({source:target,model:asset.root,setCostume:asset.setCostume,setPose:asset.setPose,currentPose:'idle',lockUntil:0});selection=next;mount!.dataset.playerFighter=selection.player;mount!.dataset.cpuFighter=selection.cpu;selectedSlot=slot;rosterName.textContent=(definition.name+' · '+definition.subtitle).toUpperCase();rosterDescription.textContent=definition.bio;rosterQuote.textContent=definition.quote;rosterMoves.textContent=definition.moves.join(' · ');costumeSelect.innerHTML=definition.costumes.map(value=>'<option value="'+value+'">'+value.toUpperCase()+'</option>').join('');costumeSelect.value=costume;costumeStatus.textContent='Costume '+costume+' applicato.';document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.classList.toggle('selected',button.dataset.fighter===id));syncFighterHud();}catch(error){console.error('[Friends Fighters] Cambio personaggio non riuscito:',error);costumeStatus.textContent='Caricamento non riuscito.';}}
 void (async()=>{await chooseFighter(selection.player,'player');await chooseFighter(selection.cpu,'cpu');refreshAssetStatus();})();
 document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.addEventListener('click',()=>void chooseFighter(button.dataset.fighter as CharacterId)));
 document.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(button=>button.addEventListener('click',()=>{selectedSlot=button.dataset.slot as FighterSlot;document.querySelectorAll('[data-slot]').forEach(item=>item.classList.toggle('selected',item===button));}));
@@ -551,32 +730,71 @@ function card(id:string,name:string,sub:string,disabled:boolean,selected:boolean
  const portrait=img?'<img src="'+img+'" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="portrait-placeholder" hidden>'+name.slice(0,2).toUpperCase()+'</span>':'<span class="portrait-placeholder">'+name.slice(0,2).toUpperCase()+'</span>';
  return '<button class="arcade-choice'+(selected?' selected':'')+(disabled?' locked':'')+'" data-choice="'+id+'" '+(disabled?'disabled':'')+'>'+roles+portrait+'<span class="choice-caption"><b>'+name+'</b><small>'+(disabled?'PRESTO':sub)+'</small></span></button>';
 }
+const LADDER_STAGES: StageId[] = ['piazza-delle-ancore', 'prenditempo', 'dop'];
+const LADDER_LEVELS = ['easy', 'normal', 'hard'] as const;
+let ladder: { rivals: CharacterId[]; index: number; startedAt: number } | null = null;
+let shared: { player: CharacterId; cpu: CharacterId; stage: StageId } | null = (() => {
+  const query = new URLSearchParams(window.location.search);
+  const p = query.get('p') ?? '', c = query.get('c') ?? '', st = query.get('s') ?? '';
+  return Object.hasOwn(ROSTER, p) && Object.hasOwn(ROSTER, c) && Object.hasOwn(STAGES, st)
+    ? { player: p as CharacterId, cpu: c as CharacterId, stage: st as StageId } : null;
+})();
+function startLadderStep() {
+  chosenCpu = ladder!.rivals[ladder!.index];
+  chosenStage = LADDER_STAGES[ladder!.index % LADDER_STAGES.length];
+  setDifficulty(LADDER_LEVELS[ladder!.index]);
+  flow = { screen: 'vs-screen', player: chosenPlayer, cpu: chosenCpu, stage: chosenStage };
+  renderFlow();
+}
+async function shareChallenge(button: HTMLButtonElement) {
+  const url = `${window.location.origin}${window.location.pathname}?p=${selection.player}&c=${selection.cpu}&s=${selection.stage}`;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Friends Fighters', text: 'Ti sfido a Friends Fighters!', url });
+    else { await navigator.clipboard.writeText(url); button.textContent = 'LINK COPIATO ✓'; }
+  } catch { button.textContent = url; }
+}
+function ladderSummary(won: boolean): string {
+  if (!ladder) return '';
+  if (!won) return `<p class="arcade-note">Torneo · incontro ${ladder.index + 1} di ${ladder.rivals.length}</p>`;
+  if (ladder.index < ladder.rivals.length - 1) return `<p class="arcade-note">Prossimo avversario: ${getFighter(ladder.rivals[ladder.index + 1]).name}</p>`;
+  const seconds = Math.round((performance.now() - ladder.startedAt) / 1000);
+  const best = Number(stored('friends-fighters:ladder-best')) || Infinity;
+  if (seconds < best) store('friends-fighters:ladder-best', String(seconds));
+  return `<p class="arcade-note champion">🏆 CAMPIONE DEL QUARTIERE · ${seconds}s${seconds < best ? ' · NUOVO RECORD' : ` · record ${best}s`}</p>`;
+}
 function renderFlow(){
- arcadeRoot.innerHTML='';arcadeRoot.hidden=flow.screen==='fight';if(flow.screen==='fight'){fightActive=true;return;}fightActive=false;keys.clear();
+ arcadeRoot.innerHTML='';arcadeRoot.hidden=flow.screen==='fight';if(flow.screen==='fight'){fightActive=true;return;}fightActive=false;clearInput();
+ if(flow.screen!=='vs-screen')synth.music('menu');
  const p=document.createElement('div');p.className='arcade-panel';
  const back='<button class="arcade-back" data-action="back">← INDIETRO</button>';
- if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions"><label class="nsfw-audio-control"><input id="nsfw-audio" type="checkbox" '+(gameAudio.isNsfwAllowed()?'checked':'')+'> Consenti audio contrassegnato NSFW</label><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" disabled>MULTIPLAYER <small>IN ARRIVO</small></button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 PLAYER · VS CPU · BEST OF THREE</p>';
- else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>PLAYER VS CPU</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">FACILE / NORMALE / DIFFICILE</button></p>';
- else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">PLAYER</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">CPU</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?getPortraitPath(f.id):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
+ if(flow.screen==='menu')p.innerHTML='<div class="arcade-logo"><span>FF</span><div><small>THE FRIENDS ARENA</small><h1>FRIENDS<br>FIGHTERS</h1></div></div><div class="arcade-actions">'+(shared?'<button class="arcade-primary" data-action="challenge">ACCETTA LA SFIDA · '+ROSTER[shared.player].name.toUpperCase()+' VS '+ROSTER[shared.cpu].name.toUpperCase()+'</button>':'')+'<label class="nsfw-audio-control"><input id="music-toggle" type="checkbox" '+(synth.isMusicOn()?'checked':'')+'> Musica</label><label class="nsfw-audio-control"><input id="hazard-toggle" type="checkbox" '+(hazardsOn?'checked':'')+'> Eventi d’arena (ciabatte volanti e simili)</label><label class="nsfw-audio-control"><input id="nsfw-audio" type="checkbox" '+(gameAudio.isNsfwAllowed()?'checked':'')+'> Consenti audio contrassegnato NSFW</label><button class="arcade-primary" data-action="play">GIOCA ▶</button><button class="arcade-secondary" data-action="controls">COMANDI</button></div><p class="arcade-kicker">1 O 2 GIOCATORI · AL MEGLIO DI TRE</p>';
+ else if(flow.screen==='mode')p.innerHTML=back+'<p class="arcade-eyebrow">SCEGLI MODALITÀ</p><h2>COME VUOI GIOCARE?</h2><button class="arcade-primary wide" data-action="mode">ARCADE <small>CONTRO LA CPU</small></button><button class="arcade-secondary wide" data-action="mode-ladder">TORNEO <small>TRE RIVALI DI FILA</small></button><button class="arcade-secondary wide" data-action="mode-versus">2 GIOCATORI <small>STESSA TASTIERA</small></button><p class="arcade-note">Difficoltà CPU: <button data-action="difficulty">FACILE / NORMALE / DIFFICILE</button></p>';
+ else if(flow.screen==='fighter-select')p.innerHTML=back+'<p class="arcade-eyebrow">SELEZIONE COMBATTENTI</p><h2>SCEGLI IL TUO FIGHTER</h2><div class="arcade-slot-tabs"'+(gameMode==='ladder'?' hidden':'')+'><button data-slot="player" class="'+(selectedSlot==='player'?'selected':'')+'">'+(gameMode==='versus'?'GIOCATORE 1':'PLAYER')+'</button><button data-slot="cpu" class="'+(selectedSlot==='cpu'?'selected':'')+'">'+(gameMode==='versus'?'GIOCATORE 2':'CPU')+'</button></div><p class="arcade-note">Seleziona lo slot e il combattente.</p><div class="arcade-grid">'+Object.values(ROSTER).map(f=>card(f.id,f.name,f.subtitle,!f.available,(selectedSlot==='player'?chosenPlayer:chosenCpu)===f.id,f.available?getPortraitPath(f.id):undefined)).join('')+'</div><button class="arcade-primary wide" data-action="fighters-next">CONFERMA COMBATTENTI →</button>';
  else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.subtitle,!s.available,chosenStage===s.id,s.preview)).join('')+'</div>';
- else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+'<img src="'+getPortraitPath(a.id)+'" alt="'+a.name+'">'+'<b>'+a.name.toUpperCase()+'</b><small>PLAYER</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+'<img src="'+getPortraitPath(b.id)+'" alt="'+b.name+'">'+'<b>'+b.name.toUpperCase()+'</b><small>CPU</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
- else if(flow.screen==='result'){const outcome=lastMatchOutcome;const title=outcome?.winner==='player'?'VITTORIA!':outcome?.winner==='cpu'?'SCONFITTA':outcome?'PAREGGIO':'MATCH TERMINATO';const subtitle=outcome?(outcome.winner==='draw'?`${outcome.playerName} ${outcome.playerRounds} — ${outcome.cpuRounds} ${outcome.cpuName}`:`${outcome.winner==='player'?outcome.playerName:outcome.cpuName} VINCE (${outcome.playerRounds} — ${outcome.cpuRounds})`):'RIVINCITA?';p.innerHTML=`<p class="arcade-eyebrow">${title}</p><h2>${subtitle}</h2><button class="arcade-primary wide" data-action="rematch">REMATCH</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>`;}
- else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note">Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L<br>Mosse U / I / O · Pausa P</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
+ else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+'<img src="'+getPortraitPath(a.id)+'" alt="'+a.name+'">'+'<b>'+a.name.toUpperCase()+'</b><small>'+(gameMode==='versus'?'GIOCATORE 1':'PLAYER')+'</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+'<img src="'+getPortraitPath(b.id)+'" alt="'+b.name+'">'+'<b>'+b.name.toUpperCase()+'</b><small>'+(gameMode==='versus'?'GIOCATORE 2':'CPU')+'</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
+ else if(flow.screen==='result'){const outcome=lastMatchOutcome;const title=outcome?.winner==='player'?'VITTORIA!':outcome?.winner==='cpu'?'SCONFITTA':outcome?'PAREGGIO':'MATCH TERMINATO';const subtitle=outcome?(outcome.winner==='draw'?`${outcome.playerName} ${outcome.playerRounds} — ${outcome.cpuRounds} ${outcome.cpuName}`:`${outcome.winner==='player'?outcome.playerName:outcome.cpuName} VINCE (${outcome.playerRounds} — ${outcome.cpuRounds})`):'RIVINCITA?';p.innerHTML=`<p class="arcade-eyebrow">${title}</p><h2>${subtitle}</h2>${ladderSummary(outcome?.winner==='player')}${ladder&&outcome?.winner==='player'&&ladder.index<ladder.rivals.length-1?'<button class="arcade-primary wide" data-action="ladder-next">PROSSIMO AVVERSARIO →</button>':'<button class="arcade-primary wide" data-action="rematch">REMATCH</button>'}<button class="arcade-secondary wide" data-action="share">SFIDA UN AMICO</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>`;}
+ else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note"><b>1 giocatore</b><br>Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L · Mosse U / I / O · Sfottò T<br><br><b>2 giocatori</b><br>P1: A/D W S · F G H · mosse R T Y · sfottò V<br>P2: frecce · K L Ò · mosse I O P · sfottò punto (o tastierino)<br><br>Colpisci chi sta caricando per il contropiede. La guardia si può rompere.</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
  arcadeRoot.appendChild(p);
+ p.querySelector<HTMLInputElement>('#music-toggle')?.addEventListener('change',event=>synth.setMusicOn((event.currentTarget as HTMLInputElement).checked));
+ p.querySelector<HTMLInputElement>('#hazard-toggle')?.addEventListener('change',event=>{hazardsOn=(event.currentTarget as HTMLInputElement).checked;store('friends-fighters:hazards',hazardsOn?'on':'off');});
  p.querySelector<HTMLInputElement>('#nsfw-audio')?.addEventListener('change',event=>gameAudio.setNsfwAllowed((event.currentTarget as HTMLInputElement).checked));
- p.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.addEventListener('click',()=>void action(b.dataset.action!)));
+ p.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.addEventListener('click',()=>{synth.sfx('select');if(b.dataset.action==='share')void shareChallenge(b);else void action(b.dataset.action!);}));
  p.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.choice!;if(flow.screen==='fighter-select'){if(selectedSlot==='player')chosenPlayer=v as CharacterId;else chosenCpu=v as CharacterId;renderFlow();}else if(flow.screen==='stage-select'&&STAGES[v as StageId].available){chosenStage=v as StageId;sendFlow({type:'SELECT_STAGE',stage:chosenStage});}}));
  p.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(b=>b.addEventListener('click',()=>{selectedSlot=b.dataset.slot as FighterSlot;renderFlow();}));
  if(flow.screen==='vs-screen'){p.addEventListener('click',(event)=>{if((event.target as HTMLElement).closest('button'))return;void beginFight();});countVs();}
 }
 async function action(a:string){
- if(a==='play')sendFlow({type:'PLAY'});else if(a==='mode'){selectedSlot='player';sendFlow({type:'SELECT_MODE',mode:'cpu'});}else if(a==='back')sendFlow({type:'BACK'});
- else if(a==='controls')sendFlow({type:'CONTROLS'});else if(a==='fighters-next')sendFlow({type:'SELECT_FIGHTERS',player:chosenPlayer,cpu:chosenCpu});
+ if(a==='play')sendFlow({type:'PLAY'});else if(a==='mode'||a==='mode-ladder'||a==='mode-versus'){gameMode=a==='mode-ladder'?'ladder':a==='mode-versus'?'versus':'cpu';ladder=null;selectedSlot='player';sendFlow({type:'SELECT_MODE',mode:gameMode});}
+ else if(a==='challenge'&&shared){gameMode='cpu';ladder=null;chosenPlayer=shared.player;chosenCpu=shared.cpu;chosenStage=shared.stage;shared=null;flow={screen:'vs-screen',player:chosenPlayer,cpu:chosenCpu,stage:chosenStage};renderFlow();}
+ else if(a==='ladder-next'&&ladder){ladder.index++;startLadderStep();}else if(a==='back')sendFlow({type:'BACK'});
+ else if(a==='controls')sendFlow({type:'CONTROLS'});else if(a==='fighters-next'){if(gameMode==='ladder'){ladder={rivals:(Object.keys(ROSTER) as CharacterId[]).filter(id=>id!==chosenPlayer&&ROSTER[id].available),index:0,startedAt:performance.now()};startLadderStep();}else sendFlow({type:'SELECT_FIGHTERS',player:chosenPlayer,cpu:chosenCpu});}
  else if(a==='skip')await beginFight();else if(a==='menu'){clearTimeout(vsTimer);fightActive=false;flow=initialUiFlow;renderFlow();}
  else if(a==='rematch')sendFlow({type:'REMATCH'});else if(a==='difficulty'){setDifficulty(cpuDifficulty==='easy'?'normal':cpuDifficulty==='normal'?'hard':'easy');renderFlow();}
 }
 function countVs(){clearTimeout(vsTimer);vsDeadline=performance.now()+2000;const tick=()=>{const left=Math.max(0,(vsDeadline-performance.now())/1000);const n=document.querySelector<HTMLElement>('#vs-count');if(n)n.textContent=left.toFixed(1);if(left<=0)void beginFight();else vsTimer=window.setTimeout(tick,50);};tick();}
-async function beginFight(){if(flow.screen!=='vs-screen')return;clearTimeout(vsTimer);fightActive=false;await gameAudio.unlock();gameAudio.play('intro', flow.player);await loadStage(flow.stage);await chooseFighter(flow.player,'player');await chooseFighter(flow.cpu,'cpu');selection=updateStage(updateSelection(updateSelection(selection,'player',flow.player),'cpu',flow.cpu),flow.stage);resetMatch();sendFlow({type:'SKIP_VS'});}
+let starting=false;
+async function beginFight(){if(flow.screen!=='vs-screen'||starting)return;starting=true;try{await startMatch();}finally{starting=false;}}
+async function startMatch(){if(flow.screen!=='vs-screen')return;clearTimeout(vsTimer);fightActive=false;synth.unlock();await gameAudio.unlock();gameAudio.play('intro', flow.player);await loadStage(flow.stage);synth.music(flow.stage);await chooseFighter(flow.player,'player');await chooseFighter(flow.cpu,'cpu');selection=updateStage(updateSelection(updateSelection(selection,'player',flow.player),'cpu',flow.cpu),flow.stage);syncFighterHud();resetMatch();sendFlow({type:'SKIP_VS'});}
 window.addEventListener('keydown',e=>{if(flow.screen==='vs-screen'&&(e.key===' '||e.key==='Enter'||e.key==='Escape')){e.preventDefault();void beginFight();}});
 renderFlow();
 
@@ -585,54 +803,43 @@ document.querySelector<HTMLButtonElement>('#roster-back')!.addEventListener('cli
 document.querySelector<HTMLButtonElement>('#menu-difficulty')!.addEventListener('click',(event)=>{const next=cpuDifficulty==='easy'?'normal':cpuDifficulty==='normal'?'hard':'easy';setDifficulty(next);(event.currentTarget as HTMLButtonElement).textContent=next==='easy'?'FACILE':next==='hard'?'DIFFICILE':'NORMALE';});
 costumeSelect.addEventListener('change',()=>{const selected=loadedCharacters.find((entry)=>entry.source===(selectedSlot==='player'?playerVisual.root:cpuVisual.root));const ok=selected?.setCostume(costumeSelect.value)??false;costumeStatus.textContent=ok?'Costume '+costumeSelect.value+' applicato.':'Variante non presente: richiede una texture sprite dedicata per costume_'+costumeSelect.value+'.';});
 document.querySelector<HTMLButtonElement>('#start-game')!.addEventListener('click',()=>{mainMenu.hidden=true;resetMatch();});
-window.addEventListener('blur', () => { keys.clear(); player.guarding = false; });
-window.addEventListener('pagehide', () => { keys.clear(); player.guarding = false; });
-renderer.domElement.addEventListener('webglcontextlost', (event) => { event.preventDefault(); keys.clear(); if (!paused && !ended) togglePause(); announce('GRAFICA IN PAUSA', 'Ripristino del contesto 3D in corso', 999); });
+window.addEventListener('blur', clearInput);
+window.addEventListener('pagehide', clearInput);
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => synth.unlock());
+renderer.domElement.addEventListener('webglcontextlost', (event) => { event.preventDefault(); clearInput(); if (!paused && !ended) togglePause(); announce('GRAFICA IN PAUSA', 'Ripristino del contesto 3D in corso', 999); });
 renderer.domElement.addEventListener('webglcontextrestored', () => { lastFrameTime = performance.now() / 1000; announce('GRAFICA RIPRISTINATA', 'Puoi riprendere il combattimento', 1.4); });
 document.addEventListener('visibilitychange', () => {
-  keys.clear();
+  clearInput();
   if (document.hidden && !paused && !ended) togglePause();
 });
 
 window.addEventListener('keydown', (event) => {
-  const key = event.key.toLowerCase();
-  if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(key)) event.preventDefault();
-  keys.add(key);
+  const { code } = event;
+  if (code.startsWith('Arrow') || code === 'Space') event.preventDefault();
   if (event.repeat) return;
-  if (key === 'm') { toggleSound(); return; }
+  if (code === 'KeyM') { toggleSound(); return; }
   if (!fightActive) return;
-  if (key === 'p' || key === 'escape') { togglePause(); return; }
-  if (key === 'r') { if (ended) nextRound(); else resetMatch(); return; }
-  if (key === '1') { setDifficulty('easy'); return; }
-  if (key === '2') { setDifficulty('normal'); return; }
-  if (key === '3') { setDifficulty('hard'); return; }
-  if (ended || paused || player.health <= 0) return;
-  if (key === 's' || key === 'shift') { if (!player.guarding && player.guardMeter > 0) gameAudio.play('guard', selection.player); player.guarding = player.guardMeter > 0; }
-  if (key === 'j') attack('punch');
-  if (key === 'k') attack('kick');
-  if (key === 'l') attack('special');
-  if (key === 'u') attack('chef_grab');
-  if (key === 'i') attack('pan_spin');
-  if (key === 'o') attack('forced_impact');
-  if (key === 'w' || key === 'arrowup') jumpFighter(player);
+  const solo = gameMode !== 'versus';
+  if (code === 'Escape' || (solo && code === 'KeyP')) { togglePause(); return; }
+  if (ended && (code === 'Enter' || code === 'KeyR')) { event.preventDefault(); if (!finale && !matchFinished) nextRound(); return; }
+  if (solo && code === 'KeyR') { resetMatch(); return; }
+  if (gameMode === 'cpu' && /^Digit[123]$/.test(code)) { setDifficulty((['easy', 'normal', 'hard'] as const)[Number(code.at(-1)) - 1]); return; }
+  if (ended || paused) return;
+  press(code);
 });
-window.addEventListener('keyup', (event) => { keys.delete(event.key.toLowerCase()); if (event.key.toLowerCase() === 's' || event.key === 'Shift') player.guarding = false; });
+window.addEventListener('keyup', (event) => { held.delete(event.code); });
 document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
   const key = button.dataset.key!;
+  const code = `Key${key.toUpperCase()}`;
+  // On screen buttons always belong to player one.
+  const versusCode: Record<string, string> = { j: 'KeyF', k: 'KeyG', l: 'KeyH', u: 'KeyR', i: 'KeyT', o: 'KeyY', t: 'KeyV' };
+  const current = () => (gameMode === 'versus' ? versusCode[key] ?? code : code);
   button.addEventListener('pointerdown', (event) => {
     event.preventDefault();
-    if (!fightActive || ended || paused || player.health <= 0) return;
-    if (key === 'j') attack('punch');
-    else if (key === 'k') attack('kick');
-    else if (key === 'l') attack('special');
-    else if (key === 'u') attack('chef_grab');
-    else if (key === 'i') attack('pan_spin');
-    else if (key === 'o') attack('forced_impact');
-    else if (key === 'w') jumpFighter(player);
-    else if (key === 's') { if (!player.guarding && player.guardMeter > 0) gameAudio.play('guard', selection.player); keys.add(key); player.guarding = player.guardMeter > 0; }
-    else keys.add(key);
+    if (!fightActive || ended || paused) return;
+    press(current());
   });
-  for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { keys.delete(key); if (key === 's') player.guarding = false; });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { held.delete(current()); });
 });
 
 function animate() {
@@ -640,136 +847,45 @@ function animate() {
   const now = performance.now() / 1000;
   const frameDelta=sanitizeDelta(now-lastFrameTime,0.04);lastFrameTime=now;hitstopRemaining=Math.max(0,hitstopRemaining-frameDelta);const delta=hitstopRemaining>0?0:frameDelta;
   if (fightActive && !paused) elapsed += delta;
-  if (fightActive && !ended && !paused) {
-    playerVelocity = 0; cpuVelocity = 0;
-    remaining = Math.max(0, remaining - delta);
-    player.guarding = (keys.has('s') || keys.has('shift')) && player.guardMeter > 0;
-    const playerXBefore = player.x;
-    moveFighter(player, (keys.has('a') || keys.has('arrowleft') ? -1 : 0) + (keys.has('d') || keys.has('arrowright') ? 1 : 0), delta * (player.guarding ? 0.35 : 1));
-    playerVelocity = delta > 0 ? Math.abs(player.x - playerXBefore) / delta : 0;
-    tickFighter(player, delta); tickFighter(cpu, delta);
-    resolveFighterOverlap(player, cpu);
-    const distance = Math.abs(cpu.x - player.x);
-    if (playerPendingAttack) {
-      if (player.health <= 0 || cpu.health <= 0 || player.stun > 0) {
-        if (playerPendingSuper) playerSuperMeter = 100;
-        playerPendingSuper = false;
-        playerPendingAttack = null;
-        playerWindup = 0;
-      } else {
-        playerWindup -= delta;
-        if (playerWindup <= 0) {
-          const playerMove = playerPendingAttack;
-          playerPendingSuper = false;
-          playerPendingAttack = null;
-          playerWindup = 0;
-          resolvingPlayerAttack = true;
-          attack(playerMove);
-          resolvingPlayerAttack = false;
-        }
+  if (fightActive && !paused) {
+    if (!ended && delta > 0) {
+      const before = [player.x, cpu.x];
+      const inputs: [FightInput, FightInput] = [humanInput(0), gameMode === 'versus' ? humanInput(1) : think(brain, fight, 1, cpuDifficulty, delta)];
+      for (const q of queued) { q.action = null; q.jump = false; }
+      const events = stepFight(fight, inputs, delta);
+      playerVelocity = Math.abs(player.x - before[0]) / delta;
+      cpuVelocity = Math.abs(cpu.x - before[1]) / delta;
+      for (const event of events) handle(event);
+      if (!ended) runHazard(delta);
+      // Keep combat direction and rendered sprite direction synchronized for both slots.
+      player.facing = cpu.x >= player.x ? 1 : -1;
+      cpu.facing = player.x >= cpu.x ? 1 : -1;
+      playerVisual.root.scale.x = getRootFacingScale(player.facing);
+      cpuVisual.root.scale.x = getRootFacingScale(cpu.facing);
+      if (!ended) {
+        playCharacterAnimation(0, playerVelocity > 3.2 ? 'Run' : playerVelocity > 0.12 ? 'Walk' : 'Idle');
+        playCharacterAnimation(1, cpuVelocity > 3.2 ? 'Run' : cpuVelocity > 0.12 ? 'Walk' : 'Idle');
+      }
+    } else if (ended) {
+      playerVelocity = 0; cpuVelocity = 0;
+      // Bodies keep falling and sliding in slow motion while the knockout plays.
+      tickFighter(player, delta * (finale ? 0.3 : 1)); tickFighter(cpu, delta * (finale ? 0.3 : 1));
+      if (finale) {
+        cameraZoom = Math.max(cameraZoom, 4);
+        finale.left -= frameDelta;
+        if (finale.left <= 0) { const { winner } = finale; finale = null; finishRound(winner); }
+      } else if (resultDelay > 0) {
+        resultDelay -= frameDelta;
+        if (resultDelay <= 0) showResult();
       }
     }
-    if (cpu.health > 0 && player.health > 0) {
-      if (cpu.stun > 0) {
-        cpuPendingAttack = null;
-        cpuWindup = 0;
-      } else if (distance > 1.55) {
-        const cpuXBefore = cpu.x;
-        moveFighter(cpu, player.x > cpu.x ? 1 : -1, delta * (cpuDifficulty === 'easy' ? 0.48 : cpuDifficulty === 'hard' ? 0.78 : 0.62));
-        cpuVelocity = delta > 0 ? Math.abs(cpu.x - cpuXBefore) / delta : 0;
-        cpuPendingAttack = null;
-        cpuWindup = 0;
-      } else if (cpuPendingAttack) {
-        cpuWindup -= delta;
-        if (cpuWindup <= 0) {
-          const cpuMove = cpuPendingAttack;
-          playCharacterAnimation(selection.cpu, cpuMove === 'belly_burst' ? 'Special' : cpuMove === 'grandpa_push' ? 'Kick' : 'Punch');
-          spawnSmear(cpuVisual, cpu.facing);
-          cpuPendingAttack = null;
-          lastCpuAttack = elapsed;
-          cpuAttackCount++;
-          const cpuHit = applyAttack(cpu, player, cpuMove, cpuDifficulty === 'easy' ? 0.78 : cpuDifficulty === 'hard' ? 1.12 : 1, getFighter(selection.cpu).attacks);
-          if (cpuHit) {
-            cpu.cooldown = Math.max(0, cpu.cooldown - getAttackProfile(cpuMove,getFighter(selection.cpu).attacks).startup);
-            playCharacterAnimation(selection.player, 'Hit');
-            playerVisual.body.rotation.z = 0.2 * cpu.facing;
-            playerVisual.arms[0].rotation.x=-0.45;cameraShake=cpuMove==='belly_burst'?0.42:cpuMove==='campanian_punch'?0.27:0.2;if(['belly_burst','campanian_punch'].includes(cpuMove))hitstopRemaining=Math.max(hitstopRemaining,cpuMove==='belly_burst'?0.068:0.052);if(cpuMove==='belly_burst')cameraZoom=2.8;
-            playImpact(cpuMove, selection.cpu); spawnImpact((player.x + cpu.x) / 2, 1.4 + (player.z + cpu.z) / 2, 0.25, cpuMove);
-            if (cpuMove === 'belly_burst') spawnSignatureEffect(cpu.x + cpu.facing * 1.1, -0.15, 'belly');
-          } else {
-            // A whiff still has recovery, so jumping away cannot bait an endless attack loop.
-            cpu.cooldown = Math.max(0, getWhiffRecovery(cpuMove,getFighter(selection.cpu).attacks) - getAttackProfile(cpuMove,getFighter(selection.cpu).attacks).startup);
-          }
-        }
-      } else if (elapsed - lastCpuAttack > (cpuDifficulty === 'easy' ? 1.65 : cpuDifficulty === 'hard' ? 0.82 : 1.15) && cpu.cooldown <= 0) {
-        cpu.facing = player.x > cpu.x ? 1 : -1;
-        cpuPendingAttack = cpuAttackCount % 5 === 4 ? 'belly_burst' : cpuAttackCount % 3 === 0 ? 'campanian_punch' : 'grandpa_push';
-        cpuWindup = getAttackProfile(cpuPendingAttack,getFighter(selection.cpu).attacks).startup;
-        playCharacterAnimation(selection.cpu, cpuPendingAttack === 'belly_burst' ? 'Special' : cpuPendingAttack === 'grandpa_push' ? 'Kick' : 'Punch');
-        cpuVisual.arms[0].rotation.x = -0.55;
-        announce('ATTENZIONE!', getFighter(selection.cpu).name+' prepara un attacco', 0.55);
-      }
+    for (const [visual, state, depth] of [[playerVisual, player, 0.45], [cpuVisual, cpu, -0.15]] as const) {
+      visual.root.position.set(state.x, state.z, depth);
+      visual.shadow.position.set(state.x, 0.018, depth);
+      visual.shadow.scale.setScalar(1 - Math.min(state.z * 0.08, 0.42));
+      (visual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(state.z * 0.06, 0.2);
     }
-    playerVisual.root.position.set(player.x, player.z, 0.45);
-    cpuVisual.root.position.set(cpu.x, cpu.z, -0.15);
-    playerVisual.shadow.position.set(player.x, 0.018, 0.45);
-    cpuVisual.shadow.position.set(cpu.x, 0.018, -0.15);
-    playerVisual.shadow.scale.setScalar(1 - Math.min(player.z * 0.08, 0.42));
-    cpuVisual.shadow.scale.setScalar(1 - Math.min(cpu.z * 0.08, 0.42));
-    (playerVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(player.z * 0.06, 0.2);
-    (cpuVisual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(cpu.z * 0.06, 0.2);
-    // Keep combat direction and rendered sprite direction synchronized for both slots.
-    player.facing = cpu.x >= player.x ? 1 : -1;
-    cpu.facing = player.x >= cpu.x ? 1 : -1;
-    playerVisual.root.scale.x = getRootFacingScale(player.facing);
-    cpuVisual.root.scale.x = getRootFacingScale(cpu.facing);
-    playerVisual.body.rotation.z = THREE.MathUtils.damp(playerVisual.body.rotation.z, 0, 10, delta);
-    cpuVisual.body.rotation.z = THREE.MathUtils.damp(cpuVisual.body.rotation.z, 0, 10, delta);
-    for (const arm of playerVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
-    if (cpuPendingAttack) cpuVisual.arms[0].rotation.x = -0.62;
-    else for (const arm of cpuVisual.arms) arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x, 0, 9, delta);
-    const walk = Math.sin(elapsed * 10) * 0.08;
-    playCharacterAnimation(selection.player, playerVelocity > 3.2 ? 'Run' : playerVelocity > 0.12 ? 'Walk' : 'Idle');
-    playCharacterAnimation(selection.cpu, cpuVelocity > 3.2 ? 'Run' : cpuVelocity > 0.12 ? 'Walk' : 'Idle');
-    playerVisual.legs[0].rotation.x = keys.size ? walk : 0;
-    playerVisual.legs[1].rotation.x = keys.size ? -walk : 0;
-    cpuVisual.legs[0].rotation.x = distance > 1.6 ? walk * 0.7 : 0;
-    cpuVisual.legs[1].rotation.x = distance > 1.6 ? -walk * 0.7 : 0;
-    if (remaining <= 0 || player.health <= 0 || cpu.health <= 0) {
-      if (player.health <= 0) {
-        gameAudio.play('ko', selection.player);
-        playCharacterAnimation(selection.player, 'Knockdown');
-      } else if (cpu.health <= 0) {
-        gameAudio.play('ko', selection.cpu);
-        playCharacterAnimation(selection.cpu, 'Knockdown');
-      }
-      if (player.health > cpu.health) playCharacterAnimation(selection.player, 'Victory');
-      else if (cpu.health > player.health) playCharacterAnimation(selection.cpu, 'Victory');
-      ended = true;
-      const playerName = getFighter(selection.player).name.toUpperCase();
-      const cpuName = getFighter(selection.cpu).name.toUpperCase();
-      const winner = player.health === cpu.health ? 'PAREGGIO' : player.health > cpu.health ? `${playerName} VINCE!` : `${cpuName} VINCE!`;
-      if (player.health > cpu.health) playerRounds++;
-      else if (cpu.health > player.health) cpuRounds++;
-      scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
-      updatePips();
-      matchFinished = playerRounds === 2 || cpuRounds === 2 || roundNumber >= 3;
-      announce(matchFinished ? (playerRounds > cpuRounds ? 'MATCH VINTO!' : cpuRounds > playerRounds ? `${cpuName} VINCE IL MATCH!` : 'MATCH IN PARITÀ') : winner, matchFinished ? 'Premi R per ricominciare' : 'Premi R o il pulsante per continuare', 999);
-      nextRoundButton.hidden = matchFinished;
-      if (matchFinished) {
-        lastMatchOutcome = {
-          winner: playerRounds > cpuRounds ? 'player' : cpuRounds > playerRounds ? 'cpu' : 'draw',
-          playerName,
-          cpuName,
-          playerRounds,
-          cpuRounds
-        };
-        fightActive = false;
-        flow = { screen: 'result', player: selection.player, cpu: selection.cpu, stage: selection.stage };
-        renderFlow();
-      }
-    }
-    if (elapsed > messageUntil && !ended && !paused) message.classList.remove('visible');
+    if (elapsed > messageUntil && !ended) message.classList.remove('visible');
   }
   if (!paused && comboStatus.textContent && elapsed > comboStatusUntil) comboStatus.textContent = '';
   for (let i = signatureEffects.length - 1; i >= 0; i--) {
@@ -832,26 +948,13 @@ function animate() {
     puff.sprite.position.x = puff.originX + Math.sin(phase) * 0.11;
     (puff.sprite.material as THREE.SpriteMaterial).opacity = 0.075 + (Math.sin(phase * 1.3) + 1) * 0.035;
   }
-  timer.textContent = String(Math.ceil(remaining)).padStart(2, '0');
-  updateHealth('#player-health', '#player-health-text', player);
-  updateHealth('#cpu-health', '#cpu-health-text', cpu);
-  guardFill.style.width = `${player.guardMeter}%`;
-  guardText.textContent = `DIFESA ${Math.round(player.guardMeter)}%`;
-  guardFill.classList.toggle('critical', player.guardMeter < 25);
-  cpuGuardFill.style.width = `${cpu.guardMeter}%`;
-  cpuGuardText.textContent = `DIFESA ${Math.round(cpu.guardMeter)}%`;
-  cpuGuardFill.classList.toggle('critical', cpu.guardMeter < 25);
-  superFill.style.width = `${playerSuperMeter}%`;
-  superFill.classList.toggle('ready', playerSuperMeter >= 100);
-  superText.textContent = playerSuperMeter >= 100 ? 'SUPER READY · L' : `SUPER ${Math.round(playerSuperMeter)}%`;
-  document.querySelector('.move-super')?.classList.toggle('ready', playerSuperMeter >= 100);
-  superText.classList.toggle('ready', playerSuperMeter >= 100);
-  if (!paused) presentFighters(delta);
+  updateHud();
+  if (!paused) presentFighters(finale ? delta * 0.4 : delta);
   cameraShake = Math.max(0, cameraShake - delta * 1.8);
   cameraZoom = THREE.MathUtils.damp(cameraZoom, 0, 4.5, frameDelta);
   const distanceFov = THREE.MathUtils.clamp((Math.abs(cpu.x - player.x) - 3.2) * 1.4, 0, 4);
   const stageFov = selection.stage==='piazza-delle-ancore'?43:36;
-  const framing = frameFighters({ playerX: player.x, cpuX: cpu.x, aspect: camera.aspect, baseFov: stageFov });
+  const framing = frameFighters({ playerX: player.x - player.facing * 2.4 * presented[0].down, cpuX: cpu.x - cpu.facing * 2.4 * presented[1].down, aspect: camera.aspect, baseFov: stageFov });
   cameraDistance = THREE.MathUtils.damp(cameraDistance, framing.distance, 4, frameDelta);
   cameraX = THREE.MathUtils.damp(cameraX, framing.x, 3, frameDelta);
   cameraLookX = THREE.MathUtils.damp(cameraLookX, framing.lookX, 3, frameDelta);
@@ -909,7 +1012,7 @@ function cleanupGame() {
   cancelAnimationFrame(animationFrameId);
   resizeObserver.disconnect();
   gameAudio.dispose();
-  if (audioContext && audioContext.state !== 'closed') void audioContext.close();
+  synth.dispose();
   for (const asset of characterAssets.values()) {
     asset.root.removeFromParent();
     asset.dispose();

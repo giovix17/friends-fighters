@@ -9,6 +9,8 @@ export interface FighterDefinition {
   bio: string;
   quote: string;
   moves: readonly string[];
+  /** The attacks behind the first three names in `moves`. */
+  signature: readonly [AttackKind, AttackKind, AttackKind];
   /** Name announced when the super connects. */
   superName?: string;
   stats: Readonly<{ power: number; speed: number; range: number }>;
@@ -24,6 +26,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     bio: 'Agile e tecnico · Ju-Jitsu, prese e combo ravvicinate',
     quote: '«Fidati, so quello che faccio!»',
     moves: ['Presa dello Chef', 'Padella Rotante', 'Impattamento Forzato', 'Ragù Esplosivo'],
+    signature: ['chef_grab', 'pan_spin', 'forced_impact'],
     stats: { power: 7, speed: 9, range: 6 },
     attacks: {
       punch: { damage: 7, range: 1.42, height: 0.82, startup: 0.07, active: 0.12, recovery: 0.2, knockback: 0.9 },
@@ -41,6 +44,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     bio: 'Corporatura robusta · Colpi pesanti, pressione e controllo dello spazio',
     quote: '«E mo’ te sistemo io...»',
     moves: ['Pancia d’Urto', 'Pugno Campano', 'Spinta del Nonno', 'O’ Schiaffo Napoletano'],
+    signature: ['belly_burst', 'campanian_punch', 'grandpa_push'],
     superName: 'O’ Schiaffo Napoletano',
     stats: { power: 10, speed: 5, range: 9 },
     attacks: {
@@ -59,6 +63,8 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     bio: 'Combattente rapidissimo · Scatti, calci lunghi e pressione aerea',
     quote: '«Non mi hai nemmeno visto arrivare.»',
     moves: ['White Flash', 'Air Force Kick', 'Ice Breaker', 'Albino Rush'],
+    signature: ['chef_grab', 'pan_spin', 'forced_impact'],
+    superName: 'Albino Rush',
     stats: { power: 8, speed: 10, range: 8 },
     attacks: {
       punch: { damage: 8, range: 1.58, height: 0.86, startup: 0.045, active: 0.1, recovery: 0.18, knockback: 1.0 },
@@ -75,6 +81,7 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
     bio: 'Cuoco di precisione · Lama veloce e colpi puliti',
     quote: '«Un taglio netto e passa la paura.»',
     moves: ['Presa dello Chef', 'Padella Rotante', 'Impattamento Forzato', 'Taglio d’Autore'],
+    signature: ['chef_grab', 'pan_spin', 'forced_impact'],
     superName: 'Taglio d’Autore',
     stats: { power: 7, speed: 9, range: 6 },
     attacks: {
