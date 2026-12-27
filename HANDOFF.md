@@ -7,7 +7,7 @@ Branch più avanzato: `audit/quality`, con **PR #21 aperta verso `main`** (nessu
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
 `npm run dev` · `npm test` (294) · `npm run build` (tipi inclusi) · `npm run test:e2e` (15, richiede la build).
-Deploy: `.github/workflows/deploy-cloudflare.yml` dopo CI riuscita su `main`. Ogni push crea anteprime Cloudflare e Vercel.
+Deploy: `main` è pubblicato da Cloudflare Workers Builds a ogni push, senza attendere la CI; il deploy da GitHub Actions (`deploy-cloudflare.yml`) oggi fallisce (credenziali Cloudflare assenti). Ogni push su altri branch crea anteprime Cloudflare e Vercel.
 
 ## 3. Architettura
 - `src/fight.ts`: regole di scontro (input → eventi), uguali per i due lati. `src/combat.ts`: stato e colpi. Senza DOM né Three.

@@ -23,6 +23,7 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - Anteprima Cloudflare: `wrangler preview` richiede `"previews": {}` in `wrangler.jsonc`. Indirizzo stabile per branch: `<branch-con-trattini>-friends-fighters.<account>.workers.dev`.
 
 ## Lezioni (errori già pagati)
+- Chi pubblica si verifica dai controlli del commit, non dai file del repository: `main` lo pubblica Cloudflare Workers Builds, non il workflow.
 - Ciò che copre il combattimento va fuori dall’arena, non spostato con le coordinate: la fine round sta nella `.dock` sotto. L’ombra di un elemento posizionato si disegna sopra chi lo segue.
 - Una posa va guardata **in movimento**: Giovanni correva con il disegno segnaposto e nessuna schermata da fermo lo mostrava.
 - L'atlante di Giovanni non è in ordine di lettura: vedi `GIOVANNI_ATLAS_INDEX`.
