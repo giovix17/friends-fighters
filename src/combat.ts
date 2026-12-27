@@ -234,3 +234,53 @@ export function sanitizeFighterState(fighter: FighterState): FighterState {
   if (fighter.z === 0 && fighter.jumpVelocity < 0) fighter.jumpVelocity = 0;
   return fighter;
 }
+
+
+/**
+ * Deterministic phase of an attack, measured from the instant its input is accepted.
+ * The renderer may animate these phases, but phase decisions belong to the combat rules.
+ */
+export type AttackPhase = 'startup' | 'active' | 'recovery' | 'complete';
+
+export function getAttackPhase(profile: AttackProfile, elapsed: number): AttackPhase {
+  const time = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
+  if (time < profile.startup) return 'startup';
+  if (time < profile.startup + profile.active) return 'active';
+  if (time < profile.startup + profile.active + profile.recovery) return 'recovery';
+  return 'complete';
+}
+
+/** Geometric facts used by hit detection; independent from Three.js/Rapier visuals. */
+export interface AttackCollision {
+  signedDistance: number;
+  horizontalDistance: number;
+  verticalDistance: number;
+  inFront: boolean;
+  withinRange: boolean;
+  verticalOverlap: boolean;
+}
+
+export function getAttackCollision(
+  attacker: FighterState,
+  defender: FighterState,
+  kind: AttackKind,
+  overrides?: Partial<Record<AttackKind, AttackProfile>>
+): AttackCollision {
+  const profile = getAttackProfile(kind, overrides);
+  const signedDistance = (defender.x - attacker.x) * attacker.facing;
+  const horizontalDistance = Math.abs(defender.x - attacker.x);
+  const verticalDistance = Math.abs(attacker.z - defender.z);
+  return {
+    signedDistance,
+    horizontalDistance,
+    verticalDistance,
+    inFront: signedDistance >= 0.12,
+    withinRange: signedDistance <= profile.range + 0.48,
+    verticalOverlap: verticalDistance <= profile.height
+  };
+}
+
+/** A guard only blocks when the defender faces the incoming attacker and has meter. */
+export function getDefenseOutcome(attacker: FighterState, defender: FighterState): 'block' | 'hit' {
+  return canGuardAgainst(attacker, defender) ? 'block' : 'hit';
+}
