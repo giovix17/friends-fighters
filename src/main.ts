@@ -769,6 +769,9 @@ function animate() {
   guardFill.style.width = `${player.guardMeter}%`;
   guardText.textContent = `DIFESA ${Math.round(player.guardMeter)}%`;
   guardFill.classList.toggle('critical', player.guardMeter < 25);
+  cpuGuardFill.style.width = `${cpu.guardMeter}%`;
+  cpuGuardText.textContent = `DIFESA ${Math.round(cpu.guardMeter)}%`;
+  cpuGuardFill.classList.toggle('critical', cpu.guardMeter < 25);
   superFill.style.width = `${playerSuperMeter}%`;
   superFill.classList.toggle('ready', playerSuperMeter >= 100);
   superText.textContent = playerSuperMeter >= 100 ? 'SUPER READY · PREMI L' : `SUPER ${Math.round(playerSuperMeter)}% · PUGNO +22 · CALCIO +34`;
