@@ -1,29 +1,39 @@
-{\rtf1\ansi\ansicpg1252\cocoartf2909
-\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fmodern\fcharset0 Courier;}
-{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
-{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;}
-\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
-\deftab720
-\pard\pardeftab720\partightenfactor0
+# Friends Fighters
 
-\f0\fs26 \cf0 \expnd0\expndtw0\kerning0
-\outl0\strokewidth0 \strokec2 # Friends Fighters\
-\
-Gioco picchiaduro browser-based con architettura 2.5D HD-Sprite.\
-Stack: React, TypeScript, Three.js, Rapier Physics.\
-\
-## Comandi chiave\
-- Avvio dev: `npm run dev`\
-- Controllo tipi: `npx tsc --noEmit`\
-- Build produzione: `npm run build`\
-\
-## Architettura e principi\
-- Mantieni separati: fisica/simulazione (Rapier), rendering 3D/sprite (Three.js) e UI/HUD (React).\
-- Fai modifiche minime e mirate: non riscrivere interi file se basta una patch locale.\
-- Non modificare asset, sprite, file audio o configurazione di deploy senza richiesta esplicita.\
-- Non leggere cartelle pesanti (`node_modules`, `dist`, `build`, cartelle di sprite/audio grezzi) salvo stretta necessit\'e0.\
-\
-## Regole di verifica\
-- Prima di considerare completato qualsiasi task, esegui `npx tsc --noEmit`.\
-- Se modifichi loader, import o logica di caricamento asset, esegui anche `npm run build`.\
-- Rispondi in modo conciso: causa del problema, file modificati, esito dei controlli.}
+Picchiaduro 2.5D (sprite HD) nel browser. Vite, TypeScript, Three.js, Rapier; deploy statico su Cloudflare.
+**Niente React**: HUD e menu sono DOM puro. Non aggiungerlo senza richiesta.
+
+## Architettura
+- `src/main.ts`: game loop, input, CPU, round, scena Three.js, effetti, Rapier, HUD/menu. Monolitico: cerca il simbolo, non leggerlo tutto.
+- `index.html`, `src/style.css`: markup e stile di HUD/menu.
+- `src/combat.ts`: regole e stato dei combattenti, senza DOM né Three.js (mantienilo così).
+- `src/characterLoader.ts`, `src/spriteOrientation.ts`: sprite e pose.
+- `src/roster.ts`, `src/stages.ts`, `src/stages/`: personaggi e arene.
+- `src/uiFlow.ts`, `src/selection.ts`: schermate e selezione. `src/audio.ts`: voci.
+- `server/`, `database/`: API opzionale, non usata dal gioco.
+
+Rapier oggi non influisce sul combattimento: i colpi si risolvono in `combat.ts`.
+
+## Comandi
+`npm run dev` · `npx tsc --noEmit` · `npm test` · `npm run build` · `npm run test:e2e` (richiede la build)
+
+## Vincoli permanenti
+- Non toccare asset, sprite, audio, `wrangler.jsonc` o `.github/workflows/` senza richiesta esplicita; per la CI serve anche una motivazione scritta.
+- Modifiche locali non tue (es. di Antigravity): non sovrascriverle, annullarle o includerle in un commit.
+- Niente nuove dipendenze o servizi a pagamento senza autorizzazione.
+- Niente merge su `main` né deploy.
+- Riporta solo risultati di comandi eseguiti davvero.
+
+## Git e test
+- Prima di modificare: `git status --short` e `git diff --stat`.
+- Lavora su un branch; commit, push e PR solo su richiesta.
+- Durante lo sviluppo test mirati; suite completa solo prima di una PR (`/verify full`).
+- Dettagli: `docs/dev-workflow.md`. Difetti noti: `docs/known-issues.md`.
+
+## Token
+- `grep` mirato e letture a intervalli; non rileggere file già analizzati.
+- Non leggere `node_modules`, `dist` o sorgenti grezzi di sprite/audio salvo stretta necessità.
+- Riporta errori e riepiloghi, non output integrali.
+- Subagent solo per lavoro davvero parallelo o revisione indipendente, mai per compiti banali.
+- `HANDOFF.md` e `IMPROVEMENTS.md` sono note storiche: fa fede il codice.
+- Risposte concise: causa, file modificati, esito dei controlli.

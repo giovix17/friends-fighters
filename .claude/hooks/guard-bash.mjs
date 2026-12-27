@@ -1,0 +1,89 @@
+// PreToolUse for Bash. A text-based safety net, not a sandbox. Denials are checked before questions.
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { decide, git, input, isAsset, isSecret, isSensitive, preexisting, repoPath, root, typecheck } from './lib.mjs';
+import { RESTRICTED_AGENTS, violation } from './readonly-bash.mjs';
+
+const data = input();
+const raw = data.tool_input?.command ?? '';
+const restricted = RESTRICTED_AGENTS[data.agent_type];
+const refusal = restricted ? violation(restricted, raw) : '';
+if (refusal) decide('deny', refusal);
+
+const cwd = root(data);
+const command = raw
+  .replace(/["']/g, '')
+  .replace(/\bgit(?:\s+(?:-C|-c)\s+\S+|\s+--no-pager|\s+--(?:git-dir|work-tree)=\S+)+/g, 'git');
+const has = (pattern) => pattern.test(command);
+const segments = command.split(/&&|\|\||[;|\n]/).map((s) => s.trim()).filter(Boolean);
+const branch = () => { try { return git(cwd, 'branch', '--show-current').trim(); } catch { return ''; } };
+
+/** Paths a segment writes, moves or removes. */
+function targets(segment) {
+  const redirected = [...segment.matchAll(/>>?\s*([^\s<>&|]+)/g)].map((m) => m[1]).filter((t) => t !== '/dev/null');
+  const words = segment.replace(/\d?>>?\s*\S+|<\s*\S+/g, ' ').split(/\s+/).filter((w) => w && !w.startsWith('-'));
+  let written = [];
+  if (/(^|\s)(rm|mv|tee|truncate|unlink|shred|mogrify|dd)(\s|$)/.test(segment) || /(^|\s)(sed|perl)(?=\s).*\s(-\w*i|--in-place)/.test(segment)) written = words.slice(1);
+  else if (/(^|\s)(cp|rsync|install|convert|magick|ffmpeg)\s/.test(segment) && !/\bnpm\s+install\b/.test(segment)) written = words.slice(-1);
+  else if (/(^|\s)cwebp\s/.test(segment)) written = [segment.match(/\s-o\s+(\S+)/)?.[1]].filter(Boolean);
+  return [...written, ...redirected].map((t) => repoPath(cwd, t.replace(/^of=/, '')));
+}
+const written = segments.flatMap(targets);
+
+// --- Never allowed
+if (has(/\b(wrangler(@\S+)?\s+(deploy|publish|rollback|delete|preview|versions\s+(deploy|upload)|pages\s+deploy)|cf\s+previews\s+deploy|netlify(@\S+)?\s+deploy|vercel(@\S+)?\s+(deploy|promote|rollback|redeploy|--prod)|npm\s+run\s+deploy)\b/)
+  || segments.some((s) => /^(npx\s+(-\S+\s+)*)?vercel(@\S+)?$/.test(s)))
+  decide('deny', 'Deploy non consentito da Claude Code.');
+if (has(/\bgh\s+pr\s+merge\b|\bgh\s+api\b.*\/(merge|merges|auto_merge)\b/))
+  decide('deny', 'Il merge lo fa il proprietario.');
+const pushes = command.match(/\bgit\s+push\b[^;&|\n]*/g) ?? [];
+if (pushes.some((p) => /(\s|:|\+|refs\/heads\/)main(\s|:|$)|\s--(all|mirror)\b/.test(p)) || (pushes.length && branch() === 'main'))
+  decide('deny', 'Push che può raggiungere main: non consentito.');
+if (has(/\bgit\s+merge\b(?!-)/) && (branch() === 'main' || has(/\bgit\s+(checkout|switch)\s+main\b/)))
+  decide('deny', 'Merge su main non consentito.');
+if (written.some(isAsset) || has(/\bfind\b[^;&|]*(public\/assets|assets-source|\.webp)[^;&|]*(-delete|-exec)\b/))
+  decide('deny', 'Il comando modificherebbe asset originali.');
+if (written.some(isSecret) || has(/\b(wrangler\s+secret|vercel\s+env\s+(add|rm|remove|update)|gh\s+(secret|variable)\s+(set|delete|remove))\b/))
+  decide('deny', 'Segreti e variabili d’ambiente li modifica solo il proprietario.');
+
+// --- Commit checks
+if (has(/\bgit\s+commit\b/)) {
+  if (has(/\bgit\s+add\b/)) decide('deny', 'Esegui git add e git commit separatamente, così i controlli vedono i file in stage.');
+  if (branch() === 'main') decide('deny', 'Non si fa commit su main.');
+  const all = has(/\bgit\s+commit\b[^;&|]*\s(-[b-ln-z]*a[a-z]*|--all)(\s|$)/);
+  const range = all ? ['HEAD'] : ['--cached'];
+  const files = git(cwd, 'diff', '--name-only', '--diff-filter=d', ...range).split('\n').filter(Boolean);
+  const artifacts = files.filter((f) => /^(test-results|playwright-report|blob-report|dist|coverage|node_modules)\/|\.(log|tmp|swp|orig|rej|patch|tgz|tar\.gz)$|(^|\/)\.DS_Store$|^(?!public\/).*\.(png|jpe?g|webm|mp4)$/i.test(f));
+  if (artifacts.length) decide('deny', `File temporanei o artefatti in stage (toglili con git restore --staged): ${artifacts.slice(0, 8).join(', ')}`);
+  const secretFiles = files.filter(isSecret);
+  if (secretFiles.length) decide('deny', `File di segreti in stage: ${secretFiles.join(', ')}`);
+  const added = git(cwd, 'diff', '-U0', ...range).split('\n').filter((l) => l.startsWith('+')).join('\n');
+  if (/AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY/.test(added))
+    decide('deny', 'Il diff contiene quello che sembra un segreto.');
+  if (/^\+(<{7}|>{7}) /m.test(added)) decide('deny', 'Il diff contiene marcatori di conflitto.');
+  if (files.some((f) => /\.tsx?$|^tsconfig|^package\.json$/.test(f))) {
+    const errors = typecheck(cwd);
+    if (errors) decide('deny', `Controllo tipi fallito, commit fermato:\n${errors}`);
+  }
+  if (files.some(isAsset)) decide('ask', `Il commit modifica asset: ${files.filter(isAsset).join(', ')}`);
+}
+
+// --- Needs confirmation
+const destructive = /\bgit\s+(reset\s+[^;&|]*--(hard|merge|keep)|checkout\s+[^;&|]*(--\s|\.(\s|$)|-f\b|-B\b)|switch\s+[^;&|]*(-f\b|-C\b|--discard-changes|--force)|restore\b(?![^;&|]*--staged)|restore\b[^;&|]*--worktree|clean\s+[^;&|]*(-\w*f|--force)|stash\b(?!\s+(list|show))|branch\s+[^;&|]*-[DMf]\b|tag\s+-d\b|rebase\b|commit\s+[^;&|]*--amend|rm\b|apply\b(?![^;&|]*--check)|update-ref|worktree\s+remove|filter-branch|filter-repo|reflog\s+expire|gc\s+[^;&|]*--prune)/;
+if (has(destructive) || segments.some((s) => /^git\s+checkout\s/.test(s) && s.split(/\s+/).slice(2).some((w) => !w.startsWith('-') && existsSync(resolve(cwd, w)))))
+  decide('ask', 'Comando git che può far perdere lavoro non committato o riscrivere la storia.');
+if (pushes.length)
+  decide('ask', pushes.some((p) => /\s(--force\S*|-f|--delete|-d)\b|\s[+:]\S/.test(p))
+    ? 'Force push o cancellazione di un branch remoto.'
+    : 'Un push crea un’anteprima Vercel e può avviare una build Cloudflare.');
+if (has(/\bgh\s+workflow\s+run\b/)) decide('ask', 'Avvia un workflow, che può pubblicare.');
+if (has(/\brm\s+(-\w*\s+)*-\w*[rRf]|\bfind\b[^;&|]*-delete\b/)) decide('ask', 'Cancellazione ricorsiva o forzata.');
+if (written.some(isSensitive)) decide('ask', 'Il comando modifica CI, deploy o le protezioni di Claude Code.');
+const { files: dirty } = preexisting(cwd, data.session_id);
+const touched = dirty.filter((f) => written.some((t) => t === f || f.startsWith(`${t}/`)));
+if (touched.length) decide('ask', `Sovrascrive modifiche non committate: ${touched.slice(0, 5).join(', ')}`);
+if (dirty.length && has(/\bgit\s+(add\s+[^;&|]*(-A\b|--all\b|-u\b|\.(\s|$))|commit\s+[^;&|]*(\s-[b-ln-z]*a[a-z]*|--all)(\s|$))/))
+  decide('ask', 'Includerebbe anche modifiche che c’erano prima di questa sessione. Aggiungi i file per nome.');
+if (has(/\bgit\s+add\s+[^;&|]*(-f\b|--force)/)) decide('ask', 'Forza l’aggiunta di file ignorati.');
+if (has(/\b(npm\s+(install|i|add)|pnpm\s+add|yarn\s+add)\s+(-\S+\s+)*[@a-z]/i))
+  decide('ask', 'Aggiunge o aggiorna una dipendenza: serve autorizzazione.');
