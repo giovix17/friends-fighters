@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { frameFighters, lyingMargin } from './cameraFraming';
+import { fighterDepth, frameFighters, lyingMargin } from './cameraFraming';
 
 /** Projects both fighters' outer edges with a real camera, as the game positions it. */
 function edges(playerX: number, cpuX: number, aspect: number) {
@@ -79,5 +79,12 @@ describe('cinematic zoom', () => {
   it('still zooms in when the fighters are close', () => {
     expect(frameFighters({ playerX: -1, cpuX: 1, aspect: 1.75, baseFov: 36, zoom: 4 }).fov).toBe(32);
     expect(frameFighters({ playerX: -1, cpuX: 1, aspect: 0.55, baseFov: 36, zoom: 4 }).fov).toBe(48);
+  });
+});
+
+describe('both fighters stand on the same line', () => {
+  it('sits them at one depth, player just in front so the drawing order is stable', () => {
+    expect(Math.abs(fighterDepth(0) - fighterDepth(1))).toBeLessThan(0.005);
+    expect(fighterDepth(0)).toBeGreaterThan(fighterDepth(1));
   });
 });

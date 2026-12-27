@@ -3,9 +3,9 @@ import { createGameAudio } from './audio';
 import { loadCharacter, type SpritePose } from './characterLoader';
 import { getRootFacingScale, isMirrored } from './spriteOrientation';
 import { attackWeight, cancelAttack, createMotion, reactHit, startAttack, stepMotion } from './fighterMotion';
-import { frameFighters, lyingMargin } from './cameraFraming';
+import { fighterDepth, frameFighters, lyingMargin } from './cameraFraming';
 import { getFighter, getHeadPath, getPortraitPath, ROSTER, type CharacterId } from './roster';
-import { holdsPose, holdsSpecialPose, keepsArtOrientation, usesSpecialPose } from './signatureMoves';
+import { holdsPose, keepsCurrentPose, holdsSpecialPose, keepsArtOrientation, usesSpecialPose } from './signatureMoves';
 import { STAGES } from './stages';
 import { initialUiFlow, transitionUiFlow, type UiFlowState, type UiFlowEvent } from './uiFlow';
 import { getStage, type StageId } from './stages';
@@ -217,7 +217,7 @@ let fightActive = false;
 let playerVelocity = 0;
 let cpuVelocity = 0;
 let stageGroup: THREE.Group | null = stageRuntime.group;
-function playCharacterAnimation(slot: 0 | 1, clip: string) {
+function playCharacterAnimation(slot: 0 | 1, clip: string, fromLocomotion = false) {
   if ((fight.sides[slot].dash || presented[slot].roll > 0) && clip !== 'Run' && clip !== 'Hit' && clip !== 'Knockdown') return; // still rolling
   const name = slot ? selection.cpu : selection.player;
   const source = slot ? cpuVisual.root : playerVisual.root;
@@ -235,7 +235,7 @@ function playCharacterAnimation(slot: 0 | 1, clip: string) {
     clip === 'Hit' ? 'hit' :
     clip === 'Knockdown' ? 'knockdown' :
     clip === 'Victory' ? 'victory' : 'idle';
-  if ((pose === 'idle' || pose === 'walk') && !['idle', 'walk'].includes(entry.currentPose) && elapsed < entry.lockUntil) return;
+  if (keepsCurrentPose(entry.currentPose, pose, elapsed < entry.lockUntil, fromLocomotion)) return;
   if (entry.currentPose === pose) return;
   if (holdsPose(name, pose, fight.sides[slot].pending)) return;
   entry.currentPose = pose;
@@ -635,7 +635,7 @@ function dressUp() {
     const place = (sprite: THREE.Sprite, show: boolean, x: number, y: number, size: number) => {
       sprite.visible = show;
       if (!show) return;
-      sprite.position.set(fighter.x + fighter.facing * (x + presented[i].offset.x), fighter.z + y + presented[i].offset.y, i ? 0.1 : 0.7);
+      sprite.position.set(fighter.x + fighter.facing * (x + presented[i].offset.x), fighter.z + y + presented[i].offset.y, fighterDepth(i as 0 | 1) + 0.05);
       sprite.scale.set(size, size, 1);
     };
     const guarding = enzo && fighter.guarding && side.pending === null && fighter.cooldown <= 0 && !side.dash;
@@ -853,8 +853,8 @@ function resetRound() {
   comboStatus.textContent = '';
   pauseButton.textContent = 'Ⅱ';
   pauseButton.setAttribute('aria-label', 'Metti in pausa');
-  playerVisual.root.position.set(player.x, 0, 0.45);
-  cpuVisual.root.position.set(cpu.x, 0, -0.15);
+  playerVisual.root.position.set(player.x, 0, fighterDepth(0));
+  cpuVisual.root.position.set(cpu.x, 0, fighterDepth(1));
   announce('FIGHT', `ROUND ${roundNumber} · AL MEGLIO DI TRE`, 2);
   updateHud();
 }
@@ -1126,8 +1126,8 @@ function animate() {
       playerVisual.root.scale.x = getRootFacingScale(player.facing);
       cpuVisual.root.scale.x = getRootFacingScale(cpu.facing);
       if (!ended) {
-        playCharacterAnimation(0, playerVelocity > 3.2 ? 'Run' : playerVelocity > 0.12 ? 'Walk' : 'Idle');
-        playCharacterAnimation(1, cpuVelocity > 3.2 ? 'Run' : cpuVelocity > 0.12 ? 'Walk' : 'Idle');
+        playCharacterAnimation(0, playerVelocity > 3.2 ? 'Run' : playerVelocity > 0.12 ? 'Walk' : 'Idle', true);
+        playCharacterAnimation(1, cpuVelocity > 3.2 ? 'Run' : cpuVelocity > 0.12 ? 'Walk' : 'Idle', true);
       }
     } else if (ended) {
       playerVelocity = 0; cpuVelocity = 0;
@@ -1142,7 +1142,7 @@ function animate() {
         if (resultDelay <= 0) showResult();
       }
     }
-    for (const [visual, state, depth] of [[playerVisual, player, 0.45], [cpuVisual, cpu, -0.15]] as const) {
+    for (const [visual, state, depth] of [[playerVisual, player, fighterDepth(0)], [cpuVisual, cpu, fighterDepth(1)]] as const) {
       visual.root.position.set(state.x, state.z, depth);
       visual.shadow.position.set(state.x, 0.018, depth);
       visual.shadow.scale.setScalar(1 - Math.min(state.z * 0.08, 0.42));
