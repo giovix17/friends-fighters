@@ -20,3 +20,11 @@ export const usesSpecialPose = (kind: AttackKind): boolean => ['special', 'belly
 export const keepsArtOrientation = (id: CharacterId, pose: SpritePose | undefined): boolean => (id === 'big-antonio' || id === 'pasquale') && pose === 'victory'
   // The ramen bowl in Christian's banquet is lettered.
   || id === 'christian' && pose === 'special';
+
+const LOCOMOTION: readonly SpritePose[] = ['idle', 'walk', 'run'];
+/**
+ * Whether the drawing on screen must stay: a blow or a hit is not wiped by walking while it is still locked.
+ * A move that is itself drawn standing or running (the rolling charge) may still replace it.
+ */
+export const keepsCurrentPose = (current: SpritePose, next: SpritePose, locked: boolean, fromLocomotion: boolean): boolean =>
+  locked && !LOCOMOTION.includes(current) && LOCOMOTION.includes(next) && (fromLocomotion || next !== 'run');

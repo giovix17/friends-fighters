@@ -31,3 +31,9 @@ export function frameFighters({ playerX, cpuX, aspect, baseFov, playerMargin, cp
   const distance = Math.max(BASE_DISTANCE, Math.min(30, needed * 1.04));
   return { fov, distance, x: middle * follow, y: LOOK_HEIGHT + RISE * (distance / BASE_DISTANCE), lookX };
 }
+
+/**
+ * Depth of each fighter. The combat ignores depth, so both stand on one line: the same size and the same floor.
+ * The hair's breadth keeps the player drawn in front when they overlap.
+ */
+export const fighterDepth = (slot: 0 | 1): number => (slot === 0 ? 0.151 : 0.15);

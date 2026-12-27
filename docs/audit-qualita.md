@@ -3,6 +3,8 @@
 Base: `d6f906f` + audio spento. Browser: Chromium headless, desktop 1280×800, telefono emulato 390×750 e 844×390.
 Legenda: **V** verificato (misura, codice o schermata) · **I** ipotesi. Gravità: C critica, A alta, M media, B bassa.
 
+Aggiornamento: **V2, N1 e U1 corretti** (fase 1); le voci sotto descrivono lo stato misurato al momento dell’audit.
+
 ## Perché non sembra ancora un picchiaduro arcade
 1. Il colpo disegnato e il colpo calcolato non coincidono (C1, C2).
 2. I round durano 10 secondi (B1).

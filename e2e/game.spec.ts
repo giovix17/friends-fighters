@@ -263,3 +263,26 @@ for (const [screen, viewport] of [['phone', { width: 390, height: 750 }], ['desk
     expect(covered).toEqual([]);
   });
 }
+
+for (const [screen, viewport] of [['phone', { width: 390, height: 750 }], ['small phone', { width: 360, height: 640 }], ['landscape', { width: 844, height: 390 }], ['desktop', { width: 1280, height: 800 }]] as const) {
+  test(`arena cards are whole and do not overlap · ${screen}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const click = (selector: string) => page.locator(selector).evaluate((element) => (element as HTMLButtonElement).click());
+    for (const selector of ['[data-action="play"]', '[data-action="mode"]', '[data-action="fighters-next"]']) await click(selector);
+    await expect(page.locator('.stage-grid .arcade-choice')).toHaveCount(4);
+    const problems = await page.locator('.stage-grid').evaluate((grid) => {
+      const panel = grid.closest('.arcade-panel')!.getBoundingClientRect();
+      const boxes = [...grid.querySelectorAll('.arcade-choice')].map((card) => card.getBoundingClientRect());
+      const found: string[] = [];
+      boxes.forEach((a, i) => {
+        if (a.left < panel.left - 1 || a.right > panel.right + 1) found.push(`card ${i} outside the panel: ${Math.round(a.left)}-${Math.round(a.right)}`);
+        boxes.slice(i + 1).forEach((b, j) => {
+          if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) found.push(`card ${i} over card ${i + j + 1}`);
+        });
+      });
+      return found;
+    });
+    expect(problems).toEqual([]);
+  });
+}
