@@ -31,7 +31,7 @@ Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza at
 ## 5. Cosa NON funziona / manca
 Dettagli e misure: `docs/audit-qualita.md`.
 **Rotto**
-- Round da 10 s; Albisani vince circa 73%.
+- A difficoltà facile (simulazioni) Albisani vince il 18%, Big Antonio il 74%: a normale e difficile sono in fascia.
 
 **Non fatto**
 - Menu pausa / uscita dal match (`↻` riavvia il match).
@@ -47,7 +47,7 @@ Dettagli e misure: `docs/audit-qualita.md`.
 |---|---|---|---|
 | Giovanni | atlante 4×2 | ok | niente KO a terra; pugno con scarpe bianche |
 | Big Antonio | WebP+SVG | ok | run = walk |
-| Albisani (`albi-sani`) | WebP | troppo forte | ombra dipinta |
+| Albisani (`albi-sani`) | WebP | ok | ombra dipinta; `power` 0,79 |
 | Pasquale | WebP | ok | valori di Giovanni; run = walk |
 | Christian | WebP | ok | vittoria = guardia; Mangiata cut-in |
 | Enzo | WebP | ok | 10 mosse; pose pelata adattate |
@@ -83,7 +83,7 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Punti 1–6 in produzione. Prossimo: punto 7 (salute 250, round ~35 s; approvato, non ancora fatto).
+Punti 1–6 in produzione. Punto 7 nel branch `fix/balance-round-length`, in attesa di revisione e merge. Prossimo: punto 8 (menu pausa).
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ✔ Griglia arene telefono (fatto).
 2. ✔ Posa d’attacco visibile in movimento (fatto).
@@ -91,7 +91,7 @@ Punti 1–6 in produzione. Prossimo: punto 7 (salute 250, round ~35 s; approvato
 4. ✔ Normalizzazione sprite (`src/spriteFrame.ts`): proporzioni del canvas, piedi ≤0,02, Giovanni e Albisani a 1,75 m. Portata invariata: da ritarare sul disegno al punto 6.
 5. ✔ Il colpo si decide durante `active`, con l’arto disteso (`strike` in `fight.ts`).
 6. ✔ Portata per posa: `reach` e `body` in `roster.ts`, `combatSetup()`; scarto massimo 0,18 (`e2e/reach.spec.ts`). Scie escluse.
-7. Salute 250, danni −20%, Albisani ritoccato (approvato) — `combat.ts`, `roster.ts`, HUD; fatto: round ~35 s, vittorie simulate 35–65%.
+7. ✔ Salute 250 (`MAX_HEALTH`), danni ×0,8 (`DAMAGE_SCALE`) per `power` del personaggio; round ~32–36 s, vittorie 35–65% a normale e difficile (`src/balance.test.ts`).
 8. Menu pausa (riprendi, round, selezione, menu) — `main.ts`, `uiFlow.ts`; fatto: nessun timer o effetto residuo.
 9. ★ Ombre sfumate per corporatura — `main.ts`.
 10. ★ Bersagli ≥44 px e testi ≥11 px — `ui.css`.
