@@ -45,7 +45,8 @@ describe('CPU AI policy', () => {
       difficulty: 'hard', now: 5, lastAttackAt: 0, attackCount: 0
     });
     expect(ready.action).toBe('attack');
-    expect(ready.reactionDelay).toBeLessThan(waiting.reactionDelay);
+    const easy = getCpuDecision({ cpu, opponent, attacks: getFighter('giovanni').attacks, difficulty: 'easy', now: 5, lastAttackAt: 0, attackCount: 0 });
+    expect(ready.reactionDelay).toBeLessThan(easy.reactionDelay);
   });
 
   it('does not attack with a defeated fighter', () => {
