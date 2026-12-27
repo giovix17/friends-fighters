@@ -234,7 +234,11 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
     },
     dispose() {
       for (const texture of textures.values()) texture.dispose();
-      if (id === 'giovanni' && giovanniAtlasPromise) void giovanniAtlasPromise.then(bitmap => bitmap?.close());
+      if (id === 'giovanni' && giovanniAtlasPromise) {
+        const pending = giovanniAtlasPromise;
+        giovanniAtlasPromise = null;
+        void pending.then(bitmap => bitmap?.close());
+      }
       material.dispose();
     }
   };

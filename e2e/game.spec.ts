@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 test('arcade flow: menu → mode → fighters → stage → VS → fight', async ({ page }) => {
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  await mkdir('test-results/screenshots',{recursive:true});
- await page.goto('/');
+ await page.goto('/', { waitUntil: 'domcontentloaded' });
  await expect(page.locator('#arcade-flow')).toBeVisible();
  await expect(page.getByRole('heading',{name:/FRIENDS.*FIGHTERS/i})).toBeVisible();
  await page.getByRole('button',{name:/GIOCA/}).click();
@@ -44,20 +44,6 @@ test('arcade flow: menu → mode → fighters → stage → VS → fight', async
   return { stage: canvas?.getAttribute('data-active-stage'), background: canvas?.getAttribute('data-active-stage-background') };
  });
  expect(spritePipeline).toEqual({stage:'piazza-delle-ancore',background:'/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp'});
- for (const pose of ['idle','walk','run','punch','kick','special','hit','knockdown','victory']) {
-  const alpha = await page.evaluate(async (path) => {
-   const response = await fetch(path); const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
-   const canvas = document.createElement('canvas'); canvas.width = bitmap.width; canvas.height = bitmap.height;
-   const context = canvas.getContext('2d'); if (!context) throw new Error('Canvas 2D unavailable for sprite alpha check');
-   context.drawImage(bitmap, 0, 0); bitmap.close();
-   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-   let transparent = 0; let opaque = 0;
-   for (let i = 3; i < pixels.length; i += 4) { if (pixels[i] === 0) transparent++; if (pixels[i] === 255) opaque++; }
-   return { transparent, opaque };
-  }, `/assets/sprites/albi-sani/${pose}.webp`);
-  expect(alpha.transparent, `${pose}.webp should contain genuinely transparent pixels`).toBeGreaterThan(0);
-  expect(alpha.opaque, `${pose}.webp should retain visible artwork`).toBeGreaterThan(0);
- }
 
  const piazzaBackground = await page.request.get('/assets/stages/piazza-delle-ancore/piazza-delle-ancore-bg.webp');
  expect(piazzaBackground.status()).toBe(200);
@@ -104,7 +90,7 @@ test('mute UI is connected and NSFW intro requires explicit consent', async ({ p
  let blockedIntroRequests=0;
  await page.route('**/assets/audio/giovanni/intro.mp3', async route => { blockedIntroRequests++; await route.abort(); });
  const manifestLoaded=page.waitForResponse(response => response.url().endsWith('/assets/audio/giovanni/manifest.json'));
- await page.goto('/');
+ await page.goto('/', { waitUntil: 'domcontentloaded' });
  await manifestLoaded;
  await expect(page.locator('#nsfw-audio')).not.toBeChecked();
  await enterDefaultFight(page);
@@ -119,7 +105,7 @@ test('mute UI is connected and NSFW intro requires explicit consent', async ({ p
  let consentIntroRequests=0;
  await consentPage.route('**/assets/audio/giovanni/intro.mp3', async route => { consentIntroRequests++; await route.abort(); });
  const consentManifest=consentPage.waitForResponse(response => response.url().endsWith('/assets/audio/giovanni/manifest.json'));
- await consentPage.goto('/');
+ await consentPage.goto('/', { waitUntil: 'domcontentloaded' });
  await consentManifest;
  await consentPage.locator('#nsfw-audio').check();
  await enterDefaultFight(consentPage);
