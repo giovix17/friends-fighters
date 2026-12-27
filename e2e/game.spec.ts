@@ -118,12 +118,19 @@ test('mute UI is connected and NSFW intro requires explicit consent', async ({ p
 test('real combat applies damage, CPU and player guard drain, and mute state', async ({ page }) => {
  await page.goto('/', { waitUntil: 'domcontentloaded' });
  await enterDefaultFight(page);
- // Make the CPU's documented defensive decision reproducible for this combat regression.
+ // Reproduce the CPU guard decision and close the distance deliberately before the combo.
  await page.evaluate(() => { Math.random = () => 0.01; });
- await page.waitForTimeout(2200);
+ await page.keyboard.press('1');
+ await page.keyboard.down('d');
+ await page.waitForTimeout(650);
+ await page.keyboard.up('d');
  await page.keyboard.press('j');
- await expect.poll(async () => Number((await page.locator('#cpu-health-text').innerText()).split('/')[0]), { timeout: 8000, intervals: [50, 100, 200] }).toBeLessThan(100);
+ await expect.poll(async () => Number((await page.locator('#cpu-health-text').innerText()).split('/')[0]), { timeout: 5000, intervals: [50, 100] }).toBeLessThan(100);
+ const healthAfterPunch = Number((await page.locator('#cpu-health-text').innerText()).split('/')[0]);
  await expect.poll(async () => Number.parseFloat(await page.locator('#cpu-guard').evaluate(el => (el as HTMLElement).style.width)), { timeout: 3000, intervals: [20, 50] }).toBeLessThan(100);
+ await page.waitForTimeout(450);
+ await page.keyboard.press('k');
+ await expect.poll(async () => Number((await page.locator('#cpu-health-text').innerText()).split('/')[0]), { timeout: 5000, intervals: [50, 100] }).toBeLessThan(healthAfterPunch);
 
  await page.keyboard.down('s');
  await page.waitForTimeout(500);
