@@ -16,7 +16,7 @@ describe('roster registry', () => {
     const selected = selectFighter(initialSelection, 'player', 'albi-sani');
     expect(selected.player).toBe('albi-sani');
     expect(getFighter('albi-sani').attacks.special?.damage).toBe(26);
-    expect(getAttackProfile('kick', getFighter('albi-sani').attacks).range).toBe(2.25);
+    expect(getAttackProfile('kick', getFighter('albi-sani').attacks).range).toBe(2.3);
   });
 });
 
@@ -38,6 +38,6 @@ describe('player/cpu selection state', () => {
     expect(getAttackProfile('punch', getFighter(player.player).attacks).damage).toBe(11);
     const cpu = selectFighter(player, 'cpu', 'giovanni');
     expect(getFighter(cpu.cpu).stats.speed).toBe(9);
-    expect(getAttackProfile('punch', getFighter(cpu.cpu).attacks).damage).toBe(8);
+    expect(getAttackProfile('punch', getFighter(cpu.cpu).attacks).damage).toBe(7);
   });
 });
