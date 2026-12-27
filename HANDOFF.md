@@ -7,7 +7,7 @@ Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di l
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
 `npm run dev` · `npm test` (294) · `npm run build` (tipi inclusi) · `npm run test:e2e` (15, richiede la build).
-Deploy: `main` è pubblicato da Cloudflare Workers Builds a ogni push, senza attendere la CI; il deploy da GitHub Actions (`deploy-cloudflare.yml`) oggi fallisce (credenziali Cloudflare assenti). Ogni push su altri branch crea anteprime Cloudflare e Vercel.
+Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza attendere la CI; la CI (`ci.yml`) non pubblica. Ogni push su altri branch crea anteprime Cloudflare e Vercel.
 
 ## 3. Architettura
 - `src/fight.ts`: regole di scontro (input → eventi), uguali per i due lati. `src/combat.ts`: stato e colpi. Senza DOM né Three.
@@ -30,11 +30,8 @@ Deploy: `main` è pubblicato da Cloudflare Workers Builds a ogni push, senza att
 ## 5. Cosa NON funziona / manca
 Dettagli e misure: `docs/audit-qualita.md`.
 **Rotto**
-- Telefono: schede arena sovrapposte (`style.css:397-399`).
 - Contatto a schermo ≠ colpo: portata `range+0.48` slegata dal disegno (144/204 combinazioni "tocca ma manca"); impatto deciso a fine startup con sprite arretrato; `active` inutilizzato.
-- Attaccando in movimento la posa del colpo non compare (`run` la sovrascrive).
 - Albisani schiacciato in larghezza (0,78).
-- CPU a profondità diversa: 5% più piccola, piedi circa 19 px più alti.
 - Piedi sollevati: Giovanni, Albisani.
 - Round da 10 s; Albisani vince circa 73%.
 
@@ -88,11 +85,11 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Prossimo passo: i punti 1–3, patch piccole e indipendenti (fase 1 dell'audit).
+Fase 1 fatta nel branch `fix/audit-phase-1` (in produzione solo dopo il merge). Prossimo passo: punto 4.
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
-1. ★ Griglia arene telefono — `style.css`, `ui.css`; fatto: 4 schede intere, non sovrapposte, test e2e.
-2. ★ Posa d'attacco in movimento — `main.ts`; fatto: pugno visibile camminando.
-3. ★ Stessa profondità — `main.ts`; fatto: piedi alla stessa y.
+1. ✔ Griglia arene telefono (fatto).
+2. ✔ Posa d’attacco visibile in movimento (fatto).
+3. ✔ Stessa profondità, `fighterDepth` in `cameraFraming.ts` (fatto).
 4. Albisani non stirato e Giovanni a circa 1,75 m, piedi a terra — `characterLoader.ts`; fatto: rapporto preservato, piedi ≤0,02. Poi ritarare la portata di Albisani.
 5. Impatto sincronizzato e finestra attiva — `fight.ts`, `fighterMotion.ts`; fatto: test sui frame attivi.
 6. Portata per posa — `combat.ts`, `roster.ts`; fatto: scarto visivo ≤0,25.
@@ -111,6 +108,5 @@ Piccitto legge commit e file, prepara specifiche, rivede dopo il push, aggiorna 
 ## 11. Domande per Giovanni
 1. Chi produce i nuovi disegni di Pasquale, Christian ed Enzo?
 2. Big Antonio resta alto com'è rispetto a Giovanni a 1,75 m?
-3. Il deploy da GitHub Actions fallisce: lo si configura o si elimina, visto che pubblica già Cloudflare Workers Builds?
-4. La produzione deve attendere la CI (impostazione di Cloudflare)?
-5. Proteggere `main` (PR obbligatoria e `quality` verde)?
+3. La produzione deve attendere la CI (impostazione di Cloudflare)?
+4. Proteggere `main` (PR obbligatoria e `quality` verde)?

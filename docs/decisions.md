@@ -11,6 +11,9 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - `README.md` ha modifiche non committate da lasciare fuori dai commit.
 
 ## Decisioni tecniche
+- Il workflow GitHub di deploy è stato rimosso: pubblica solo Cloudflare Workers Builds.
+- I due combattenti stanno alla stessa profondità (`fighterDepth`); non usare `renderOrder` sul gruppo, che scavalcherebbe gli effetti.
+- Il loop di movimento non cancella una posa di colpo ancora bloccata (`keepsCurrentPose`).
 - Audio di combattimento spento con `src/audioConfig.ts`, in attesa di decisione: restano musica e click dei menu.
 - Secondo repertorio con **giù + tasto** (`down` nel roster): oggi solo Enzo. Giù si legge all’istante della pressione. Sequenze (`SEQUENCES`) e cariche (`DASHES`) sono nel motore.
 - Ciò che un personaggio indossa (casco, occhiali) segue lo spostamento della posa, non la posizione logica.

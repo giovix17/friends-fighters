@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 Richiesta: `$ARGUMENTS`
 
-**Leggi**: `wrangler.jsonc`, `.github/workflows/deploy-cloudflare.yml`; `ci.yml` solo per i trigger.
+**Leggi**: `wrangler.jsonc`; `ci.yml` solo per i trigger. La pubblicazione la fa Cloudflare Workers Builds, non GitHub Actions.
 
 **Controlla**
 - `assets.directory` coincide con l'output di `npm run build`; fallback SPA: un asset mancante risponde 200 `text/html`, quindi verifica il `content-type`.
