@@ -13,11 +13,11 @@ const WIDE_KNOCKDOWN: readonly CharacterId[] = ['big-antonio', 'pasquale'];
 /** Room to keep on each side of a knocked out fighter; undefined keeps the standing margin. */
 export const lyingMargin = (id: CharacterId): number | undefined => (WIDE_KNOCKDOWN.includes(id) ? 1.85 : undefined);
 
-export function frameFighters({ playerX, cpuX, aspect, baseFov, playerMargin, cpuMargin }: { playerX: number; cpuX: number; aspect: number; baseFov: number; playerMargin?: number; cpuMargin?: number }): Framing {
+export function frameFighters({ playerX, cpuX, aspect, baseFov, playerMargin, cpuMargin, zoom = 0 }: { playerX: number; cpuX: number; aspect: number; baseFov: number; playerMargin?: number; cpuMargin?: number; zoom?: number }): Framing {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.2 ? aspect : 0.2;
   const portrait = safeAspect < 1;
   // A taller lens on narrow screens avoids pulling the camera so far that fighters become tiny.
-  const fov = portrait ? Math.max(baseFov, 52) : baseFov;
+  const fov = (portrait ? Math.max(baseFov, 52) : baseFov) - zoom;
   const left = Math.min(playerX - (playerMargin ?? MARGIN), cpuX - (cpuMargin ?? MARGIN));
   const right = Math.max(playerX + (playerMargin ?? MARGIN), cpuX + (cpuMargin ?? MARGIN));
   const middle = (left + right) / 2;

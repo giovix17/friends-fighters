@@ -20,6 +20,7 @@ import { CPU_TUNING, createBrain, think } from './cpuBrain';
 import { createHazard, stepHazard, HAZARD_HEIGHT, type HazardEvent } from './arenaEvent';
 import { createSynth } from './synth';
 import { stickKeys } from './touchStick';
+import { pauseHint, roundHint, superReady } from './deviceText';
 
 // Voice event assets are declared in public/assets/audio/giovanni/manifest.json.
 const gameAudio = createGameAudio();
@@ -335,6 +336,18 @@ const roundNumberLabel = document.querySelector<HTMLElement>('#round-number')!;
 const scoreLine = document.querySelector<HTMLElement>('#score-line')!;
 const difficultyButton = document.querySelector<HTMLButtonElement>('#difficulty')!;
 const nextRoundButton = document.querySelector<HTMLButtonElement>('#next-round')!;
+const touchDevice = () => window.matchMedia('(pointer: coarse)').matches;
+const gameShell = document.querySelector<HTMLElement>('.game-shell')!;
+const roundBar = document.querySelector<HTMLElement>('#round-bar')!;
+/** The end of a round is told below the arena, so the winner stays in view; null puts the controls back. */
+function showRoundBar(summary: { result: string; quote: string; hint: string; next: boolean } | null) {
+  roundBar.hidden = summary === null;
+  gameShell.dataset.round = summary ? 'over' : 'live';
+  if (!summary) return;
+  for (const [id, text] of [['#round-result', summary.result], ['#round-quote', summary.quote], ['#round-hint', summary.hint]] as const)
+    roundBar.querySelector<HTMLElement>(id)!.textContent = text;
+  nextRoundButton.hidden = !summary.next;
+}
 function updatePips() {
   for (const [id, won] of [['#player-pips', playerRounds], ['#cpu-pips', cpuRounds]] as const)
     document.querySelectorAll(`${id} i`).forEach((pip, index) => pip.classList.toggle('won', index < won));
@@ -513,6 +526,8 @@ function handle(event: FightEvent) {
 function startFinale(winner: 0 | 1 | null, reason: 'ko' | 'time') {
   ended = true;
   finale = { left: reason === 'ko' ? 1.4 : 0.8, winner };
+  gameShell.dataset.round = 'ko'; // nothing left to press: floating controls get out of the picture
+  comboStatus.textContent = '';
   fxLayer.replaceChildren();
   hazardSprite.visible = false;
   synth.sfx(reason === 'ko' ? 'ko' : 'bell');
@@ -527,7 +542,7 @@ function startFinale(winner: 0 | 1 | null, reason: 'ko' | 'time') {
 }
 
 function finishRound(winner: 0 | 1 | null) {
-  if (winner !== null) { playCharacterAnimation(winner, 'Victory'); say(winner, 2600); }
+  if (winner !== null) playCharacterAnimation(winner, 'Victory');
   const playerName = getFighter(selection.player).name.toUpperCase();
   const cpuName = getFighter(selection.cpu).name.toUpperCase();
   const banner = winner === null ? 'PAREGGIO' : winner === 0 ? `${playerName} VINCE!` : `${cpuName} VINCE!`;
@@ -537,9 +552,15 @@ function finishRound(winner: 0 | 1 | null) {
   updatePips();
   matchFinished = playerRounds === 2 || cpuRounds === 2 || roundNumber >= 3;
   const perfect = winner !== null && (winner ? cpu : player).health === 100;
-  announce(matchFinished ? (playerRounds > cpuRounds ? (gameMode === 'versus' ? `${playerName} VINCE IL MATCH!` : 'MATCH VINTO!') : cpuRounds > playerRounds ? `${cpuName} VINCE IL MATCH!` : 'MATCH IN PARITÀ') : perfect ? 'PERFETTO!' : banner,
-    matchFinished ? 'Che incontro' : 'Premi Invio o il pulsante per continuare', 999);
-  nextRoundButton.hidden = matchFinished;
+  const lines = winner === null ? [] : TAUNTS[winner ? selection.cpu : selection.player];
+  message.classList.remove('visible');
+  fxLayer.replaceChildren();
+  showRoundBar({
+    result: matchFinished ? (playerRounds > cpuRounds ? (gameMode === 'versus' ? `${playerName} VINCE IL MATCH!` : 'MATCH VINTO!') : cpuRounds > playerRounds ? `${cpuName} VINCE IL MATCH!` : 'MATCH IN PARITÀ') : perfect ? 'PERFETTO!' : banner,
+    quote: lines.length ? `«${lines[tauntTurn++ % lines.length]}»` : '',
+    hint: roundHint(touchDevice(), matchFinished),
+    next: !matchFinished,
+  });
   if (matchFinished) {
     lastMatchOutcome = { winner: playerRounds > cpuRounds ? 'player' : cpuRounds > playerRounds ? 'cpu' : 'draw', playerName, cpuName, playerRounds, cpuRounds };
     resultDelay = 2.6;
@@ -547,6 +568,7 @@ function finishRound(winner: 0 | 1 | null) {
 }
 
 function showResult() {
+  showRoundBar(null);
   fightActive = false;
   fxLayer.replaceChildren();
   flow = { screen: 'result', player: selection.player, cpu: selection.cpu, stage: selection.stage };
@@ -609,7 +631,7 @@ function updateHud() {
     fill.style.width = `${meter}%`;
     fill.classList.toggle('ready', meter >= 100);
     text.classList.toggle('ready', meter >= 100);
-    text.textContent = meter >= 100 ? `SUPER PRONTA${key ? ` · ${key}` : ''}` : `SUPER ${Math.round(meter)}%`;
+    text.textContent = meter >= 100 ? superReady(touchDevice(), key) : `SUPER ${Math.round(meter)}%`;
   }
   const readySupers = document.querySelectorAll('.move-super');
   if (a.meter >= 100 && !readySupers[0]?.classList.contains('ready')) synth.sfx('ready');
@@ -629,7 +651,7 @@ function resetRound() {
   roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
   scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
   updatePips();
-  nextRoundButton.hidden = true;
+  showRoundBar(null);
   comboStatus.textContent = '';
   pauseButton.textContent = 'Ⅱ';
   pauseButton.setAttribute('aria-label', 'Metti in pausa');
@@ -653,7 +675,7 @@ function togglePause() {
   clearInput();
   pauseButton.textContent = paused ? '▶' : 'Ⅱ';
   pauseButton.setAttribute('aria-label', paused ? 'Riprendi partita' : 'Metti in pausa');
-  if (paused) announce('PAUSA', 'Premi Esc o ▶ per riprendere', 999);
+  if (paused) announce('PAUSA', pauseHint(touchDevice()), 999);
   else announce('FIGHT', 'La partita continua', 0.8);
 }
 function toggleSound() {
@@ -982,11 +1004,11 @@ function animate() {
   cameraZoom = THREE.MathUtils.damp(cameraZoom, 0, 4.5, frameDelta);
   const distanceFov = THREE.MathUtils.clamp((Math.abs(cpu.x - player.x) - 3.2) * 1.4, 0, 4);
   const stageFov = selection.stage==='piazza-delle-ancore'?43:36;
-  const framing = frameFighters({ playerX: player.x - player.facing * 2.4 * presented[0].down, cpuX: cpu.x - cpu.facing * 2.4 * presented[1].down, playerMargin: player.health <= 0 ? lyingMargin(selection.player) : undefined, cpuMargin: cpu.health <= 0 ? lyingMargin(selection.cpu) : undefined, aspect: camera.aspect, baseFov: stageFov });
+  const framing = frameFighters({ playerX: player.x - player.facing * 2.4 * presented[0].down, cpuX: cpu.x - cpu.facing * 2.4 * presented[1].down, playerMargin: player.health <= 0 ? lyingMargin(selection.player) : undefined, cpuMargin: cpu.health <= 0 ? lyingMargin(selection.cpu) : undefined, aspect: camera.aspect, baseFov: stageFov, zoom: cameraZoom });
   cameraDistance = THREE.MathUtils.damp(cameraDistance, framing.distance, 4, frameDelta);
   cameraX = THREE.MathUtils.damp(cameraX, framing.x, 3, frameDelta);
   cameraLookX = THREE.MathUtils.damp(cameraLookX, framing.lookX, 3, frameDelta);
-  camera.fov = THREE.MathUtils.damp(camera.fov, framing.fov + distanceFov - cameraZoom, 5, frameDelta);
+  camera.fov = THREE.MathUtils.damp(camera.fov, framing.fov + distanceFov, 5, frameDelta);
   camera.updateProjectionMatrix();
   camera.position.set(cameraX + Math.sin(elapsed * 83) * cameraShake, 1.48 + 2.72 * (cameraDistance / 10.8) + Math.cos(elapsed * 71) * cameraShake * 0.32, cameraDistance);
   camera.lookAt(cameraLookX, 1.48, 0);

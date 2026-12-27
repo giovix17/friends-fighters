@@ -154,3 +154,44 @@ test('Giovanni takes every pose, running included, from his atlas', async ({ pag
   await expect(page.locator('#game-canvas')).toHaveAttribute('data-cpu-fighter', 'big-antonio');
   expect(loose).toEqual([]);
 });
+
+// The end of a round must leave the winner in view: result and button live outside the arena.
+for (const [screen, viewport, touch] of [
+  ['phone upright', { width: 390, height: 750 }, true],
+  ['phone sideways', { width: 844, height: 390 }, true],
+  ['desktop', { width: 1280, height: 800 }, false],
+] as const) {
+  test.describe(`round end · ${screen}`, () => {
+    test.use({ viewport, hasTouch: touch, isMobile: touch });
+    test('keeps the arena clear and speaks to the device', async ({ page }) => {
+      test.setTimeout(150_000);
+      await page.goto('/');
+      const click = (selector: string) => page.locator(selector).evaluate((element) => (element as HTMLButtonElement).click());
+      for (const selector of ['[data-action="play"]', '[data-action="mode"]', '[data-action="fighters-next"]', '[data-choice="dop"]']) await click(selector);
+      await click('[data-action="skip"]').catch(() => {});
+      await expect(page.locator('#arcade-flow')).toBeHidden();
+      await page.keyboard.press('3'); // the hard CPU ends an idle round quickly
+      const button = page.locator('#next-round');
+      await expect(button).toBeVisible({ timeout: 90_000 });
+      await page.waitForTimeout(600);
+
+      const arena = (await page.locator('.arena-frame').boundingBox())!;
+      for (const selector of ['#next-round', '#round-bar']) {
+        const box = (await page.locator(selector).boundingBox())!;
+        expect(box.y, `${selector} below the arena`).toBeGreaterThanOrEqual(arena.y + arena.height - 1);
+        expect(box.y + box.height, `${selector} on screen`).toBeLessThanOrEqual(viewport.height);
+      }
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+      await expect(page.locator('#round-message')).not.toHaveClass(/visible/);
+      await expect(page.locator('#fx-layer .bubble')).toHaveCount(0);
+      await expect(page.locator('#round-result')).toHaveText(/VINCE|PERFETTO|PAREGGIO/);
+      await expect(page.locator('#round-hint')).toHaveText(touch ? /^Tocca/ : /Invio/);
+      if (touch) await expect(page.locator('.stick')).toBeHidden();
+
+      await button.click();
+      await expect(page.locator('#round-bar')).toBeHidden();
+      if (touch) await expect(page.locator('.stick')).toBeVisible();
+      await expect(page.locator('#round-number')).toHaveText('02');
+    });
+  });
+}

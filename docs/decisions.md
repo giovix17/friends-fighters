@@ -17,6 +17,7 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - Anteprima Cloudflare: `wrangler preview` richiede `"previews": {}` in `wrangler.jsonc`. Indirizzo stabile per branch: `<branch-con-trattini>-friends-fighters.<account>.workers.dev`.
 
 ## Lezioni (errori già pagati)
+- Ciò che copre il combattimento va fuori dall’arena, non spostato con le coordinate: la fine round sta nella `.dock` sotto. L’ombra di un elemento posizionato si disegna sopra chi lo segue.
 - Una posa va guardata **in movimento**: Giovanni correva con il disegno segnaposto e nessuna schermata da fermo lo mostrava.
 - L'atlante di Giovanni non è in ordine di lettura: vedi `GIOVANNI_ATLAS_INDEX`.
 - Un caricamento asincrono non deve toccare lo stato dell'interfaccia (la scelta finiva sulla CPU): provare anche subito dopo l'apertura, con rete lenta.

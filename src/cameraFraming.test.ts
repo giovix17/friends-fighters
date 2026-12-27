@@ -62,3 +62,22 @@ describe('a knocked out fighter against the wall', () => {
     expect(frameFighters({ playerX: -5.4, cpuX: 1, aspect: 0.6, baseFov: 36, playerMargin: lyingMargin('albi-sani') })).toEqual(plain);
   });
 });
+
+describe('cinematic zoom', () => {
+  it('never crops a fighter: it only uses the room that is left', () => {
+    for (const aspect of [0.75, 1.4, 1.75, 2.4]) {
+      for (const [a, b] of [[-5.4, 3], [-5.4, 5.4], [-1, 1]]) {
+        const frame = frameFighters({ playerX: a, cpuX: b, aspect, baseFov: 36, zoom: 4 });
+        const camera = new PerspectiveCamera(frame.fov, aspect, 0.1, 100);
+        camera.position.set(frame.x, frame.y, frame.distance);
+        camera.lookAt(frame.lookX, 1.48, 0);
+        camera.updateMatrixWorld();
+        for (const x of [a - 0.8, b + 0.8]) expect(Math.abs(new Vector3(x, 1.5, 0).project(camera).x), `${aspect} ${a} ${b}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+  it('still zooms in when the fighters are close', () => {
+    expect(frameFighters({ playerX: -1, cpuX: 1, aspect: 1.75, baseFov: 36, zoom: 4 }).fov).toBe(32);
+    expect(frameFighters({ playerX: -1, cpuX: 1, aspect: 0.55, baseFov: 36, zoom: 4 }).fov).toBe(48);
+  });
+});
