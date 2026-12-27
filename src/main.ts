@@ -3,6 +3,7 @@ import { createGameAudio } from './audio';
 import { loadCharacter, type SpritePose } from './characterLoader';
 import { getRootFacingScale, isMirrored } from './spriteOrientation';
 import { attackWeight, cancelAttack, createMotion, reactHit, startAttack, stepMotion } from './fighterMotion';
+import { floorShadow } from './spriteFrame';
 import { fighterDepth, frameFighters, lyingMargin } from './cameraFraming';
 import { combatSetup, getFighter, getHeadPath, getPortraitPath, ROSTER, type CharacterId } from './roster';
 import { holdsPose, keepsCurrentPose, holdsSpecialPose, keepsArtOrientation, usesSpecialPose } from './signatureMoves';
@@ -20,7 +21,7 @@ import { CPU_TUNING, createBrain, think } from './cpuBrain';
 import { createHazard, stepHazard, HAZARD_HEIGHT, type HazardEvent } from './arenaEvent';
 import { createSynth } from './synth';
 import { stickKeys } from './touchStick';
-import { pauseHint, roundHint, superReady } from './deviceText';
+import { roundHint, superReady, pauseHint } from './deviceText';
 
 // Voice event assets are declared in public/assets/audio/giovanni/manifest.json.
 const gameAudio = createGameAudio();
@@ -134,9 +135,16 @@ function createFighterVisual(name: string, _palette: { outfit: string; accent: s
   // Sprite animation is texture-driven; empty pivots preserve the combat animation hooks.
   const arms = [new THREE.Group(), new THREE.Group()];
   const legs = [new THREE.Group(), new THREE.Group()];
+  // A soft blob: dense under the feet, fading out to nothing.
+  const blob = document.createElement('canvas');
+  blob.width = blob.height = 128;
+  const brush = blob.getContext('2d')!;
+  const fade = brush.createRadialGradient(64, 64, 8, 64, 64, 64);
+  fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.68, 'rgba(0,0,0,.82)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+  brush.fillStyle = fade; brush.fillRect(0, 0, 128, 128);
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(name === 'Giovanni' ? 0.72 : 0.94, 40),
-    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.34, depthWrite: false })
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, opacity: 0.55, depthWrite: false })
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(0, 0.018, 0);
@@ -331,7 +339,7 @@ let cpuDifficulty: 'easy' | 'normal' | 'hard' = 'normal';
 let comboStatusUntil = 0;
 const message = document.querySelector<HTMLDivElement>('#round-message')!;
 const timer = document.querySelector<HTMLSpanElement>('#round-timer')!;
-const restart = document.querySelector<HTMLButtonElement>('#restart')!;
+const pauseMenu = document.querySelector<HTMLDivElement>('#pause-menu')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
 
@@ -844,7 +852,8 @@ function resetRound() {
   delete previousHealth['#cpu-health'];
   for (const side of presented) { side.motion = createMotion(); side.health = side.fighter.health; side.pending = null; side.down = 0; side.spin = 0; side.lunge = 0; side.roll = 0; }
   fight = newFight(); brain = createBrain(); finale = null; resultDelay = 0; clearInput(); fxLayer.replaceChildren(); prepareHazard(); synth.sfx('bell');
-  elapsed = 0; ended = false; paused = false; matchFinished = false; cameraShake = 0;
+  elapsed = 0; ended = false; matchFinished = false; messageUntil = 0;
+  setPaused(false); clearEffects();
   for (const entry of loadedCharacters) { entry.currentPose = 'idle'; entry.lockUntil = 0; entry.setPose('idle'); }
   roundNumberLabel.textContent = String(roundNumber).padStart(2, '0');
   scoreLine.textContent = `${playerRounds} — ${cpuRounds}`;
@@ -868,13 +877,20 @@ function nextRound() {
   resetRound();
 }
 function togglePause() {
-  if (ended) return;
-  paused = !paused;
+  if (ended || !fightActive) return;
+  setPaused(!paused);
+  if (!paused) announce('FIGHT', 'La partita continua', 0.8);
+}
+function setPaused(value: boolean) {
+  paused = value;
   clearInput();
   pauseButton.textContent = paused ? '▶' : 'Ⅱ';
   pauseButton.setAttribute('aria-label', paused ? 'Riprendi partita' : 'Metti in pausa');
-  if (paused) announce('PAUSA', pauseHint(touchDevice()), 999);
-  else announce('FIGHT', 'La partita continua', 0.8);
+  pauseMenu.hidden = !paused;
+  gameShell.classList.toggle('paused', paused);
+  document.querySelector<HTMLElement>('#pause-hint')!.textContent = pauseHint(touchDevice());
+  message.classList.remove('visible');
+  if (paused) pauseMenu.querySelector<HTMLButtonElement>('[data-pause="resume"]')!.focus();
 }
 function toggleSound() {
   muted = !muted;
@@ -882,7 +898,40 @@ function toggleSound() {
   soundButton.textContent = muted ? '×' : '♫';
   soundButton.setAttribute('aria-label', muted ? 'Attiva audio' : 'Disattiva audio');
 }
-restart.addEventListener('click', resetMatch);
+/** Short-lived things on the arena floor and in the air: none may survive a restart or an exit. */
+function clearEffects() {
+  for (const effect of signatureEffects.splice(0)) {
+    scene.remove(effect.group);
+    effect.group.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.geometry.dispose();
+      for (const material of [object.material].flat()) material.dispose();
+    });
+  }
+  for (const effect of impactEffects.splice(0)) { scene.remove(effect.mesh); effect.mesh.geometry.dispose(); (effect.mesh.material as THREE.Material).dispose(); }
+  for (const effect of smearEffects.splice(0)) { scene.remove(effect.sprite); (effect.sprite.material as THREE.Material).dispose(); }
+  for (const piece of food.splice(0)) { scene.remove(piece.sprite); piece.sprite.material.dispose(); }
+  for (const beam of beams.splice(0)) {
+    if (beam.sprite.material.map !== beamTexture) beam.sprite.material.map?.dispose();
+    scene.remove(beam.sprite); beam.sprite.material.dispose();
+  }
+  cameraShake = 0; cameraZoom = 0; hitstopRemaining = 0; comboStatusUntil = 0;
+}
+/** Stops the match for good and goes back to the menus. */
+function leaveMatch(event: 'CHARACTERS' | 'MENU') {
+  ladder = null;
+  resetMatch();
+  message.classList.remove('visible');
+  fightActive = false;
+  sendFlow({ type: event });
+}
+pauseMenu.querySelectorAll<HTMLButtonElement>('[data-pause]').forEach((button) => button.addEventListener('click', () => {
+  synth.sfx('select');
+  const choice = button.dataset.pause;
+  if (choice === 'resume') togglePause();
+  else if (choice === 'round') resetRound();
+  else leaveMatch(choice === 'menu' ? 'MENU' : 'CHARACTERS');
+}));
 nextRoundButton.addEventListener('click', () => { if (ended) nextRound(); });
 pauseButton.addEventListener('click', togglePause);
 soundButton.addEventListener('click', toggleSound);
@@ -1145,8 +1194,10 @@ function animate() {
     for (const [visual, state, depth] of [[playerVisual, player, fighterDepth(0)], [cpuVisual, cpu, fighterDepth(1)]] as const) {
       visual.root.position.set(state.x, state.z, depth);
       visual.shadow.position.set(state.x, 0.018, depth);
-      visual.shadow.scale.setScalar(1 - Math.min(state.z * 0.08, 0.42));
-      (visual.shadow.material as THREE.MeshBasicMaterial).opacity = 0.34 - Math.min(state.z * 0.06, 0.2);
+      const cast = floorShadow(visual === playerVisual ? selection.player : selection.cpu, { height: state.z, lying: state.health <= 0 });
+      visual.shadow.scale.set(cast.radius, cast.radius * 0.62, 1);
+      (visual.shadow.material as THREE.MeshBasicMaterial).opacity = cast.opacity;
+      visual.shadow.visible = cast.opacity > 0;
     }
     if (elapsed > messageUntil && !ended) message.classList.remove('visible');
   }
@@ -1278,6 +1329,7 @@ function cleanupGame() {
   for (const visual of [playerVisual, cpuVisual]) {
     scene.remove(visual.root, visual.shadow);
     visual.shadow.geometry.dispose();
+    (visual.shadow.material as THREE.MeshBasicMaterial).map?.dispose();
     (visual.shadow.material as THREE.Material).dispose();
   }
   for (const effect of impactEffects) {

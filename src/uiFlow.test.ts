@@ -12,3 +12,13 @@ it('skip and rematch return to VS',()=>{expect(transitionUiFlow(vs(),{type:'SKIP
 it('controls, back and menu work',()=>{const c=transitionUiFlow(initialUiFlow,{type:'CONTROLS'});expect(c.screen).toBe('controls');expect(transitionUiFlow(c,{type:'BACK'})).toEqual(initialUiFlow);expect(transitionUiFlow(fighters(),{type:'BACK'}).screen).toBe('mode');expect(transitionUiFlow(stage(),{type:'BACK'}).screen).toBe('fighter-select');expect(transitionUiFlow(vs(),{type:'BACK'}).screen).toBe('stage-select');expect(transitionUiFlow(fight(),{type:'MENU'})).toEqual(initialUiFlow);});
 it('ignores invalid transitions',()=>expect(transitionUiFlow(initialUiFlow,{type:'SKIP_VS'})).toEqual(initialUiFlow));
 });
+
+describe('leaving a running match', () => {
+  const fight = { screen: 'fight', player: 'enzo', cpu: 'pasquale', stage: 'dop' } as const;
+  it('goes back to the fighter select keeping who was chosen', () => {
+    expect(transitionUiFlow(fight, { type: 'CHARACTERS' })).toEqual({ screen: 'fighter-select', player: 'enzo', cpu: 'pasquale' });
+  });
+  it('goes back to the main menu', () => {
+    expect(transitionUiFlow(fight, { type: 'MENU' })).toEqual({ screen: 'menu' });
+  });
+});

@@ -2,7 +2,7 @@
 
 ## 1. Cos'è
 Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di luoghi reali. Browser, desktop e touch; pubblicazione prevista su Cloudflare. Giocabile dall'inizio al KO, non ancora "da arcade": **circa 65% (stima)**.
-**`main` è allineato** (`9f71c39`): PR #21–#24 mergiate da Giovanni il 27/12/2026 e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
+**`main` è allineato** (`042d019`): PR #21–#25 mergiate da Giovanni il 27/12/2026 e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
 
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
@@ -31,10 +31,9 @@ Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza at
 ## 5. Cosa NON funziona / manca
 Dettagli e misure: `docs/audit-qualita.md`.
 **Rotto**
-- A difficoltà facile (simulazioni) Albisani vince il 18%, Big Antonio il 74%: a normale e difficile sono in fascia.
+- A difficoltà facile (simulazioni CPU contro CPU) Albisani vince il 18%, Big Antonio il 74%. **Accettato da Giovanni**: la CPU facile si ritocca solo se partite vere mostrano un problema.
 
 **Non fatto**
-- Menu pausa / uscita dal match (`↻` riavvia il match).
 - Cicli di animazione: un disegno per posa.
 - 2 giocatori su touch.
 - Asset: corsa di Antonio e Pasquale; KO a terra di Giovanni ed Enzo; vittoria e Mangiata a figura intera di Christian; pose della pelata di Enzo; volto di Enzo senza foto.
@@ -83,7 +82,7 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Punti 1–6 in produzione. Punto 7 nel branch `fix/balance-round-length`, in attesa di revisione e merge. Prossimo: punto 8 (menu pausa).
+Punti 1–7 in produzione. Punti 8–10 nel branch `fix/pause-shadows-touch`, in attesa di merge: **roadmap dell’audit completata (1–10)**. Restano le voci minori dell’audit (C3, C4, V4, V5, N2, N3, S2, U5, parte di U6) e i nuovi disegni (punto 11).
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ✔ Griglia arene telefono (fatto).
 2. ✔ Posa d’attacco visibile in movimento (fatto).
@@ -92,9 +91,9 @@ Punti 1–6 in produzione. Punto 7 nel branch `fix/balance-round-length`, in att
 5. ✔ Il colpo si decide durante `active`, con l’arto disteso (`strike` in `fight.ts`).
 6. ✔ Portata per posa: `reach` e `body` in `roster.ts`, `combatSetup()`; scarto massimo 0,18 (`e2e/reach.spec.ts`). Scie escluse.
 7. ✔ Salute 250 (`MAX_HEALTH`), danni ×0,8 (`DAMAGE_SCALE`) per `power` del personaggio; round ~32–36 s, vittorie 35–65% a normale e difficile (`src/balance.test.ts`).
-8. Menu pausa (riprendi, round, selezione, menu) — `main.ts`, `uiFlow.ts`; fatto: nessun timer o effetto residuo.
-9. ★ Ombre sfumate per corporatura — `main.ts`.
-10. ★ Bersagli ≥44 px e testi ≥11 px — `ui.css`.
+8. ✔ Menu pausa: riprendi, ricomincia round, selezione, menu (`#pause-menu`, `leaveMatch`). Il pulsante ↻ è stato tolto (R riavvia il match da tastiera).
+9. ✔ Ombre sfumate legate al corpo (`floorShadow` in `spriteFrame.ts`); Albisani a terra usa solo la sua ombra dipinta.
+10. ✔ Su touch: bersagli ≥44 px e testi ≥11 px (`e2e/ui.spec.ts`).
 11. Nuovi disegni di Pasquale, Christian, Enzo nello stile di Giovanni — asset; serve l'arte (chi la produce: da definire). Dopo: rifare scale e portate.
 
 ## 10. Collaborazione

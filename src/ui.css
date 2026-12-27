@@ -383,3 +383,36 @@
 #app .arcade-grid:not(.stage-grid) .choice-caption small { text-overflow: ellipsis; letter-spacing: .5px; }
 /* The base theme lifts the fill (z-index 1): the number has to sit above it. */
 #app .health-number { z-index: 2; }
+
+/* ---------- pause menu ---------- */
+#app .pause-menu { position: absolute; inset: 0; z-index: 30; display: grid; align-content: center; justify-content: center; gap: 10px; padding: 12px; background: #080a10d9; overflow: auto; }
+#app .pause-menu[hidden] { display: none; }
+#app .pause-menu h2 { margin: 0 0 4px; text-align: center; font: italic 900 34px/1 var(--display); letter-spacing: 3px; color: var(--text); }
+#app .pause-menu button { width: min(280px, 78vw); min-height: 48px; font: 800 17px var(--display); letter-spacing: 1px; color: var(--text); background: #171d2b; border: 2px solid #3a4358; border-radius: 10px; cursor: pointer; }
+#app .pause-menu button[data-pause="resume"] { background: var(--gold); border-color: var(--gold); color: #17100a; }
+#app .pause-menu button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+/* Bubbles and numbers wait behind the menu. */
+#app .game-shell.paused #fx-layer, .game-shell.paused #fx-layer { visibility: hidden; }
+@media (max-height: 520px) and (orientation: landscape) {
+  #app .pause-menu { grid-template-columns: repeat(2, minmax(0, 220px)); }
+  #app .pause-menu h2 { grid-column: 1 / -1; font-size: 26px; }
+  #app .pause-menu button { width: 100%; }
+}
+#app .pause-menu p { margin: 0 0 6px; text-align: center; font: 700 13px var(--display); letter-spacing: 1px; color: var(--gold); }
+@media (max-height: 520px) and (orientation: landscape) { #app .pause-menu p { grid-column: 1 / -1; margin: 0; } }
+
+/* ---------- phones and touch screens: targets of at least 44px, no text under 11px ---------- */
+@media (pointer: coarse), (max-width: 720px) {
+  #app button.arcade-back { min-width: 44px; min-height: 44px; }
+  #app .arcade-slot-tabs button, #app .arcade-note button { min-height: 44px; min-width: 88px; }
+  #app .arcade-actions label.nsfw-audio-control { min-height: 44px; margin-block: 0; display: flex; align-items: center; }
+  #app .match-tools button, #app #pause, #app #sound { min-width: 44px; height: 44px; }
+  #app .difficulty-button { min-height: 44px; height: 44px; }
+  #app .pad-moves button { min-height: 44px; font-size: 11px; line-height: 1.15; white-space: normal; overflow: visible; padding-inline: 4px; }
+  #app .stick i { font-size: 11px; }
+  #app .health-number, #app .guard-label, #app .super-label, #app .super-label.ready, #app .round-label, #app .round-label b, #app #score-line, #app .fighter-name small, #app #round-message small { font-size: 11px; letter-spacing: .5px; }
+  #app .arcade-panel .arcade-kicker, #app .arcade-panel .arcade-note, #app .arcade-panel .arcade-note b, #app .arcade-panel .arcade-actions label, #app .arcade-panel button small, #app .arcade-panel .vs-fighter small, #app .arcade-panel .arcade-skip span, #app .arcade-panel small, #app .arcade-panel .role-badge, #app .arcade-panel .choice-caption small, #app .arcade-panel .stage-grid .choice-caption small, #app .arcade-panel .arcade-grid:not(.stage-grid) .choice-caption small { font-size: 11px; letter-spacing: .5px; }
+  /* Narrow fighter cards have no room for a nickname. */
+  #app .arcade-panel .arcade-grid:not(.stage-grid) .choice-caption small { display: none; }
+  #app .arcade-panel .arcade-grid.stage-grid .choice-caption small { white-space: normal; line-height: 1.2; }
+}

@@ -2,7 +2,7 @@
  * How big a fighter's drawing is in the world and where it meets the floor. Presentation only:
  * reach and collisions live in the combat rules. No DOM and no Three.js.
  */
-import type { CharacterId } from './roster';
+import { ROSTER, type CharacterId } from './roster';
 import type { SpritePose } from './characterLoader';
 
 export interface SpriteFrame {
@@ -45,4 +45,14 @@ const HEIGHT: Record<CharacterId, number> = {
 export function spriteFrame(id: CharacterId, pose: SpritePose, aspect: number): SpriteFrame {
   const height = HEIGHT[id];
   return { width: height * aspect, height, foot: (GAPS[id][pose] ?? GAPS[id].usual) / CANVAS[id] };
+}
+
+/**
+ * The soft patch on the floor under a fighter: as wide as the body, smaller and fainter in the air.
+ * Albi-Sani's drawings carry a painted shadow, so the floor adds none until he jumps away from it.
+ */
+export function floorShadow(id: CharacterId, { height, lying }: { height: number; lying: boolean }): { radius: number; opacity: number } {
+  const radius = ROSTER[id].body * 0.72 * (lying ? 1.5 : 1) * (1 - Math.min(height * 0.2, 0.42));
+  const painted = id === 'albi-sani' && height < 0.05;
+  return { radius, opacity: painted ? 0 : 0.62 - Math.min(height * 0.15, 0.32) };
 }
