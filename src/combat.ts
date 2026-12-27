@@ -75,22 +75,17 @@ export const createFighter = (x: number, facing: 1 | -1): FighterState => ({
 export function getAttackProfile(kind: AttackKind, overrides?: Partial<Record<AttackKind, AttackProfile>>): AttackProfile { return overrides?.[kind] ?? ATTACKS[kind]; }
 
 export function canHit(attacker: FighterState, defender: FighterState, kind: AttackKind, overrides?: Partial<Record<AttackKind, AttackProfile>>): boolean {
-  const profile = getAttackProfile(kind, overrides);
-  const signedDistance = (defender.x - attacker.x) * attacker.facing;
-  const verticalDistance = Math.abs(attacker.z - defender.z);
-  const targetInFront = signedDistance >= 0.12 && signedDistance <= profile.range + 0.48;
-  const verticalOverlap = verticalDistance <= profile.height;
+  const collision = getAttackCollision(attacker, defender, kind, overrides);
   return !isFighterDefeated(attacker) && attacker.cooldown <= 0 && attacker.stun <= 0 &&
-    targetInFront && verticalOverlap && defender.health > 0 &&
-    defender.invulnerable <= 0;
+    collision.inFront && collision.withinRange && collision.verticalOverlap &&
+    defender.health > 0 && defender.invulnerable <= 0;
 }
 
 export function applyAttack(attacker: FighterState, defender: FighterState, kind: AttackKind, multiplier = 1, overrides?: Partial<Record<AttackKind, AttackProfile>>): boolean {
   if (!canHit(attacker, defender, kind, overrides)) return false;
   const profile = getAttackProfile(kind, overrides);
   const safeMultiplier = Number.isFinite(multiplier) ? Math.max(0, Math.min(2, multiplier)) : 1;
-  const facingAttacker = defender.facing === (attacker.x > defender.x ? 1 : -1);
-  const guarded = defender.guarding && defender.guardMeter > 0 && facingAttacker;
+  const guarded = getDefenseOutcome(attacker, defender) === 'block';
   const damageScale = guarded ? 0.22 : 1;
   const rawDamage = Math.round(profile.damage * safeMultiplier * damageScale);
   const appliedDamage = guarded ? Math.max(1, rawDamage) : rawDamage;
