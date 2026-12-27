@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Generate and commit npm lockfile when missing
         if: github.event_name == 'pull_request' && hashFiles('package-lock.json') == ''
         run: |
