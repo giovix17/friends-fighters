@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { createGameAudio } from './audio';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { loadCharacter, type SpritePose } from './characterLoader';
-import { getRootFacingScale } from './spriteOrientation';
+import { getRootFacingScale, isMirrored } from './spriteOrientation';
+import { attackWeight, cancelAttack, createMotion, reactHit, startAttack, stepMotion } from './fighterMotion';
+import { frameFighters } from './cameraFraming';
 import { getFighter, ROSTER, type CharacterId } from './roster';
 import { STAGES } from './stages';
 import { initialUiFlow, transitionUiFlow, type UiFlowState, type UiFlowEvent } from './uiFlow';
@@ -154,6 +156,39 @@ playerVisual.root.position.x = player.x;
 cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1);
 
+// Presentation only: reads combat state and never writes it.
+const presented = [player, cpu].map((fighter) => ({ fighter, motion: createMotion(), health: fighter.health, pending: null as AttackKind | null }));
+function presentFighters(delta: number) {
+  presented.forEach((side, index) => {
+    const isPlayer = index === 0;
+    const { fighter } = side;
+    const other = isPlayer ? cpu : player;
+    const id = isPlayer ? selection.player : selection.cpu;
+    const visual = isPlayer ? playerVisual : cpuVisual;
+    const pending = isPlayer ? playerPendingAttack : cpuPendingAttack;
+    if (pending && pending !== side.pending) {
+      const profile = getAttackProfile(pending, getFighter(id).attacks);
+      // The remaining windup keeps the lunge in step with the moment the hit resolves.
+      const startup = Math.max(0.01, isPlayer ? playerWindup : cpuWindup);
+      startAttack(side.motion, { startup, active: profile.active, recovery: profile.recovery }, attackWeight(profile.damage), delta);
+    } else if (!pending && side.pending) cancelAttack(side.motion, delta);
+    side.pending = pending;
+    if (fighter.health < side.health) reactHit(side.motion, attackWeight(side.health - fighter.health), fighter.guarding);
+    side.health = fighter.health;
+    const pose = stepMotion(side.motion, delta, {
+      speed: ended ? 0 : isPlayer ? playerVelocity : cpuVelocity,
+      airborne: !fighter.grounded && !ended,
+      guarding: fighter.guarding && !ended,
+      defeated: fighter.health <= 0,
+      victorious: ended && fighter.health > other.health
+    });
+    visual.shadow.position.x = fighter.x + pose.x * fighter.facing;
+    // A mirror match shares one sprite: only the slot that currently holds it may pose it.
+    const asset = characterAssets.get(id);
+    if (asset?.root.parent === visual.root) asset.setPresentation({ ...pose, mirrored: isMirrored(fighter.facing), rotation: -pose.lean * fighter.facing });
+  });
+}
+
 type SpriteFighterEntry = {
   source: THREE.Group;
   model: THREE.Group;
@@ -287,6 +322,7 @@ else if(kind==='impact'){for(let i=0;i<16;i++){const spark=new THREE.Mesh(new TH
 else{for(let i=0;i<4;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.42+i*0.18,0.045,8,40),new THREE.MeshBasicMaterial({color:i%2?'#ffd17a':'#ff713f',transparent:true,opacity:0.9-i*0.14}));ring.rotation.x=Math.PI/2;ring.position.y=0.02+i*0.015;group.add(ring);}const core=new THREE.Mesh(new THREE.SphereGeometry(0.38,20,16),new THREE.MeshBasicMaterial({color:'#ff9b50',transparent:true,opacity:0.4}));core.scale.set(1.35,0.8,0.55);group.add(core);const flash=new THREE.Mesh(new THREE.CircleGeometry(1.3,32),new THREE.MeshBasicMaterial({color:'#fff0b0',transparent:true,opacity:0.32,side:THREE.DoubleSide}));flash.rotation.x=-Math.PI/2;flash.position.y=-0.04;group.add(flash);for(let i=0;i<22;i++){const ember=new THREE.Mesh(new THREE.SphereGeometry(0.035+(i%3)*0.015,6,6),new THREE.MeshBasicMaterial({color:i%2?'#ff532c':'#ffc15c'}));const a=i*2.399;const r=0.35+(i%5)*0.13;ember.position.set(Math.cos(a)*r,0.18+(i%4)*0.12,Math.sin(a)*r);group.add(ember);}}
 scene.add(group);const duration=kind==='chef'||kind==='belly'?1.05:0.52;signatureEffects.push({group,life:duration,duration,kind});}
 let elapsed = 0;
+let cameraDistance = 10.8, cameraX = 0, cameraLookX = 0;
 let animationFrameId = 0;
 let cleanupStarted = false;
 let remaining = 60;
@@ -391,6 +427,7 @@ function resetRound() {
   Object.assign(cpu, createFighter(3, -1));
   delete previousHealth['#player-health'];
   delete previousHealth['#cpu-health'];
+  for (const side of presented) { side.motion = createMotion(); side.health = side.fighter.health; side.pending = null; }
   remaining = 60; elapsed = 0; ended = false; paused = false; matchFinished = false; lastCpuAttack = 0; cpuAttackCount = 0; cpuWindup = 0; cpuPendingAttack = null; playerWindup = 0; playerPendingAttack = null; playerPendingSuper = false; resolvingPlayerAttack = false; cameraShake = 0; keys.clear(); Object.assign(combo, createComboState());
   playerSuperMeter = 0;
   for (const entry of loadedCharacters) { entry.currentPose = 'idle'; entry.lockUntil = 0; entry.setPose('idle'); }
@@ -779,11 +816,21 @@ function animate() {
   superFill.classList.toggle('ready', playerSuperMeter >= 100);
   superText.textContent = playerSuperMeter >= 100 ? 'SUPER READY · PREMI L' : `SUPER ${Math.round(playerSuperMeter)}% · PUGNO +22 · CALCIO +34`;
   superText.classList.toggle('ready', playerSuperMeter >= 100);
-  const targetX = (player.x + cpu.x) / 2;
+  if (!paused) presentFighters(delta);
   cameraShake = Math.max(0, cameraShake - delta * 1.8);
-  camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.18, 2.2, delta) + Math.sin(elapsed * 83) * cameraShake;
-  camera.position.y = 4.2 + Math.cos(elapsed * 71) * cameraShake * 0.32;
-  cameraZoom=THREE.MathUtils.damp(cameraZoom,0,4.5,frameDelta);const cameraFighterDistance=Math.abs(cpu.x-player.x);const distanceFov=THREE.MathUtils.clamp((cameraFighterDistance-3.2)*1.4,0,4);const stageFov=selection.stage==='piazza-delle-ancore'?43:36;camera.fov=THREE.MathUtils.damp(camera.fov,stageFov+distanceFov-cameraZoom,5,frameDelta);camera.updateProjectionMatrix();camera.position.x=THREE.MathUtils.clamp(camera.position.x,-4.2,4.2);camera.lookAt(THREE.MathUtils.clamp(targetX*0.12,-3.6,3.6),1.48,0);
+  cameraZoom = THREE.MathUtils.damp(cameraZoom, 0, 4.5, frameDelta);
+  const distanceFov = THREE.MathUtils.clamp((Math.abs(cpu.x - player.x) - 3.2) * 1.4, 0, 4);
+  const stageFov = selection.stage==='piazza-delle-ancore'?43:36;
+  const framing = frameFighters({ playerX: player.x, cpuX: cpu.x, aspect: camera.aspect, baseFov: stageFov });
+  cameraDistance = THREE.MathUtils.damp(cameraDistance, framing.distance, 4, frameDelta);
+  cameraX = THREE.MathUtils.damp(cameraX, framing.x, 3, frameDelta);
+  cameraLookX = THREE.MathUtils.damp(cameraLookX, framing.lookX, 3, frameDelta);
+  camera.fov = THREE.MathUtils.damp(camera.fov, framing.fov + distanceFov - cameraZoom, 5, frameDelta);
+  camera.updateProjectionMatrix();
+  camera.position.set(cameraX + Math.sin(elapsed * 83) * cameraShake, 1.48 + 2.72 * (cameraDistance / 10.8) + Math.cos(elapsed * 71) * cameraShake * 0.32, cameraDistance);
+  camera.lookAt(cameraLookX, 1.48, 0);
+  // Fog follows the camera so a pulled-back phone shot does not wash out the arena.
+  if (scene.fog instanceof THREE.Fog) { scene.fog.near = 18 + cameraDistance - 10.8; scene.fog.far = 38 + cameraDistance - 10.8; }
   if (!paused) {
     playerPhysicsBody.setNextKinematicTranslation({ x: player.x, y: 1.45 + player.z, z: 0.45 });
     cpuPhysicsBody.setNextKinematicTranslation({ x: cpu.x, y: 1.45 + cpu.z, z: -0.15 });

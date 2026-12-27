@@ -10,7 +10,26 @@ export interface LoadedCharacter {
   sprite: THREE.Sprite;
   setPose(pose: SpritePose): void;
   setCostume(name: string): boolean;
+  setPresentation(state: Presentation): void;
   dispose(): void;
+}
+/** Per-frame look of the sprite: offset and squash, mirroring, tilt around the feet and impact flash. */
+export interface Presentation { x: number; y: number; scaleX: number; scaleY: number; mirrored: boolean; rotation: number; flash: number; blocked: boolean; }
+
+/** `node` must be an ancestor of the sprite: a negative parent scale on x mirrors the offset, not the image. */
+export function applyPresentation(node: THREE.Object3D, material: THREE.SpriteMaterial, costumeTint: THREE.Color, state: Presentation): void {
+  node.position.set(state.x, state.y, 0);
+  node.scale.set(state.scaleX, state.scaleY, 1);
+  const map = material.map;
+  if (map) { map.repeat.x = state.mirrored ? -1 : 1; map.offset.x = state.mirrored ? 1 : 0; }
+  material.rotation = state.rotation;
+  material.color.copy(costumeTint);
+  // Values above 1 brighten the sprite; a block flashes blue instead of white.
+  if (state.flash > 0) {
+    material.color.r *= 1 + state.flash * (state.blocked ? 0 : 2.2);
+    material.color.g *= 1 + state.flash * (state.blocked ? 0.8 : 1.6);
+    material.color.b *= 1 + state.flash * (state.blocked ? 2.6 : 1.2);
+  }
 }
 
 export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'run', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
@@ -213,6 +232,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   sprite.position.y = 0;
   root.add(sprite);
   let currentPose: SpritePose = 'idle';
+  const costumeTint = new THREE.Color('#ffffff');
 
   return {
     id, root, sprite,
@@ -228,10 +248,12 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
       costume = normalized;
       // Preserve custom PNG art when available; the material tint differentiates selectable fallback costumes.
       const tint = normalized === 'vacanza' ? '#fff0c8' : normalized === 'casual' ? '#d5e0ff' : '#ffffff';
-      material.color.set(tint);
+      costumeTint.set(tint);
+      material.color.copy(costumeTint);
       if (normalized !== 'chef' && normalized !== 'classico') console.info(`[Friends Fighters] Costume ${id}/${normalized}: tint applicato, texture dedicata non disponibile.`);
       return true;
     },
+    setPresentation(state) { applyPresentation(root, material, costumeTint, state); },
     dispose() {
       for (const texture of textures.values()) texture.dispose();
       if (id === 'giovanni' && giovanniAtlasPromise) {

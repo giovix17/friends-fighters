@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getCharacterFacingScale } from './spriteOrientation';
+import { getCharacterFacingScale, isMirrored } from './spriteOrientation';
 
 describe('character facing', () => {
   it('faces the opponent after P1 and CPU swap horizontal sides', () => {
@@ -18,5 +18,11 @@ describe('character facing', () => {
     expect(getCharacterFacingScale('albi-sani', -1)).toBe(-1);
     expect(getCharacterFacingScale('giovanni', 1)).toBe(1);
     expect(getCharacterFacingScale('giovanni', -1)).toBe(-1);
+  });
+});
+
+describe('sprite mirroring', () => {
+  it('mirrors the right-facing artwork only when looking left', () => {
+    expect([isMirrored(1), isMirrored(-1)]).toEqual([false, true]);
   });
 });
