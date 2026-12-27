@@ -78,5 +78,10 @@ export function getFighter(id: CharacterId): FighterDefinition {
 
 /** Still image used by the selection cards and the versus screen. */
 export function getPortraitPath(id: CharacterId): string {
-  return `/assets/sprites/${id}/idle.${id === 'giovanni' ? 'svg' : 'webp'}`;
+  return `/assets/sprites/${id}/${id === 'giovanni' ? 'idle-portrait' : 'idle'}.webp`;
+}
+
+/** Head crop used by the in-fight HUD. */
+export function getHeadPath(id: CharacterId): string {
+  return `/assets/sprites/${id}/portrait-head.webp`;
 }

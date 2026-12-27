@@ -36,7 +36,7 @@ describe('Big Antonio authored sprites', () => {
     expect(getSpriteAssetCandidates('big-antonio', 'kick', 'classico')[0]).toBe('/assets/sprites/big-antonio/kick.webp');
     expect(getSpriteAssetCandidates('big-antonio', 'run', 'classico')[0]).toBe('/assets/sprites/big-antonio/walk.webp');
     expect(getPortraitPath('big-antonio')).toBe('/assets/sprites/big-antonio/idle.webp');
-    expect(getPortraitPath('giovanni')).toBe('/assets/sprites/giovanni/idle.svg');
+    expect(getPortraitPath('giovanni')).toBe('/assets/sprites/giovanni/idle-portrait.webp');
   });
 });
 

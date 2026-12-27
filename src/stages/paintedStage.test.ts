@@ -18,8 +18,8 @@ describe('painted backdrop framing', () => {
     }
   });
 
-  it('covers the whole screen on landscape displays, even while panning', () => {
-    for (const screenAspect of [1, 1.4, 1.75, 2.4]) {
+  it('covers the whole screen on any display, even while panning', () => {
+    for (const screenAspect of [0.55, 0.75, 1, 1.4, 1.75, 2.4]) {
       for (const pan of [-1, 0, 1]) {
         const fit = fitBackdrop({ ...base, screenAspect, pan });
         for (const [x, y] of [[0, 0], [1, 1]]) {

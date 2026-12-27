@@ -29,10 +29,8 @@ export function fitBackdrop({ screenAspect, imageAspect, feet, ground, pan }: { 
   const aspect = Number.isFinite(screenAspect) && screenAspect > 0.2 ? screenAspect : 0.2;
   const foot = Number.isFinite(feet) ? Math.max(0.3, Math.min(0.95, feet)) : 0.7;
   // Height and width of the painting as fractions of the screen.
-  const height = aspect < 1
-    // Phones: keep a readable slice of the square instead of blowing the painting up to full height.
-    ? (aspect * 2) / imageAspect
-    : Math.max(foot / ground, (1 - foot) / (1 - ground), aspect / imageAspect);
+  // Always cover the screen; narrow ones see a slice that pans with the fight.
+  const height = Math.max(foot / ground, (1 - foot) / (1 - ground), aspect / imageAspect);
   const width = (height * imageAspect) / aspect;
   const slack = Math.max(0, width - 1);
   const left = -(slack / 2) * (1 + Math.max(-1, Math.min(1, Number.isFinite(pan) ? pan : 0)));
@@ -111,6 +109,6 @@ export function buildPaintedStage({ id, image, aspect, ground, motes }: PaintedS
 }
 
 export const PAINTED_STAGES: Record<'dop' | 'prenditempo', PaintedStageConfig> = {
-  dop: { id: 'dop', image: '/assets/stages/dop/dop-bg.webp', aspect: 1992 / 948, ground: 0.84, motes: '#ffe3b0' },
-  prenditempo: { id: 'prenditempo', image: '/assets/stages/prenditempo/prenditempo-bg.webp', aspect: 1992 / 1018, ground: 0.88, motes: '#fff4d6' }
+  dop: { id: 'dop', image: '/assets/stages/dop/dop-bg.webp', aspect: 1774 / 887, ground: 0.84, motes: '#ffe3b0' },
+  prenditempo: { id: 'prenditempo', image: '/assets/stages/prenditempo/prenditempo-bg.webp', aspect: 1774 / 887, ground: 0.9, motes: '#fff4d6' }
 };

@@ -5,7 +5,7 @@ Picchiaduro 2.5D (sprite HD) nel browser. Vite, TypeScript, Three.js, Rapier; de
 
 ## Architettura
 - `src/main.ts`: game loop, input, CPU, round, scena Three.js, effetti, Rapier, HUD/menu. Monolitico: cerca il simbolo, non leggerlo tutto.
-- `index.html`, `src/style.css`: markup e stile di HUD/menu.
+- `index.html`, `src/ui.css` (tema attuale), `src/style.css` (base): markup e stile di HUD/menu.
 - `src/combat.ts`: regole e stato dei combattenti, senza DOM né Three.js (mantienilo così).
 - `src/characterLoader.ts`, `src/spriteOrientation.ts`: sprite e pose.
 - `src/roster.ts`, `src/stages.ts`, `src/stages/`: personaggi e arene.
