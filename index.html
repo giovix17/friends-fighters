@@ -2,7 +2,7 @@
 <html lang="it">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#101116" />
     <meta name="description" content="Friends Fighters — arena 3D, combattimenti tra amici." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc83d'/%3E%3Ctext x='16' y='23' font-family='Arial Black,sans-serif' font-size='17' font-style='italic' text-anchor='middle' fill='%230b0d14'%3EFF%3C/text%3E%3C/svg%3E">
@@ -54,10 +54,14 @@
           <button type="button" class="move move-super" data-key="l"><kbd>L</kbd><span id="move-l">Super</span></button>
           <p class="versus-hint"><b>P1</b> A D W S · <kbd>F</kbd> pugno <kbd>G</kbd> calcio <kbd>H</kbd> super · <kbd>R T Y</kbd> mosse <span></span> <b>P2</b> frecce · <kbd>K</kbd> pugno <kbd>L</kbd> calcio <kbd>Ò</kbd> super · <kbd>I O P</kbd> mosse</p>
         </footer>
-        <div class="mobile-controls" aria-label="Controlli touch">
-          <div class="touch-dpad" aria-label="Movimento"><button data-key="a" aria-label="Muovi a sinistra">◀</button><button data-key="w" aria-label="Salta">▲</button><button data-key="d" aria-label="Muovi a destra">▶</button></div>
-          <div class="touch-moves" aria-label="Mosse"><button data-key="u" aria-label="Mossa 1">M1</button><button data-key="i" aria-label="Mossa 2">M2</button><button data-key="o" aria-label="Mossa 3">M3</button><button data-key="t" aria-label="Sfottò">😜</button></div>
-          <div class="touch-actions" aria-label="Attacchi e difesa"><button class="touch-punch" data-key="j" aria-label="Pugno">P</button><button class="touch-kick" data-key="k" aria-label="Calcio">K</button><button class="touch-super" data-key="l" aria-label="Super">SP</button><button class="touch-guard" data-key="s" aria-label="Tieni premuto per difenderti">GUARD</button></div>
+        <div class="touch-pad" aria-label="Controlli touch">
+          <div class="stick" id="stick" role="group" aria-label="Levetta: a sinistra e destra ti muovi, su salti, giù pari">
+            <i class="stick-up">SALTA</i><i class="stick-left">◀</i><i class="stick-right">▶</i><i class="stick-down">PARA</i><span class="knob"></span>
+          </div>
+          <div class="pad-right">
+            <div class="pad-moves" aria-label="Mosse"><button data-key="u" data-move="0">Mossa 1</button><button data-key="i" data-move="1">Mossa 2</button><button data-key="o" data-move="2">Mossa 3</button><button data-key="t">Sfottò</button></div>
+            <div class="pad-face" aria-label="Attacchi"><button class="face-super move-super" data-key="l">SUPER</button><button class="face-kick" data-key="k">CALCIO</button><button class="face-punch" data-key="j">PUGNO</button></div>
+          </div>
         </div>
       </main>
     </div>

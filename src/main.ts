@@ -20,6 +20,7 @@ import { createFight, stepFight, type Action, type Fight, type FightEvent, type 
 import { CPU_TUNING, createBrain, think } from './cpuBrain';
 import { createHazard, stepHazard, HAZARD_HEIGHT, type HazardEvent } from './arenaEvent';
 import { createSynth } from './synth';
+import { stickKeys } from './touchStick';
 
 // Voice event assets are declared in public/assets/audio/giovanni/manifest.json.
 const gameAudio = createGameAudio();
@@ -623,9 +624,9 @@ function updateHud() {
     text.classList.toggle('ready', meter >= 100);
     text.textContent = meter >= 100 ? `SUPER PRONTA${key ? ` · ${key}` : ''}` : `SUPER ${Math.round(meter)}%`;
   }
-  const readySuper = document.querySelector('.move-super');
-  if (readySuper && a.meter >= 100 && !readySuper.classList.contains('ready')) synth.sfx('ready');
-  readySuper?.classList.toggle('ready', a.meter >= 100);
+  const readySupers = document.querySelectorAll('.move-super');
+  if (a.meter >= 100 && !readySupers[0]?.classList.contains('ready')) synth.sfx('ready');
+  readySupers.forEach((button) => button.classList.toggle('ready', a.meter >= 100));
   synth.setIntense(!ended && Math.min(player.health, cpu.health) <= 30);
 }
 
@@ -694,7 +695,7 @@ const playerHudName=document.querySelector<HTMLElement>('.player-status .fighter
 function syncFighterHud(){const p=getFighter(selection.player),c=getFighter(selection.cpu);
   document.querySelector<HTMLElement>('.game-shell')!.dataset.mode=gameMode;difficultyButton.hidden=gameMode!=='cpu';
   document.querySelector<HTMLImageElement>('#player-portrait')!.src=getHeadPath(p.id);document.querySelector<HTMLImageElement>('#cpu-portrait')!.src=getHeadPath(c.id);
-  p.moves.slice(0,3).forEach((name,index)=>{document.querySelector<HTMLElement>('#move-'+'uio'[index])!.textContent=name;});
+  p.moves.slice(0,3).forEach((name,index)=>{document.querySelector<HTMLElement>('#move-'+'uio'[index])!.textContent=name;document.querySelector<HTMLElement>(`[data-move="${index}"]`)!.textContent=name;});
   document.querySelector<HTMLElement>('#move-l')!.textContent=p.superName??p.moves[3]??'Super';
   playerHudName.innerHTML=p.name.toUpperCase()+' <small>'+p.subtitle.toUpperCase()+'</small>';cpuHudName.innerHTML=c.name.toUpperCase()+' <small>'+c.subtitle.toUpperCase()+'</small>';}
 function chooseFighter(id:CharacterId,slot:FighterSlot=selectedSlot):Promise<void>{chooseQueue=chooseQueue.then(()=>placeFighter(id,slot)).catch(error=>{console.error(error);});return chooseQueue;}
@@ -841,10 +842,46 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((button) => {
   button.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     if (!fightActive || ended || paused) return;
+    if (event.pointerType === 'touch') navigator.vibrate?.(12);
     press(current());
   });
   for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, () => { held.delete(current()); });
 });
+
+// ---- analogue stick
+const stick = document.querySelector<HTMLDivElement>('#stick')!;
+const knob = stick.querySelector<HTMLSpanElement>('.knob')!;
+let stickPointer: number | null = null;
+let stickHeld: string[] = [];
+function setStick(codes: string[]) {
+  for (const code of stickHeld) if (!codes.includes(code)) held.delete(code);
+  for (const code of codes) press(code); // a key already down is not pressed again
+  stickHeld = codes;
+}
+function moveStick(event: PointerEvent) {
+  const box = stick.getBoundingClientRect();
+  const radius = box.width / 2;
+  let dx = event.clientX - box.left - radius, dy = event.clientY - box.top - radius;
+  const length = Math.hypot(dx, dy);
+  if (length > radius) { dx *= radius / length; dy *= radius / length; }
+  knob.style.transform = `translate(${dx * 0.62}px, ${dy * 0.62}px)`;
+  setStick(fightActive && !ended && !paused ? stickKeys(dx, dy, radius) : []);
+}
+function releaseStick(event: PointerEvent) {
+  if (event.pointerId !== stickPointer) return;
+  stickPointer = null;
+  knob.style.transform = '';
+  setStick([]);
+}
+stick.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  stickPointer = event.pointerId;
+  try { stick.setPointerCapture(event.pointerId); } catch { /* the pointer may already be gone */ }
+  moveStick(event);
+});
+stick.addEventListener('pointermove', (event) => { if (event.pointerId === stickPointer) moveStick(event); });
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) stick.addEventListener(type, releaseStick);
+document.querySelector('.touch-pad')!.addEventListener('contextmenu', (event) => event.preventDefault());
 
 function animate() {
   animationFrameId = requestAnimationFrame(animate);
