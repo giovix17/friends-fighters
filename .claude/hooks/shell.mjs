@@ -4,7 +4,20 @@
 
 const DATA = new Set(['echo', 'printf', 'grep', 'egrep', 'fgrep', 'rg', 'cat', 'head', 'tail', 'wc', 'ls', 'jq', 'which', 'type', 'true', 'false', 'test', '[']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
-const CODE_FLAG = { node: /^(-e|-p|--eval|--print)$/, python: /^-c$/, python3: /^-c$/, perl: /^-[eE]$/, ruby: /^-e$/, deno: /^eval$/, bun: /^(-e|--eval)$/, awk: /^$/ };
+// Flags that take inline code, grouped forms (-pe, -Ic) and --eval=code included.
+const CODE_FLAG = { node: /^(-[a-z]*[ep][a-z]*|--eval|--print)(=|$)/, python: /^-[A-Za-z]*c$/, python3: /^-[A-Za-z]*c$/, perl: /^-[A-Za-z]*[eE]$/, ruby: /^-e$/, deno: /^eval$/, bun: /^(-e|--eval)(=|$)/, awk: /^$/ };
+const interpreter = (name) => name.replace(/^(python)\d(\.\d+)?$/, '$13');
+
+/** Command substitutions inside text the shell expands, such as an unquoted heredoc body. */
+function substitutions(text) {
+  const found = [...text.matchAll(/`([^`]*)`/g)].map((m) => m[1]);
+  for (let at = text.indexOf('$('); at >= 0; at = text.indexOf('$(', at + 2)) {
+    let depth = 1, i = at + 2;
+    for (; i < text.length && depth; i++) depth += text[i] === '(' ? 1 : text[i] === ')' ? -1 : 0;
+    found.push(text.slice(at + 2, depth ? text.length : i - 1));
+  }
+  return found;
+}
 const RUNNERS = new Set(['ssh', 'su', 'watch', 'parallel', 'flock', 'trap', 'script', 'tmux', 'screen', 'docker', 'concurrently']);
 const PREFIX = new Set(['sudo', 'command', 'exec', 'nohup', 'time', 'nice', 'stdbuf', 'env', 'builtin', 'busybox', '!', '{', '}', 'if', 'then', 'else', 'elif', 'do', 'while', 'until']);
 
@@ -13,25 +26,39 @@ function parse(source) {
   const commands = [];
   const nested = [];
   let words = [], redirects = [], heredocs = [], pending = [];
-  let word = null, dynamic = false, redirect = null, piped = false;
+  let word = null, dynamic = false, redirect = null, piped = false, quoted = false;
   const endWord = () => {
     if (word === null) return;
-    if (redirect === '<<') pending.push({ tag: word, into: heredocs });
+    if (redirect === '<<') pending.push({ tag: word, into: heredocs, quoted });
     else if (redirect) redirects.push({ op: redirect, target: word });
     else words.push({ value: word, dynamic });
-    word = null; dynamic = false; redirect = null;
+    word = null; dynamic = false; redirect = null; quoted = false;
   };
   const endCommand = (nextPiped = false) => {
     endWord();
-    if (words.length || redirects.length) commands.push({ words, redirects, heredocs, piped });
+    // A line break right after a pipe must not forget that the next command reads from it.
+    if (!words.length && !redirects.length) { piped = piped || nextPiped; return; }
+    commands.push({ words, redirects, heredocs, piped });
     words = []; redirects = []; heredocs = []; piped = nextPiped;
   };
   const add = (text) => { word = (word ?? '') + text; };
   /** Index of the parenthesis closing a "$(" whose body starts at `from`. */
   const closing = (from) => {
+    const tags = [];
     for (let i = from, depth = 1, quote = ''; i < source.length; i++) {
       const c = source[i];
-      if (c === '\\') i++;
+      // Heredoc bodies are data: an apostrophe in a commit message does not open a quote.
+      const heredoc = !quote && c === '<' && source[i - 1] !== '<' && /^<<(?!<)-?[ \t]*(["']?)([A-Za-z_]\w*)\1/.exec(source.slice(i, i + 80));
+      if (heredoc) { tags.push(heredoc[2]); i += heredoc[0].length - 1; }
+      else if (!quote && c === '\n' && tags.length) {
+        for (const tag of tags.splice(0)) {
+          const end = new RegExp(`\\n[ \\t]*${tag}[ \\t]*(?=\\n|\\)|$)`).exec(source.slice(i));
+          if (!end) return -1;
+          i += end.index + end[0].length;
+        }
+        i--;
+      }
+      else if (c === '\\') i++;
       else if (quote) { if (c === quote) quote = ''; }
       else if (c === "'" || c === '"') quote = c;
       else if (c === '(') depth++;
@@ -51,12 +78,16 @@ function parse(source) {
 
   for (let i = 0; i < source.length; i++) {
     const c = source[i];
-    if (c === '\\') { if (source[i + 1] !== '\n') add(source[i + 1] ?? ''); i++; }
+    // $'…' has its own escapes and ((…)) is arithmetic: neither is followed, so both count as opaque.
+    if ((c === '$' && source[i + 1] === "'") || (c === '(' && source[i + 1] === '(')) return null;
+    if (c === '\\') { if (source[i + 1] !== '\n') add(source[i + 1] ?? ''); i++; quoted = true; }
     else if (c === "'") {
+      quoted = true;
       const end = source.indexOf("'", i + 1);
       if (end < 0) return null;
       add(source.slice(i + 1, end)); i = end;
     } else if (c === '"') {
+      quoted = true;
       add('');
       for (i++; i < source.length && source[i] !== '"'; i++) {
         if (source[i] === '\\' && '"\\$`\n'.includes(source[i + 1])) add(source[++i]);
@@ -69,7 +100,7 @@ function parse(source) {
     else if (c === ' ' || c === '\t') endWord();
     else if (c === '\n') {
       endCommand();
-      for (const { tag, into } of pending) {
+      for (const { tag, into, quoted: literal } of pending) {
         const body = [];
         let at = i + 1;
         while (at < source.length) {
@@ -81,6 +112,7 @@ function parse(source) {
           body.push(line);
         }
         into.push(body.join('\n'));
+        if (!literal) nested.push(...substitutions(body.join('\n')));
         i = at - 2;
       }
       pending = [];
@@ -133,7 +165,8 @@ export function canonical(source, depth = 0) {
 
     if (SHELLS.has(name)) {
       const flag = args.findIndex((a) => /^-[a-z]*c[a-z]*$/.test(a));
-      if (flag >= 0) inspect(args[flag + 1] ?? '');
+      if (flag >= 0) inspect(args.slice(flag + 1).find((a) => !a.startsWith('-')) ?? '');
+      else if (redirects.some((r) => r.op === '<')) opaque.push('comandi letti da un file');
       else {
         const script = args.find((a) => !a.startsWith('-'));
         [...heredocs, ...hereStrings].forEach(inspect);
@@ -143,9 +176,10 @@ export function canonical(source, depth = 0) {
       }
     } else if (name === 'eval') inspect(args.join(' '));
     else if (name === 'source' || name === '.' || /\.sh$/.test(argv[0].value)) opaque.push(`esegue lo script ${flat(args[0] ?? name)}`);
-    else if (name in CODE_FLAG) {
-      const flag = args.findIndex((a) => CODE_FLAG[name].test(a));
-      const code = name === 'awk' ? args.filter((a) => !a.startsWith('-')).slice(0, 1) : flag >= 0 ? [args[flag + 1] ?? ''] : [];
+    else if (interpreter(name) in CODE_FLAG) {
+      const flag = args.findIndex((a) => CODE_FLAG[interpreter(name)].test(a));
+      const inline = flag >= 0 && args[flag].includes('=') ? args[flag].slice(args[flag].indexOf('=') + 1) : args[flag + 1];
+      const code = name === 'awk' ? args.filter((a) => !a.startsWith('-')).slice(0, 1) : flag >= 0 ? [inline ?? ''] : [];
       for (const snippet of [...code, ...heredocs, ...hereStrings]) parts.push(loose(snippet));
     }
     // These run a quoted argument as a command of its own.
@@ -155,7 +189,7 @@ export function canonical(source, depth = 0) {
     if (name === 'git' && args.some((a) => /^alias\./.test(a))) opaque.push('alias git definito al volo');
     if (name === 'alias' && args.length) opaque.push('alias di shell definito al volo');
 
-    const shown = DATA.has(name) ? [name] : [name, ...args.map((a) => (name in CODE_FLAG && /\s/.test(a) ? 'CODE' : flat(a)))];
+    const shown = DATA.has(name) ? [name] : [name, ...args.map((a) => (interpreter(name) in CODE_FLAG && /\s/.test(a) ? 'CODE' : flat(a)))];
     parts.push([...shown, ...out].join(' '));
   }
   // What cannot be inspected keeps the strict rule: the raw text is matched too, so it is never weaker.

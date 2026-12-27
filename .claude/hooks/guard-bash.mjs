@@ -14,8 +14,35 @@ if (refusal) decide('deny', refusal);
 const cwd = root(data);
 const { text, opaque } = canonical(raw);
 const command = text.replace(/\bgit(?:\s+(?:-C|-c)\s+\S+|\s+--no-pager|\s+--(?:git-dir|work-tree)=\S+)+/g, 'git');
-const has = (pattern) => pattern.test(command);
 const segments = command.split(/&&|\|\||[;|\n]/).map((s) => s.trim()).filter(Boolean);
+
+// Options may sit between a tool and its subcommand: `bare` is each command without them, so that
+// `git -P push` and `gh pr -R o/r merge` read like `git push` and `gh pr merge`.
+const VALUE_OPTIONS = {
+  git: ['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env'], gh: ['-R', '--repo'],
+  wrangler: ['-c', '--config', '-e', '--env', '--cwd'], vercel: ['--cwd', '--token', '--scope', '-t', '-S', '-A', '--local-config'],
+  netlify: ['--site', '--auth'], npm: ['--prefix', '-w', '--workspace'], pnpm: ['-C', '--dir', '--filter'], yarn: ['--cwd'],
+};
+function withoutOptions(segment) {
+  const words = segment.split(/\s+/);
+  const at = words.findIndex((w) => Object.hasOwn(VALUE_OPTIONS, w.replace(/@[^/]*$/, '')));
+  if (at < 0) return segment;
+  const tool = words[at].replace(/@[^/]*$/, '');
+  const valued = VALUE_OPTIONS[tool];
+  // Package managers accept options anywhere and gh takes -R anywhere. Elsewhere only the options
+  // before the subcommand go: later ones (--staged, --check) change what the command does.
+  const anywhere = ['npm', 'pnpm', 'yarn'].includes(tool);
+  const kept = words.slice(0, at + 1);
+  let subcommand = false;
+  for (let i = at + 1; i < words.length; i++) {
+    const repoFlag = tool === 'gh' && valued.includes(words[i]);
+    if (words[i].startsWith('-') && (anywhere || !subcommand || repoFlag)) { if (valued.includes(words[i])) i++; }
+    else { kept.push(words[i]); subcommand = true; }
+  }
+  return kept.join(' ');
+}
+const bare = segments.map(withoutOptions);
+const has = (pattern) => pattern.test(command) || bare.some((s) => pattern.test(s));
 const branch = () => { try { return git(cwd, 'branch', '--show-current').trim(); } catch { return ''; } };
 
 /** Paths a segment writes, moves or removes. */
@@ -26,18 +53,26 @@ function targets(segment) {
   if (/(^|\s)(rm|mv|tee|truncate|unlink|shred|mogrify|dd)(\s|$)/.test(segment) || /(^|\s)(sed|perl)(?=\s).*\s(-\w*i|--in-place)/.test(segment)) written = words.slice(1);
   else if (/(^|\s)(cp|rsync|install|convert|magick|ffmpeg)\s/.test(segment) && !/\bnpm\s+install\b/.test(segment)) written = words.slice(-1);
   else if (/(^|\s)cwebp\s/.test(segment)) written = [segment.match(/\s-o\s+(\S+)/)?.[1]].filter(Boolean);
+  // Downloads and git can write a file named by an option.
+  if (/(^|\s)curl\s/.test(segment)) written.push(...[...segment.matchAll(/\s(?:-[a-zA-Z]*o|--output)[\s=]*([^\s-]\S*)/g)].map((m) => m[1]));
+  if (/(^|\s)wget\s/.test(segment)) written.push(...[...segment.matchAll(/\s(?:-[a-zA-Z]*O|--output-document)[\s=]*([^\s-]\S*)/g)].map((m) => m[1]));
+  if (/(^|\s)git\s/.test(segment)) written.push(...[...segment.matchAll(/\s--output[\s=]+(\S+)/g)].map((m) => m[1]));
   return [...written, ...redirected].map((t) => repoPath(cwd, t.replace(/^of=/, '')));
 }
 const written = segments.flatMap(targets);
 
 // --- Never allowed
 if (has(/\b(wrangler(@\S+)?\s+(deploy|publish|rollback|delete|preview|versions\s+(deploy|upload)|pages\s+deploy)|cf\s+previews\s+deploy|netlify(@\S+)?\s+deploy|vercel(@\S+)?\s+(deploy|promote|rollback|redeploy|--prod)|npm\s+run\s+deploy)\b/)
-  || segments.some((s) => /^(npx\s+(-\S+\s+)*)?vercel(@\S+)?$/.test(s)))
+  || has(/(^|\s)(npm|pnpm|yarn)\s+(run(-script)?\s+)?deploy(\s|$)/)
+  // A bare `vercel`, with or without options, deploys.
+  || segments.some((s) => /(^|\s)vercel(@\S+)?(\s|$)/.test(s) && !/\s(--version|-v|--help|-h)(\s|$)/.test(s)
+    && (/\s--prod\b/.test(s) || /^(npx\s+(-\S+\s+)*)?vercel(@\S+)?$/.test(withoutOptions(s)))))
   decide('deny', 'Deploy non consentito da Claude Code.');
 if (has(/\bgh\s+pr\s+merge\b|\bgh\s+api\b.*\/(merge|merges|auto_merge)\b/))
   decide('deny', 'Il merge lo fa il proprietario.');
-const pushes = command.match(/\bgit\s+push\b[^;&|\n]*/g) ?? [];
-if (pushes.some((p) => /(\s|:|\+|refs\/heads\/)main(\s|:|$)|\s--(all|mirror)\b/.test(p)) || (pushes.length && branch() === 'main'))
+// Options are read from the full command, the subcommand from the one without them.
+const pushes = segments.flatMap((s, i) => (/(^|\s)git\s+(push|send-pack)\b/.test(bare[i]) ? [s] : []));
+if (pushes.some((p) => /(\s|:|\+|(refs\/)?heads\/)main(\s|:|$)|\s--(all|mirror|branches)\b/.test(p)) || (pushes.length && branch() === 'main'))
   decide('deny', 'Push che può raggiungere main: non consentito.');
 if (has(/\bgit\s+merge\b(?!-)/) && (branch() === 'main' || has(/\bgit\s+(checkout|switch)\s+main\b/)))
   decide('deny', 'Merge su main non consentito.');
@@ -49,9 +84,11 @@ if (written.some(isSecret) || has(/\b(wrangler\s+secret|vercel\s+env\s+(add|rm|r
 // --- Writes through the GitHub API or gh subcommands, which would sidestep the git rules above
 // Short flags may be grouped (-iX) and may carry their value attached (-ftitle=x).
 const method = (s, names) => new RegExp(`\\s(-[a-zA-Z]*X|--method|--request)[\\s=]*['"]?(${names})\\b`, 'i').test(s);
-const apiCalls = segments.filter((s) => /(^|\s)gh\s+api\s/.test(s));
+const apiCalls = segments.filter((s, i) => /(^|\s)gh\s+api\s/.test(bare[i]));
 // GraphQL posts even to read: only mutations (or a query we cannot see) are writes.
-const graphql = apiCalls.filter((s) => /\sgraphql(\s|$)/.test(s));
+const graphql = apiCalls.filter((s) => /\s\/?graphql(\s|$)/.test(s));
+if (graphql.some((s) => /query=\S*\$/.test(s)))
+  decide('ask', 'Query GraphQL costruita da una variabile: non si può controllare.');
 if (graphql.length && /mergePullRequest|enablePullRequestAutoMerge|mergeBranch|updateRefs?\b|deleteRef|createCommitOnBranch|deleteRepository/.test(raw))
   decide('deny', 'Merge e modifiche ai branch tramite GraphQL: non consentiti.');
 if (graphql.length && (/\bmutation\b|query=@|\s--input\b/.test(raw)))
@@ -87,7 +124,14 @@ if (has(/\bgit\s+commit\b/)) {
 
 // --- Needs confirmation
 const destructive = /\bgit\s+(reset\s+[^;&|]*--(hard|merge|keep)|checkout\s+[^;&|]*(--\s|\.(\s|$)|-f\b|-B\b)|switch\s+[^;&|]*(-f\b|-C\b|--discard-changes|--force)|restore\b(?![^;&|]*--staged)|restore\b[^;&|]*--worktree|clean\s+[^;&|]*(-\w*f|--force)|stash\b(?!\s+(list|show))|branch\s+[^;&|]*-[DMf]\b|tag\s+-d\b|rebase\b|commit\s+[^;&|]*--amend|rm\b|apply\b(?![^;&|]*--check)|update-ref|worktree\s+remove|filter-branch|filter-repo|reflog\s+expire|gc\s+[^;&|]*--prune)/;
-if (has(destructive) || segments.some((s) => /^git\s+checkout\s/.test(s) && s.split(/\s+/).slice(2).some((w) => !w.startsWith('-') && existsSync(resolve(cwd, w)))))
+if (bare.some((s) => /(^|\s)(git|gh)\s+\S*\$/.test(s)))
+  decide('ask', 'Il sottocomando è costruito da una variabile: non si può controllare.');
+if (has(/\bgh\s+alias\s+(set|import)\b/)) decide('ask', 'Definisce un alias di gh, che può nascondere altri comandi.');
+if (segments.some((s) => /(^|\s)git\s/.test(s) && /\s--(upload-pack|receive-pack|exec)([\s=]|$)/.test(s)))
+  decide('ask', 'Git eseguirebbe un programma indicato dall’opzione.');
+if (segments.some((s) => /(^|\s)git\s+(branch\b(?=.*\s(--delete|--force)\b)|checkout\b(?=.*\s--force\b))/.test(s) || /(^|\s)git\s+send-pack\b/.test(s)))
+  decide('ask', 'Comando git che può far perdere lavoro o scrivere sul remoto.');
+if (has(destructive) ||segments.some((s) => /^git\s+checkout\s/.test(s) && s.split(/\s+/).slice(2).some((w) => !w.startsWith('-') && existsSync(resolve(cwd, w)))))
   decide('ask', 'Comando git che può far perdere lavoro non committato o riscrivere la storia.');
 if (pushes.length)
   decide('ask', pushes.some((p) => /\s(--force\S*|-f|--delete|-d)\b|\s[+:]\S/.test(p))
@@ -100,6 +144,10 @@ if (has(/\bgh\s+(repo\s+(edit|rename|archive|create|sync)|release\s+(create|dele
 if (segments.some((s) => /(^|\s)(curl|wget)\s/.test(s) && /api\.(github|cloudflare|vercel|netlify|render)\.com/.test(s)
   && (method(s, 'POST|PUT|PATCH|DELETE') || /\s(-[a-zA-Z]*[dFT]|--data|--form|--json|--post-data|--post-file|--body-data|--upload-file)/.test(s))))
   decide('ask', 'Scrive su un servizio remoto.');
+if (segments.some((s) => /api\.(github|cloudflare|vercel|netlify|render)\.com/.test(s)
+  && ((/(^|\s)(http|https|xh|curlie)\s/.test(s) && /\s(POST|PUT|PATCH|DELETE)(\s|$)|\s[\w-]+:?=/i.test(s))
+    || (/(^|\s)curl\s/.test(s) && /\s(-[a-zA-Z]*K|--config|--expand-\S+)/.test(s)))))
+  decide('ask', 'Richiesta remota il cui effetto non si può controllare.');
 if (has(/\brm\s+(-\w*\s+)*-\w*[rRf]|\bfind\b[^;&|]*-delete\b/)) decide('ask', 'Cancellazione ricorsiva o forzata.');
 if (written.some(isSensitive)) decide('ask', 'Il comando modifica CI, deploy o le protezioni di Claude Code.');
 const { files: dirty } = preexisting(cwd, data.session_id);
