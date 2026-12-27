@@ -216,3 +216,21 @@ test('Christian can be picked and fights with all of his own drawings', async ({
   expect(missing).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('Enzo can be picked and holding down swaps in his bald head moves', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  const click = (selector: string) => page.locator(selector).evaluate((element) => (element as HTMLButtonElement).click());
+  for (const selector of ['[data-action="play"]', '[data-action="mode"]', '[data-choice="enzo"]', '[data-action="fighters-next"]', '[data-choice="dop"]']) await click(selector);
+  await click('[data-action="skip"]').catch(() => {});
+  await expect(page.locator('#arcade-flow')).toBeHidden();
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-player-fighter', 'enzo');
+  await expect(page.locator('#move-u')).toHaveText('Trapano a Mano');
+  await page.keyboard.down('s');
+  await expect(page.locator('#move-u')).toHaveText('Raggio della Pelata');
+  await expect(page.locator('#move-l')).toHaveText('Lucidatura Industriale');
+  await page.keyboard.up('s');
+  await expect(page.locator('#move-u')).toHaveText('Trapano a Mano');
+  expect(errors).toEqual([]);
+});

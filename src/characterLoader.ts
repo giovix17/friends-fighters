@@ -3,7 +3,7 @@ import type { CharacterId } from './roster';
 import { getArtworkFacingMultiplier } from './spriteOrientation';
 export type { CharacterId } from './roster';
 type BasePose = 'idle' | 'walk' | 'run' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
-export type SpritePose = BasePose | 'pizza' | 'spaghetti';
+export type SpritePose = BasePose | 'pizza' | 'spaghetti' | 'drill';
 
 export interface LoadedCharacter {
   id: CharacterId;
@@ -12,6 +12,7 @@ export interface LoadedCharacter {
   setPose(pose: SpritePose): void;
   setCostume(name: string): boolean;
   setTint(color: string): void;
+  setPivot(height: number): void;
   setPresentation(state: Presentation): void;
   dispose(): void;
 }
@@ -36,10 +37,11 @@ export function applyPresentation(node: THREE.Object3D, material: THREE.SpriteMa
 
 export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'run', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
 // Poses that only some fighters have drawn.
-const EXTRA_POSES: Partial<Record<CharacterId, SpritePose[]>> = { christian: ['pizza', 'spaghetti'] };
+const EXTRA_POSES: Partial<Record<CharacterId, SpritePose[]>> = { christian: ['pizza', 'spaghetti'], enzo: ['drill'] };
 export const getCharacterPoses = (id: CharacterId): SpritePose[] => [...SPRITE_POSES, ...(EXTRA_POSES[id] ?? [])];
 const COSTUMES: Partial<Record<CharacterId, string[]>> = {
   christian: ['classico'],
+  enzo: ['classico'],
   giovanni: ['chef', 'classico', 'casual', 'vacanza'],
   'albi-sani': ['classico'],
   pasquale: ['classico'],
@@ -145,7 +147,7 @@ export function getSpriteAssetCandidates(id: CharacterId, pose: SpritePose, cost
     ...(id === 'albi-sani' ? [`/assets/sprites/albi-sani/${pose}.webp`] : []),
     // The reference sheet has no run pose: the authored walk stands in for it.
     ...(id === 'big-antonio' || id === 'pasquale' ? [`/assets/sprites/${id}/${pose === 'run' ? 'walk' : pose}.webp`] : []),
-    ...(id === 'christian' ? [`/assets/sprites/christian/${pose}.webp`] : []),
+    ...(id === 'christian' || id === 'enzo' ? [`/assets/sprites/${id}/${pose}.webp`] : []),
     `/assets/sprites/${id}/${costume}/${pose}.svg`,
     `/assets/sprites/${id}/${costume}/${pose}.png`,
     `/assets/sprites/${id}/${pose}.svg`,
@@ -237,10 +239,11 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   // Big Antonio's canvas is 546x397 around a 350px idle figure, which stands 2.8 units tall.
   // Pasquale (1.68 m): eye line about a tenth below Big Antonio's; the chef hat rises above it.
   // Christian (1.70 m): the idle figure is 300 of the canvas's 305 pixels and stands 2.7 units.
-  const height = id === 'christian' ? 2.7 * 305 / 300 : id === 'big-antonio' ? 2.8 * 397 / 350 : id === 'pasquale' ? 3.12 : id === 'giovanni' ? 3.05 : 3.15;
+  // Enzo (1.70 m, slim): 342 of 352 pixels stand 2.7 units.
+  const height = id === 'enzo' ? 2.7 * 352 / 342 : id === 'christian' ? 2.7 * 305 / 300 : id === 'big-antonio' ? 2.8 * 397 / 350 : id === 'pasquale' ? 3.12 : id === 'giovanni' ? 3.05 : 3.15;
   // Albi-Sani assets use square 512×512 transparent canvases; the artwork is
   // vertically framed inside them, so retain the same billboard aspect as peers.
-  const widthRatio = id === 'christian' ? 572 / 305 : id === 'big-antonio' ? 546 / 397 : id === 'pasquale' ? 514 / 374 : id === 'giovanni' ? 0.75 : 0.78;
+  const widthRatio = id === 'enzo' ? 538 / 352 : id === 'christian' ? 572 / 305 : id === 'big-antonio' ? 546 / 397 : id === 'pasquale' ? 514 / 374 : id === 'giovanni' ? 0.75 : 0.78;
   // Albi-Sani's authored WebP artwork faces the opposite local direction to the procedural fighters.
   // Counter-flip the artwork locally; the parent root still follows the shared combat facing value.
   sprite.scale.set(height * widthRatio * getArtworkFacingMultiplier(id), height, 1);
@@ -268,6 +271,8 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
       if (normalized !== 'chef' && normalized !== 'classico') console.info(`[Friends Fighters] Costume ${id}/${normalized}: tint applicato, texture dedicata non disponibile.`);
       return true;
     },
+    // Rolling turns the drawing around its middle instead of its feet.
+    setPivot(height_) { sprite.center.y = height_; sprite.position.y = height_ * height; },
     setTint(color) { costumeTint.set(color); material.color.copy(costumeTint); },
     setPresentation(state) { applyPresentation(root, material, costumeTint, state); },
     dispose() {

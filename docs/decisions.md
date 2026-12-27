@@ -9,6 +9,8 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - `README.md` ha modifiche non committate da lasciare fuori dai commit.
 
 ## Decisioni tecniche
+- Secondo repertorio con **giù + tasto** (`down` nel roster): oggi solo Enzo. Giù si legge all’istante della pressione. Sequenze (`SEQUENCES`) e cariche (`DASHES`) sono nel motore.
+- Ciò che un personaggio indossa (casco, occhiali) segue lo spostamento della posa, non la posizione logica.
 - Christian: unico con un proiettile (`PROJECTILE_SPEED`) e con la Mangiata, che ricarica solo la barra super (il gioco non ha cure né potenziamenti). Tarato a metà classifica; nome della super scritto come sulla tavola, «Banquetto».
 - Il bilanciamento si misura con partite simulate da **entrambi i lati** e semi rimescolati: con semi grezzi vinceva chi stava a sinistra.
 - Rapier rimosso: riceveva le posizioni ma nessuno leggeva il risultato. Menu su telefono lento simulato da 3,5 a 1,8 s, JavaScript scaricato da 994 a 157 KB. Per una fisica vera (oggetti, ragdoll) si reintroduce caricandolo con `import()`.

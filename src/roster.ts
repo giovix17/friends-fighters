@@ -1,6 +1,6 @@
 import type { AttackKind, AttackProfile } from './combat';
 
-export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani' | 'pasquale' | 'christian';
+export type CharacterId = 'giovanni' | 'big-antonio' | 'albi-sani' | 'pasquale' | 'christian' | 'enzo';
 export interface FighterDefinition {
   id: CharacterId;
   name: string;
@@ -11,6 +11,13 @@ export interface FighterDefinition {
   moves: readonly string[];
   /** The attacks behind the first three names in `moves`. */
   signature: readonly [AttackKind, AttackKind, AttackKind | 'eat'];
+  /** A second set of moves and a second super, used while holding down. */
+  down?: {
+    signature: readonly [AttackKind, AttackKind, AttackKind];
+    moves: readonly [string, string, string];
+    super: AttackKind;
+    superName: string;
+  };
   /** Name announced when the super connects. */
   superName?: string;
   stats: Readonly<{ power: number; speed: number; range: number }>;
@@ -106,6 +113,23 @@ export const ROSTER: Readonly<Record<CharacterId, FighterDefinition>> = {
       special: { damage: 27, range: 2.4, height: 1.3, startup: 0.45, active: 0.22, recovery: 1.6, knockback: 4.4 }
     },
     spritePath: '/assets/sprites/christian', costumes: ['classico']
+  },
+  // Slim, quick and technical: short recoveries up close, plus a bald head with its own repertoire.
+  enzo: {
+    id: 'enzo', name: 'Enzo', subtitle: 'Enzo Bucca · Il Muratore', available: true,
+    bio: 'Muratore svelto e preciso · Trapano e martello pneumatico; tenendo giù, la pelata diventa un’arma',
+    quote: '«Si lavora!»',
+    moves: ['Trapano a Mano', 'Perforazione', 'Martello Pneumatico', 'Cantiere Totale'],
+    signature: ['drill_jab', 'drill_bore', 'jackhammer'],
+    superName: 'Cantiere Totale',
+    down: { signature: ['bald_ray', 'headbutt', 'bowling'], moves: ['Raggio della Pelata', 'Testata a Lucido', 'Palla da Bowling'], super: 'polish', superName: 'Lucidatura Industriale' },
+    stats: { power: 7, speed: 9, range: 7 },
+    attacks: {
+      punch: { damage: 9, range: 1.52, height: 0.82, startup: 0.065, active: 0.11, recovery: 0.2, knockback: 1.0 },
+      kick: { damage: 12, range: 1.9, height: 0.62, startup: 0.11, active: 0.15, recovery: 0.32, knockback: 1.6 },
+      special: { damage: 27, range: 2.5, height: 1.25, startup: 0.36, active: 0.22, recovery: 1.55, knockback: 4.6 }
+    },
+    spritePath: '/assets/sprites/enzo', costumes: ['classico']
   }
 };
 

@@ -153,7 +153,7 @@ cpuVisual.root.position.x = cpu.x;
 cpuVisual.root.scale.setScalar(1);
 
 // Presentation only: reads combat state and never writes it.
-const presented = [player, cpu].map((fighter) => ({ fighter, motion: createMotion(), health: fighter.health, pending: null as AttackKind | null, down: 0 }));
+const presented = [player, cpu].map((fighter) => ({ fighter, motion: createMotion(), health: fighter.health, pending: null as AttackKind | null, down: 0, spin: 0, lunge: 0, roll: 0, offset: { x: 0, y: 0 } }));
 function presentFighters(delta: number) {
   presented.forEach((side, index) => {
     const isPlayer = index === 0;
@@ -183,12 +183,21 @@ function presentFighters(delta: number) {
       victorious: ended && !finale && fighter.health > other.health
     });
     visual.shadow.position.x = fighter.x + pose.x * fighter.facing;
+    side.offset = { x: pose.x, y: pose.y }; // anything worn has to move with the drawing
     // Giovanni has no lying-down art, so his knockout falls backwards from the feet.
-    side.down = fighter.health <= 0 && id === 'giovanni' ? Math.min(1, side.down + delta * 6) : 0;
+    side.down = fighter.health <= 0 && (id === 'giovanni' || id === 'enzo') ? Math.min(1, side.down + delta * 6) : 0;
     const fall = side.down * side.down;
     // A mirror match shares one sprite: only the slot that currently holds it may pose it.
     const asset = characterAssets.get(`${index}:${id}`);
-    if (asset?.root.parent === visual.root) asset.setPresentation({ ...pose, mirrored: isMirrored(fighter.facing) && !keepsArtOrientation(id, loadedCharacters.find((entry) => entry.source === visual.root)?.currentPose), rotation: -pose.lean * fighter.facing + fighter.facing * fall * 1.42, y: pose.y + fall * 0.5 });
+    side.roll = Math.max(0, side.roll - delta);
+    const rolling = fight.sides[index].dash !== null || side.roll > 0;
+    side.spin = rolling ? side.spin + delta * 17 : 0;
+    // The head moves nod towards the opponent: the drawing tips, nothing is redrawn.
+    const nod = pending === 'headbutt' || side.lunge > 0 ? 0.34 : pending === 'bald_ray' ? 0.24 : 0;
+    side.lunge = Math.max(0, side.lunge - delta);
+    if (rolling) playCharacterAnimation(index as 0 | 1, 'Run');
+    if (asset?.root.parent === visual.root) asset.setPivot(rolling ? 0.4 : 0);
+    if (asset?.root.parent === visual.root) asset.setPresentation({ ...pose, mirrored: isMirrored(fighter.facing) && !keepsArtOrientation(id, loadedCharacters.find((entry) => entry.source === visual.root)?.currentPose), rotation: -pose.lean * fighter.facing + fighter.facing * fall * 1.42 - fighter.facing * (nod + side.spin), x: pose.x + (side.lunge > 0 ? 0.3 : 0), y: pose.y + fall * 0.5, scaleY: pose.scaleY * (rolling ? 0.82 : 1) });
   });
 }
 
@@ -209,6 +218,7 @@ let playerVelocity = 0;
 let cpuVelocity = 0;
 let stageGroup: THREE.Group | null = stageRuntime.group;
 function playCharacterAnimation(slot: 0 | 1, clip: string) {
+  if ((fight.sides[slot].dash || presented[slot].roll > 0) && clip !== 'Run' && clip !== 'Hit' && clip !== 'Knockdown') return; // still rolling
   const name = slot ? selection.cpu : selection.player;
   const source = slot ? cpuVisual.root : playerVisual.root;
   const entry = loadedCharacters.find((item) => item.source === source);
@@ -221,6 +231,7 @@ function playCharacterAnimation(slot: 0 | 1, clip: string) {
     clip === 'Special' || clip === 'Super' ? 'special' :
     clip === 'Pizza' ? 'pizza' :
     clip === 'Spaghetti' ? 'spaghetti' :
+    clip === 'Drill' ? 'drill' :
     clip === 'Hit' ? 'hit' :
     clip === 'Knockdown' ? 'knockdown' :
     clip === 'Victory' ? 'victory' : 'idle';
@@ -228,7 +239,7 @@ function playCharacterAnimation(slot: 0 | 1, clip: string) {
   if (entry.currentPose === pose) return;
   if (holdsPose(name, pose, fight.sides[slot].pending)) return;
   entry.currentPose = pose;
-  entry.lockUntil = elapsed + (pose === 'special' ? 0.82 : pose === 'knockdown' || pose === 'victory' ? 99 : pose === 'hit' ? 0.34 : pose === 'punch' || pose === 'kick' ? 0.46 : pose === 'pizza' || pose === 'spaghetti' ? 0.6 : 0);
+  entry.lockUntil = elapsed + (pose === 'special' ? 0.82 : pose === 'knockdown' || pose === 'victory' ? 99 : pose === 'hit' ? 0.34 : pose === 'punch' || pose === 'kick' ? 0.46 : pose === 'pizza' || pose === 'spaghetti' || pose === 'drill' ? 0.6 : 0);
   entry.setPose(pose);
 }
 const assetStatus = document.querySelector<HTMLElement>('#asset-status');
@@ -292,7 +303,7 @@ function spawnSmear(visual: FighterVisual, direction: number) {
   scene.add(ghost);
   smearEffects.push({ sprite: ghost, life: 0.14, duration: 0.14, direction });
 }
-function spawnImpact(x:number,y:number,z:number,kind:AttackKind){const colors:Record<AttackKind,string>={punch:'#ffd17a',kick:'#9edcff',special:'#ff612f',chef_grab:'#fff0c2',pan_spin:'#c7e7ff',forced_impact:'#ff4b32',belly_burst:'#ff8b38',campanian_punch:'#ff5a2e',grandpa_push:'#ffd17a',pizza_bomb:'#ff8b38',spaghetti_whip:'#ffd36a'};const heavy=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);const material=new THREE.MeshBasicMaterial({color:colors[kind],transparent:true,opacity:0.94,depthWrite:false});const mesh=new THREE.Mesh(new THREE.TorusGeometry(heavy?0.66:0.34,kind==='campanian_punch'||kind==='forced_impact'?0.07:0.035,8,32),material);mesh.position.set(x,y,z);mesh.rotation.y=Math.PI/2;scene.add(mesh);impactEffects.push({mesh,life:heavy?0.52:0.25});const flashMaterial=new THREE.MeshBasicMaterial({map:impactFlashTexture,color:colors[kind],transparent:true,opacity:0.92,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});const flash=new THREE.Mesh(new THREE.PlaneGeometry(heavy?1.9:1.2,heavy?1.9:1.2),flashMaterial);flash.position.set(x,y,z+0.035);flash.renderOrder=9;scene.add(flash);impactEffects.push({mesh:flash,life:heavy?0.28:0.17});if(kind==='pan_spin')spawnSignatureEffect(x,z,'pan');}
+function spawnImpact(x:number,y:number,z:number,kind:AttackKind){const colors:Record<AttackKind,string>={punch:'#ffd17a',kick:'#9edcff',special:'#ff612f',chef_grab:'#fff0c2',pan_spin:'#c7e7ff',forced_impact:'#ff4b32',belly_burst:'#ff8b38',campanian_punch:'#ff5a2e',grandpa_push:'#ffd17a',pizza_bomb:'#ff8b38',spaghetti_whip:'#ffd36a',drill_jab:'#ffd36a',drill_bore:'#ff8b38',jackhammer:'#d9c7a3',bald_ray:'#fff6b0',headbutt:'#ffd9a0',bowling:'#c7e7ff',polish:'#fff6b0'};const heavy=['special','belly_burst','forced_impact','pan_spin','campanian_punch'].includes(kind);const material=new THREE.MeshBasicMaterial({color:colors[kind],transparent:true,opacity:0.94,depthWrite:false});const mesh=new THREE.Mesh(new THREE.TorusGeometry(heavy?0.66:0.34,kind==='campanian_punch'||kind==='forced_impact'?0.07:0.035,8,32),material);mesh.position.set(x,y,z);mesh.rotation.y=Math.PI/2;scene.add(mesh);impactEffects.push({mesh,life:heavy?0.52:0.25});const flashMaterial=new THREE.MeshBasicMaterial({map:impactFlashTexture,color:colors[kind],transparent:true,opacity:0.92,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});const flash=new THREE.Mesh(new THREE.PlaneGeometry(heavy?1.9:1.2,heavy?1.9:1.2),flashMaterial);flash.position.set(x,y,z+0.035);flash.renderOrder=9;scene.add(flash);impactEffects.push({mesh:flash,life:heavy?0.28:0.17});if(kind==='pan_spin')spawnSignatureEffect(x,z,'pan');}
 function spawnSignatureEffect(x:number,z:number,kind:'chef'|'belly'|'pan'|'impact'|'ice'|'slap'){const group=new THREE.Group();group.position.set(x,kind==='belly'?0.12:0.95,z);
 if(kind==='slap'){for(let i=0;i<2;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.34+i*0.2,0.035,8,36),new THREE.MeshBasicMaterial({color:i?'#4fb4ff':'#ffffff',transparent:true,opacity:0.9,depthWrite:false}));group.add(ring);}for(let i=0;i<10;i++){const a=i/10*Math.PI*2;const ray=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.045,0.02),new THREE.MeshBasicMaterial({color:i%2?'#ffd36a':'#9fdcff',transparent:true,opacity:0.95,depthWrite:false}));ray.position.set(Math.cos(a)*0.78,Math.sin(a)*0.78,0);ray.rotation.z=a;group.add(ray);}}
 else if(kind==='chef'){const steel=new THREE.MeshStandardMaterial({color:'#c4ced8',metalness:0.9,roughness:0.18,emissive:'#8b260c',emissiveIntensity:0.9});const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.58,0.1,32),steel);pan.castShadow=true;group.add(pan);const handle=new THREE.Mesh(new THREE.BoxGeometry(0.78,0.075,0.12),steel);handle.position.set(0.62,0,0);group.add(handle);const sauce=new THREE.Mesh(new THREE.TorusGeometry(0.38,0.075,8,28),new THREE.MeshBasicMaterial({color:'#ff5a20',transparent:true,opacity:0.98}));sauce.position.y=0.12;group.add(sauce);for(let i=0;i<18;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(0.045+(i%3)*0.018,8,8),new THREE.MeshBasicMaterial({color:i%2?'#ffd36a':'#ff5529'}));const a=i/18*Math.PI*2;spark.position.set(Math.cos(a)*(0.55+(i%3)*0.12),0.15+(i%4)*0.12,Math.sin(a)*(0.55+(i%3)*0.12));group.add(spark);}for(let i=0;i<5;i++){const flame=new THREE.Mesh(new THREE.ConeGeometry(0.12+(i%2)*0.03,0.55+(i%2)*0.22,8),new THREE.MeshBasicMaterial({color:i%2?'#ff542b':'#ffb13f',transparent:true,opacity:0.88}));const a=i/5*Math.PI*2;flame.position.set(Math.cos(a)*0.48,0.5,Math.sin(a)*0.48);group.add(flame);}}
@@ -387,13 +398,13 @@ let hazardsOn = stored('friends-fighters:hazards') !== 'off';
 let finale: { left: number; winner: 0 | 1 | null } | null = null;
 let resultDelay = 0;
 const held = new Set<string>();
-const queued: Array<{ action: Action | null; jump: boolean }> = [{ action: null, jump: false }, { action: null, jump: false }];
+const queued: Array<{ action: Action | null; jump: boolean; down: boolean }> = [{ action: null, jump: false, down: false }, { action: null, jump: false, down: false }];
 
 function newFight(): Fight {
   const sides = [selection.player, selection.cpu].map((id, i) => {
     const fighter = getFighter(id);
     const tune = i === 1 && gameMode !== 'versus' ? CPU_TUNING[cpuDifficulty] : null;
-    return { attacks: fighter.attacks, signature: fighter.signature, walk: tune?.walk ?? 1, damage: tune?.damage ?? 1 };
+    return { attacks: fighter.attacks, signature: fighter.signature, down: fighter.down, walk: tune?.walk ?? 1, damage: tune?.damage ?? 1 };
   });
   return createFight(player, cpu, [sides[0], sides[1]]);
 }
@@ -416,15 +427,15 @@ function press(code: string) {
   if (held.has(code)) return;
   held.add(code);
   keyMaps().forEach((map, i) => {
-    if (map.actions[code]) queued[i].action = map.actions[code];
+    if (map.actions[code]) { queued[i].action = map.actions[code]; queued[i].down = map.guard.some((key) => held.has(key)); }
     if (map.jump.includes(code)) queued[i].jump = true;
   });
 }
-function clearInput() { held.clear(); for (const q of queued) { q.action = null; q.jump = false; } }
+function clearInput() { held.clear(); for (const q of queued) { q.action = null; q.jump = false; q.down = false; } }
 function humanInput(i: number): FightInput {
   const map = keyMaps()[i];
   const down = (codes: string[]) => codes.some((code) => held.has(code));
-  return { move: (down(map.right) ? 1 : 0) - (down(map.left) ? 1 : 0), guard: down(map.guard), jump: queued[i].jump, action: queued[i].action };
+  return { move: (down(map.right) ? 1 : 0) - (down(map.left) ? 1 : 0), guard: down(map.guard) || (queued[i].action !== null && queued[i].down), jump: queued[i].jump, action: queued[i].action };
 }
 
 // ---- floating text over the fighters
@@ -446,6 +457,7 @@ const TAUNTS: Record<CharacterId, string[]> = {
   'albi-sani': ['Non mi hai nemmeno visto.', 'Troppo lento, fra.', 'Gelo.'],
   pasquale: ['Un taglio netto.', 'Questo piatto è servito!', 'Si vede che non sai affettare.'],
   christian: ['È ora di mangiare!', 'Una pizza e ti distruggo!', 'Ho fame, e non solo di vittoria!', 'Kaioken… di calorie!'],
+  enzo: ['Un buco e sei fuori!', 'Si lavora!', 'Testa lucida, colpo sicuro!', 'Non ho perso i capelli, li ho sacrificati per la potenza!'],
 };
 let tauntTurn = 0;
 function say(slot: 0 | 1, life = 1600, line?: string) {
@@ -456,11 +468,15 @@ function say(slot: 0 | 1, life = 1600, line?: string) {
 }
 
 const HEAVY: AttackKind[] = ['special', 'belly_burst', 'forced_impact', 'pan_spin'];
-const clipFor = (kind: AttackKind) => (kind === 'pizza_bomb' ? 'Pizza' : kind === 'spaghetti_whip' ? 'Spaghetti' : usesSpecialPose(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
-const MOVE_NAMES: Record<AttackKind, string> = { punch: 'PUGNO', kick: 'CALCIO', special: 'SUPER', chef_grab: 'PRESA DELLO CHEF', pan_spin: 'PADELLA ROTANTE', forced_impact: 'IMPATTAMENTO FORZATO', belly_burst: 'PANCIA D’URTO', campanian_punch: 'PUGNO CAMPANO', grandpa_push: 'SPINTA DEL NONNO', pizza_bomb: 'PIZZA BOMB', spaghetti_whip: 'SPAGHETTI FRUSTA' };
+const BALD_POSES: AttackKind[] = ['bald_ray', 'headbutt', 'polish'];
+const clipFor = (kind: AttackKind) => (kind === 'drill_jab' || kind === 'drill_bore' ? 'Drill' : kind === 'jackhammer' ? 'Special' : kind === 'bowling' ? 'Run' : BALD_POSES.includes(kind) ? 'Idle' : kind === 'pizza_bomb' ? 'Pizza' : kind === 'spaghetti_whip' ? 'Spaghetti' : usesSpecialPose(kind) ? 'Special' : ['kick', 'grandpa_push'].includes(kind) ? 'Kick' : 'Punch');
+const MOVE_NAMES: Record<AttackKind, string> = { punch: 'PUGNO', kick: 'CALCIO', special: 'SUPER', chef_grab: 'PRESA DELLO CHEF', pan_spin: 'PADELLA ROTANTE', forced_impact: 'IMPATTAMENTO FORZATO', belly_burst: 'PANCIA D’URTO', campanian_punch: 'PUGNO CAMPANO', grandpa_push: 'SPINTA DEL NONNO', pizza_bomb: 'PIZZA BOMB', spaghetti_whip: 'SPAGHETTI FRUSTA', drill_jab: 'TRAPANO A MANO', drill_bore: 'PERFORAZIONE', jackhammer: 'MARTELLO PNEUMATICO', bald_ray: 'RAGGIO DELLA PELATA', headbutt: 'TESTATA A LUCIDO', bowling: 'PALLA DA BOWLING', polish: 'LUCIDATURA INDUSTRIALE' };
 function moveName(slot: 0 | 1, kind: AttackKind): string {
   const fighter = getFighter(slot ? selection.cpu : selection.player);
   if (kind === 'special') return (fighter.superName ?? MOVE_NAMES.special).toUpperCase();
+  if (fighter.down?.super === kind) return fighter.down.superName.toUpperCase();
+  const low = fighter.down?.signature.indexOf(kind) ?? -1;
+  if (low >= 0) return fighter.down!.moves[low].toUpperCase();
   const index = fighter.signature.indexOf(kind);
   return (index >= 0 ? fighter.moves[index] : MOVE_NAMES[kind]).toUpperCase();
 }
@@ -494,7 +510,7 @@ function landed(event: Extract<FightEvent, { type: 'hit' | 'block' }>) {
     if (id === 'albi-sani') spawnSignatureEffect(reach, 0.3, 'ice');
     else if (id === 'big-antonio') spawnSignatureEffect(attacker.x + attacker.facing * 1.5, 0.3, 'slap');
     else if (id === 'christian') spawnBanquet(defender.x, defender.z);
-    else if (id !== 'pasquale') spawnSignatureEffect(reach, 0.3, 'chef');
+    else if (id !== 'pasquale' && id !== 'enzo') spawnSignatureEffect(reach, 0.3, 'chef');
   }
   if (kind === 'belly_burst') spawnSignatureEffect(reach, -0.15, 'belly');
   if (kind === 'pan_spin' && isChef(id)) spawnSignatureEffect(reach, 0.3, 'pan');
@@ -543,10 +559,10 @@ function drawShots(delta: number) {
   });
 }
 const food: Array<{ sprite: THREE.Sprite; vx: number; vy: number; life: number }> = [];
-function spawnBanquet(x: number, z: number) {
+function spawnBanquet(x: number, z: number, textures = foodTextures, height = 1.3) {
   for (let i = 0; i < 14; i++) {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: foodTextures[i % foodTextures.length], transparent: true, depthWrite: false }));
-    sprite.scale.set(0.5, 0.5, 1); sprite.position.set(x, 1.3 + z, 0.7); sprite.renderOrder = 10; scene.add(sprite);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures[i % textures.length], transparent: true, depthWrite: false }));
+    sprite.scale.set(0.5, 0.5, 1); sprite.position.set(x, height + z, 0.7); sprite.renderOrder = 10; scene.add(sprite);
     const angle = (i / 14) * Math.PI * 2;
     food.push({ sprite, vx: Math.cos(angle) * (2.4 + (i % 3)), vy: Math.sin(angle) * 2.6 + 3, life: 0.9 });
   }
@@ -570,14 +586,121 @@ function cutIn(slot: 0 | 1, image: string) {
   window.setTimeout(() => node.remove(), 1200);
 }
 
+const quipAt = [-99, -99];
+/** A contextual line, at most one every few seconds for each side. */
+function quip(slot: 0 | 1, line: string) {
+  if ((slot ? selection.cpu : selection.player) !== 'enzo' || elapsed - quipAt[slot] < 5) return;
+  quipAt[slot] = elapsed;
+  say(slot, 1300, line);
+}
+const helmetTexture = drawn((c) => {
+  c.fillStyle = '#10131a'; c.beginPath(); c.arc(64, 80, 50, Math.PI, 0); c.fill(); c.fillRect(6, 74, 116, 22);
+  c.fillStyle = '#ffc81e'; c.beginPath(); c.arc(64, 80, 44, Math.PI, 0); c.fill(); c.fillRect(12, 79, 104, 12); c.fillRect(56, 34, 16, 46);
+});
+const gogglesTexture = drawn((c) => {
+  c.lineWidth = 9; c.strokeStyle = '#10131a'; c.fillStyle = '#7fd8ff';
+  for (const x of [38, 90]) { c.beginPath(); c.ellipse(x, 64, 24, 17, 0, 0, 7); c.fill(); c.stroke(); }
+  c.beginPath(); c.moveTo(60, 62); c.lineTo(68, 62); c.stroke();
+});
+const polisherTexture = drawn((c) => {
+  disc(c, '#10131a', 64, 82, 44); disc(c, '#e9eef5', 64, 82, 36); disc(c, '#ff8b1e', 64, 66, 26); c.fillStyle = '#2b2f38'; c.fillRect(54, 10, 20, 56);
+});
+const glintTexture = drawn((c) => {
+  c.fillStyle = '#fffbe0'; c.beginPath();
+  for (let i = 0; i < 16; i++) { const r = i % 2 ? 12 : i % 4 ? 36 : 62; const a = (i / 16) * Math.PI * 2; c.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
+  c.fill();
+});
+const beamTexture = drawn((c) => {
+  const fade = c.createLinearGradient(0, 0, 128, 0); fade.addColorStop(0, 'rgba(255,250,210,.95)'); fade.addColorStop(1, 'rgba(255,240,150,0)');
+  c.fillStyle = fade; c.beginPath(); c.moveTo(0, 56); c.lineTo(128, 8); c.lineTo(128, 120); c.lineTo(0, 72); c.fill();
+});
+const rubbleTextures = [
+  drawn((c) => { c.fillStyle = '#8a6b4a'; c.beginPath(); c.moveTo(20, 90); c.lineTo(40, 30); c.lineTo(96, 42); c.lineTo(108, 92); c.lineTo(62, 108); c.fill(); }),
+  drawn((c) => { c.fillStyle = '#b5523a'; c.fillRect(20, 40, 88, 48); c.fillStyle = '#7d3425'; c.fillRect(20, 62, 88, 6); }),
+  drawn((c) => { c.fillStyle = 'rgba(214,196,160,.85)'; for (const [x, y, r] of [[48, 70, 30], [78, 62, 34], [96, 82, 22]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } }),
+];
+const gear = [0, 1].map(() => Object.fromEntries((['helmet', 'goggles', 'polisher', 'glint'] as const).map((name) => {
+  const map = { helmet: helmetTexture, goggles: gogglesTexture, polisher: polisherTexture, glint: glintTexture }[name];
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false }));
+  sprite.visible = false; sprite.renderOrder = 11; scene.add(sprite);
+  return [name, sprite];
+})) as Record<'helmet' | 'goggles' | 'polisher' | 'glint', THREE.Sprite>);
+/** Height of the top of Enzo's head on the standing drawing. */
+const HEAD_TOP = 2.7;
+function dressUp() {
+  gear.forEach((set, i) => {
+    const fighter = i ? cpu : player;
+    const side = fight.sides[i];
+    const enzo = (i ? selection.cpu : selection.player) === 'enzo' && !ended && fighter.health > 0;
+    const place = (sprite: THREE.Sprite, show: boolean, x: number, y: number, size: number) => {
+      sprite.visible = show;
+      if (!show) return;
+      sprite.position.set(fighter.x + fighter.facing * (x + presented[i].offset.x), fighter.z + y + presented[i].offset.y, i ? 0.1 : 0.7);
+      sprite.scale.set(size, size, 1);
+    };
+    const guarding = enzo && fighter.guarding && side.pending === null && fighter.cooldown <= 0 && !side.dash;
+    place(set.helmet, guarding, 0.02, HEAD_TOP - 0.08, 0.66);
+    place(set.goggles, enzo && (side.pending === 'polish' || side.pending === 'special'), 0.08, HEAD_TOP - 0.56, 0.46);
+    place(set.polisher, enzo && side.pending === 'polish', Math.cos(elapsed * 22) * 0.2, HEAD_TOP + 0.12 + Math.sin(elapsed * 22) * 0.06, 0.62);
+    place(set.glint, enzo && (side.pending === 'bald_ray' || (side.pending === 'polish' && side.windup < 0.45)), 0.16, HEAD_TOP - 0.1, 0.5 + Math.abs(Math.sin(elapsed * 18)) * 0.45);
+  });
+}
+const beams: Array<{ sprite: THREE.Sprite; life: number }> = [];
+function spawnBeam(x: number, y: number, facing: 1 | -1) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: beamTexture, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+  // Sprites cannot be mirrored by scale: anchor at the head and flip the picture instead.
+  sprite.center.set(facing > 0 ? 0 : 1, 0.5);
+  if (facing < 0) { const flipped = beamTexture.clone(); flipped.repeat.x = -1; flipped.offset.x = 1; flipped.needsUpdate = true; sprite.material.map = flipped; }
+  sprite.scale.set(3.4, 1.5, 1); sprite.position.set(x, y, 0.8); sprite.renderOrder = 12; scene.add(sprite);
+  beams.push({ sprite, life: 0.28 });
+}
+function fadeBeams(delta: number) {
+  for (let i = beams.length - 1; i >= 0; i--) {
+    const beam = beams[i];
+    beam.life -= delta;
+    beam.sprite.material.opacity = Math.max(0, beam.life / 0.28);
+    if (beam.life > 0) continue;
+    if (beam.sprite.material.map !== beamTexture) beam.sprite.material.map?.dispose();
+    scene.remove(beam.sprite); beam.sprite.material.dispose(); beams.splice(i, 1);
+  }
+}
+/** The whole screen catches the light off the polished head. */
+function flash() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const node = document.createElement('div');
+  node.className = 'flash';
+  fxLayer.appendChild(node);
+  window.setTimeout(() => node.remove(), 500);
+}
+
 function handle(event: FightEvent) {
   if (event.type === 'windup') {
     playCharacterAnimation(event.side, clipFor(event.kind));
+    const boss = event.side ? cpu : player;
+    if (event.kind === 'drill_bore') { quip(event.side, 'TIIIIIRAPANO!'); synth.sfx('drill'); }
+    if (event.kind === 'drill_jab' || event.kind === 'jackhammer') synth.sfx('drill');
+    if (event.kind === 'bald_ray') quip(event.side, 'Attento agli abbagli!');
+    if (event.kind === 'headbutt') quip(event.side, 'Testa lucida, colpo sicuro!');
+    if (event.kind === 'special') quip(event.side, 'Si lavora!');
+    if (event.kind === 'polish') { cameraZoom = 2.6; synth.sfx('drill'); quip(event.side, 'Non ti serve il sole quando ci sono io!'); announce(moveName(event.side, event.kind) + '!', 'Copriti gli occhi', 0.7); }
+    if (event.kind === 'bowling') boss.knockback = 0;
     if (event.kind === 'special' || event.kind === 'belly_burst') {
       cameraZoom = Math.max(cameraZoom, 2.2);
       announce(moveName(event.side, event.kind) + '!', event.side && gameMode !== 'versus' ? 'Para o salta!' : 'Colpo grosso in arrivo', 0.7);
     }
-  } else if (event.type === 'hit' || event.type === 'block') landed(event);
+  } else if (event.type === 'hit' || event.type === 'block') {
+    const boss = event.side ? cpu : player;
+    const victim = event.side ? player : cpu;
+    if (event.kind === 'bald_ray' || event.kind === 'polish') spawnBeam(boss.x + boss.facing * 0.2, HEAD_TOP - 0.25 + boss.z, boss.facing);
+    if (event.kind === 'headbutt') presented[event.side].lunge = 0.18;
+    if (event.kind === 'polish') { flash(); if (event.type === 'hit') say(event.side ? 0 : 1, 1100, 'I miei occhi!'); }
+    if (event.kind === 'drill_bore' || event.kind === 'jackhammer') spawnBanquet(victim.x, 0, rubbleTextures, 0.35);
+    if (event.kind === 'special' && (event.side ? selection.cpu : selection.player) === 'enzo') { spawnBanquet(victim.x, 0, rubbleTextures, 0.5); spawnBanquet(victim.x, 0, rubbleTextures, 1.4); }
+    landed(event);
+    if (event.type === 'block') quip(event.side ? 0 : 1, 'La mia testa è a norma di sicurezza!');
+    if (event.kind === 'jackhammer') cameraShake = 0.34;
+  }
+  else if (event.type === 'roll') { synth.sfx('whiff'); presented[event.side].roll = 0.4; playCharacterAnimation(event.side, 'Run'); }
   else if (event.type === 'whiff') synth.sfx('whiff');
   else if (event.type === 'shot') { synth.sfx('whiff'); playCharacterAnimation(event.side, 'Pizza'); say(event.side, 900, 'Una pizza e ti distruggo!'); }
   else if (event.type === 'eat') {
@@ -719,7 +842,7 @@ function resetRound() {
   Object.assign(cpu, createFighter(3, -1));
   delete previousHealth['#player-health'];
   delete previousHealth['#cpu-health'];
-  for (const side of presented) { side.motion = createMotion(); side.health = side.fighter.health; side.pending = null; side.down = 0; }
+  for (const side of presented) { side.motion = createMotion(); side.health = side.fighter.health; side.pending = null; side.down = 0; side.spin = 0; side.lunge = 0; side.roll = 0; }
   fight = newFight(); brain = createBrain(); finale = null; resultDelay = 0; clearInput(); fxLayer.replaceChildren(); prepareHazard(); synth.sfx('bell');
   elapsed = 0; ended = false; paused = false; matchFinished = false; cameraShake = 0;
   for (const entry of loadedCharacters) { entry.currentPose = 'idle'; entry.lockUntil = 0; entry.setPose('idle'); }
@@ -776,11 +899,26 @@ difficultyButton.addEventListener('click', () => setDifficulty(cpuDifficulty ===
 const mainMenu=document.querySelector<HTMLElement>('#main-menu')!;const rosterPanel=document.querySelector<HTMLElement>('#roster-panel')!;const controlsPanel=document.querySelector<HTMLElement>('#controls-panel')!;
 const rosterName=document.querySelector<HTMLElement>('#roster-name')!;const rosterDescription=document.querySelector<HTMLElement>('#roster-description')!;const rosterQuote=document.querySelector<HTMLElement>('#roster-quote')!;const rosterMoves=document.querySelector<HTMLElement>('#roster-moves')!;const costumeSelect=document.querySelector<HTMLSelectElement>('#costume-select')!;const costumeStatus=document.querySelector<HTMLElement>('#costume-status')!;let selectedSlot:FighterSlot='player';
 const playerHudName=document.querySelector<HTMLElement>('.player-status .fighter-name')!;const cpuHudName=document.querySelector<HTMLElement>('.cpu-status .fighter-name')!;
+let shownDown: boolean | null = null;
+/** The move buttons name what they will do: the second set while down is held. */
+function showMoveSet(force = false) {
+  const fighter = getFighter(selection.player);
+  const down = fighter.down !== undefined && humanInput(0).guard;
+  if (!force && down === shownDown) return;
+  shownDown = down;
+  const names = down ? fighter.down!.moves : fighter.moves.slice(0, 3);
+  names.forEach((name, index) => {
+    document.querySelector<HTMLElement>('#move-' + 'uio'[index])!.textContent = name;
+    document.querySelector<HTMLElement>(`[data-move="${index}"]`)!.textContent = name;
+  });
+  document.querySelector<HTMLElement>('#move-l')!.textContent = down ? fighter.down!.superName : fighter.superName ?? fighter.moves[3] ?? 'Super';
+  const hint = document.querySelector<HTMLElement>('.move-hint')!;
+  hint.dataset.combo = fighter.down ? (down ? 'PELATA ATTIVA' : 'S + mossa: PELATA') : '';
+}
 function syncFighterHud(){const p=getFighter(selection.player),c=getFighter(selection.cpu);
   document.querySelector<HTMLElement>('.game-shell')!.dataset.mode=gameMode;difficultyButton.hidden=gameMode!=='cpu';
   document.querySelector<HTMLImageElement>('#player-portrait')!.src=getHeadPath(p.id);document.querySelector<HTMLImageElement>('#cpu-portrait')!.src=getHeadPath(c.id);
-  p.moves.slice(0,3).forEach((name,index)=>{document.querySelector<HTMLElement>('#move-'+'uio'[index])!.textContent=name;document.querySelector<HTMLElement>(`[data-move="${index}"]`)!.textContent=name;});
-  document.querySelector<HTMLElement>('#move-l')!.textContent=p.superName??p.moves[3]??'Super';
+  showMoveSet(true);
   playerHudName.innerHTML=p.name.toUpperCase()+' <small>'+p.subtitle.toUpperCase()+'</small>';cpuHudName.innerHTML=c.name.toUpperCase()+' <small>'+c.subtitle.toUpperCase()+'</small>';}
 function chooseFighter(id:CharacterId,slot:FighterSlot=selectedSlot):Promise<void>{chooseQueue=chooseQueue.then(()=>placeFighter(id,slot)).catch(error=>{console.error(error);});return chooseQueue;}
 async function placeFighter(id:CharacterId,slot:FighterSlot){const definition=getFighter(id);if(!definition.available)return;try{const next=updateSelection(selection,slot,id);const cacheKey=`${slot==='player'?0:1}:${id}`;let asset=characterAssets.get(cacheKey);if(!asset){asset=await loadCharacter(id);characterAssets.set(cacheKey,asset);}const target=slot==='player'?playerVisual.root:cpuVisual.root;for(let index=loadedCharacters.length-1;index>=0;index--){const entry=loadedCharacters[index];if(entry.source===target||entry.model===asset.root){entry.source.remove(entry.model);loadedCharacters.splice(index,1);}}if(asset.root.parent)asset.root.parent.remove(asset.root);target.add(asset.root);const costume=definition.costumes[0]??'classico';asset.setCostume(costume);(asset.sprite.material as THREE.SpriteMaterial).userData.twin=false;asset.setTint(slot==='cpu'&&selection.player===id?'#a9c6ff':'#ffffff');asset.setPose('idle');const albiAsset=[characterAssets.get('0:albi-sani'),characterAssets.get('1:albi-sani')].find(candidate=>candidate?.root.parent);const albiIsActive=!!albiAsset&&(albiAsset.root.parent===playerVisual.root||albiAsset.root.parent===cpuVisual.root);if(albiIsActive&&albiAsset){const activeMaterial=albiAsset.sprite.material as THREE.SpriteMaterial;const activeTexture=activeMaterial.map;const validUv=!!activeTexture&&activeTexture.flipY===false&&activeTexture.wrapT===THREE.RepeatWrapping&&activeTexture.repeat.y===-1&&activeTexture.offset.y===1;if(validUv){mount!.dataset.albiSpriteOrientation='uv-repeat-y-negative';mount!.dataset.albiSpriteScaleY=String(albiAsset.sprite.scale.y);}else{mount!.dataset.albiSpriteOrientation='invalid';delete mount!.dataset.albiSpriteScaleY;}}else{delete mount!.dataset.albiSpriteOrientation;delete mount!.dataset.albiSpriteScaleY;}loadedCharacters.push({source:target,model:asset.root,setCostume:asset.setCostume,setPose:asset.setPose,currentPose:'idle',lockUntil:0});selection=next;mount!.dataset.playerFighter=selection.player;mount!.dataset.cpuFighter=selection.cpu;rosterName.textContent=(definition.name+' · '+definition.subtitle).toUpperCase();rosterDescription.textContent=definition.bio;rosterQuote.textContent=definition.quote;rosterMoves.textContent=definition.moves.join(' · ');costumeSelect.innerHTML=definition.costumes.map(value=>'<option value="'+value+'">'+value.toUpperCase()+'</option>').join('');costumeSelect.value=costume;costumeStatus.textContent='Costume '+costume+' applicato.';document.querySelectorAll<HTMLButtonElement>('[data-fighter]').forEach(button=>button.classList.toggle('selected',button.dataset.fighter===id));syncFighterHud();}catch(error){console.error('[Friends Fighters] Cambio personaggio non riuscito:',error);costumeStatus.textContent='Caricamento non riuscito.';}}
@@ -861,7 +999,7 @@ function renderFlow(){
  else if(flow.screen==='stage-select')p.innerHTML=back+'<p class="arcade-eyebrow">ULTIMA SCELTA</p><h2>SELEZIONA L’ARENA</h2><div class="arcade-grid stage-grid">'+Object.values(STAGES).map(s=>card(s.id,s.name,s.subtitle,!s.available,chosenStage===s.id,s.preview)).join('')+'</div>';
  else if(flow.screen==='vs-screen'){const a=getFighter(flow.player),b=getFighter(flow.cpu),st=STAGES[flow.stage];p.className='arcade-panel vs-panel';p.innerHTML='<p class="arcade-eyebrow">NEXT MATCH</p><div class="vs-duel"><div class="vs-fighter">'+'<img src="'+getPortraitPath(a.id)+'" alt="'+a.name+'">'+'<b>'+a.name.toUpperCase()+'</b><small>'+(gameMode==='versus'?'GIOCATORE 1':'PLAYER')+'</small></div><strong class="vs-stamp">VS</strong><div class="vs-fighter">'+'<img src="'+getPortraitPath(b.id)+'" alt="'+b.name+'">'+'<b>'+b.name.toUpperCase()+'</b><small>'+(gameMode==='versus'?'GIOCATORE 2':'CPU')+'</small></div></div><div class="vs-stage">STAGE · '+st.name.toUpperCase()+'</div><button class="arcade-skip" data-action="skip">FIGHT! <small>SKIP · <span id="vs-count">2.0</span>s</small></button>';}
  else if(flow.screen==='result'){const outcome=lastMatchOutcome;const title=gameMode==='versus'&&outcome&&outcome.winner!=='draw'?(outcome.winner==='player'?'VINCE IL GIOCATORE 1!':'VINCE IL GIOCATORE 2!'):outcome?.winner==='player'?'VITTORIA!':outcome?.winner==='cpu'?'SCONFITTA':outcome?'PAREGGIO':'MATCH TERMINATO';const subtitle=outcome?(outcome.winner==='draw'?`${outcome.playerName} ${outcome.playerRounds} — ${outcome.cpuRounds} ${outcome.cpuName}`:`${outcome.winner==='player'?outcome.playerName:outcome.cpuName} VINCE (${outcome.playerRounds} — ${outcome.cpuRounds})`):'RIVINCITA?';p.innerHTML=`<p class="arcade-eyebrow">${title}</p><h2>${subtitle}</h2>${ladderSummary(outcome?.winner==='player')}${ladder&&outcome?.winner==='player'&&ladder.index<ladder.rivals.length-1?'<button class="arcade-primary wide" data-action="ladder-next">PROSSIMO AVVERSARIO →</button>':'<button class="arcade-primary wide" data-action="rematch">REMATCH</button>'}<button class="arcade-secondary wide" data-action="share">SFIDA UN AMICO</button><button class="arcade-secondary wide" data-action="menu">MENU PRINCIPALE</button>`;}
- else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note"><b>1 giocatore</b><br>Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L · Mosse U / I / O · Sfottò T<br><br><b>2 giocatori</b><br>P1: A/D W S · F G H · mosse R T Y · sfottò V<br>P2: frecce · K L Ò · mosse I O P · sfottò punto (o tastierino)<br><br>Colpisci chi sta caricando per il contropiede. La guardia si può rompere.</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
+ else p.innerHTML=back+'<h2>COMANDI</h2><p class="arcade-note"><b>1 giocatore</b><br>Movimento A/D · Salto W · Guardia S<br>Pugno J · Calcio K · Super L · Mosse U / I / O · Sfottò T<br>Enzo: tieni S (o la levetta giù) e premi una mossa o la super<br><br><b>2 giocatori</b><br>P1: A/D W S · F G H · mosse R T Y · sfottò V<br>P2: frecce · K L Ò · mosse I O P · sfottò punto (o tastierino)<br><br>Colpisci chi sta caricando per il contropiede. La guardia si può rompere.</p><button class="arcade-primary wide" data-action="menu">TORNA AL MENU</button>';
  arcadeRoot.appendChild(p);
  p.querySelector<HTMLInputElement>('#music-toggle')?.addEventListener('change',event=>synth.setMusicOn((event.currentTarget as HTMLInputElement).checked));
  p.querySelector<HTMLInputElement>('#hazard-toggle')?.addEventListener('change',event=>{hazardsOn=(event.currentTarget as HTMLInputElement).checked;store('friends-fighters:hazards',hazardsOn?'on':'off');});
@@ -1075,7 +1213,7 @@ function animate() {
   }
   updateHud();
   if (!paused) presentFighters(finale ? delta * 0.4 : delta);
-  if (!paused) { drawShots(delta); moveFood(delta); }
+  if (!paused) { drawShots(delta); moveFood(delta); fadeBeams(delta); dressUp(); showMoveSet(); }
   cameraShake = Math.max(0, cameraShake - delta * 1.8);
   cameraZoom = THREE.MathUtils.damp(cameraZoom, 0, 4.5, frameDelta);
   const distanceFov = THREE.MathUtils.clamp((Math.abs(cpu.x - player.x) - 3.2) * 1.4, 0, 4);

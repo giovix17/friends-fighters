@@ -10,3 +10,5 @@
 | 6 | Christian: la tavola disegna Mangiata e Vittoria senza gambe (sono cut-in); in arena la vittoria usa la guardia. Servono due disegni a figura intera | `sprites/christian/` |
 | 7 | Christian: figura di 300 px contro i circa 350 degli altri, un po' meno nitida da vicino | `sprites/christian/` |
 | 8 | Albisani batte tutto il roster nelle partite simulate (media circa 75%) | `roster.ts` |
+| 9 | Enzo: la tavola non ha la posa a terra (il KO ruota quella del colpito), né disegni per testata, rotolata, raggio e lucidatura: usano pose esistenti inclinate o ruotate ed effetti | `sprites/enzo/` |
+| 10 | Enzo: nessuna fotografia ricevuta, il volto viene dalla tavola | `sprites/enzo/` |

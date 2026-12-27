@@ -1,5 +1,5 @@
 /** Music and effects generated in the browser: no files, no services. */
-export type Sfx = 'punch' | 'heavy' | 'block' | 'whiff' | 'jump' | 'break' | 'ko' | 'bell' | 'warn' | 'taunt' | 'ready' | 'select';
+export type Sfx = 'punch' | 'heavy' | 'block' | 'whiff' | 'jump' | 'break' | 'ko' | 'bell' | 'warn' | 'taunt' | 'ready' | 'select' | 'drill';
 
 export interface Track { bpm: number; root: number; scale: readonly number[]; lead: readonly (number | null)[]; bass: readonly number[] }
 
@@ -130,6 +130,7 @@ export function createSynth(isMuted: () => boolean) {
       const t = c.currentTime;
       if (name === 'punch') { hiss('lowpass', 1400, t, 0.09, 0.45); tone('triangle', 190, 60, t, 0.11, 0.35); }
       else if (name === 'heavy') { hiss('lowpass', 800, t, 0.22, 0.6); tone('sine', 130, 32, t, 0.3, 0.6); tone('sawtooth', 90, 40, t, 0.18, 0.2); }
+      else if (name === 'drill') { tone('sawtooth', 210, 390, t, 0.3, 0.16); tone('square', 96, 150, t, 0.3, 0.1); hiss('bandpass', 2600, t, 0.28, 0.14); }
       else if (name === 'block') { hiss('bandpass', 3200, t, 0.05, 0.4); tone('square', 520, 430, t, 0.07, 0.12); }
       else if (name === 'whiff') hiss('bandpass', 900, t, 0.13, 0.16);
       else if (name === 'jump') tone('triangle', 220, 480, t, 0.14, 0.14);

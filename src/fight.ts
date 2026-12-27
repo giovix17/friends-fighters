@@ -18,6 +18,8 @@ export interface SideSetup {
   signature: readonly [AttackKind, AttackKind, AttackKind | 'eat'];
   walk?: number;
   damage?: number;
+  /** A second set of moves, used while down is held. */
+  down?: { signature: readonly [AttackKind, AttackKind, AttackKind]; super: AttackKind };
 }
 
 export interface Side {
@@ -29,7 +31,12 @@ export interface Side {
   pendingSuper: boolean;
   windup: number;
   /** A press that arrived while busy, replayed as soon as the fighter is free. */
-  buffered: { action: Action; ttl: number } | null;
+  buffered: { action: Action; ttl: number; down: boolean } | null;
+  /** Strikes still to come in a sequence. */
+  strikes: number;
+  /** A rolling charge in progress. */
+  dash: { kind: AttackKind; left: number; dir: 1 | -1 } | null;
+  rayWait: number;
   tauntWait: number;
   eatWait: number;
 }
@@ -48,12 +55,19 @@ export interface Fight {
 export interface Shot { side: 0 | 1; kind: AttackKind; x: number; dir: 1 | -1; left: number }
 
 /** Moves that leave the hand: their profile range is how far they travel. */
+/** Moves that strike several times in a row. */
+export const SEQUENCES: Partial<Record<AttackKind, { hits: number; gap: number }>> = { jackhammer: { hits: 3, gap: 0.3 } };
+/** Moves that carry the fighter forward and hit whatever is in the way. */
+export const DASHES: Partial<Record<AttackKind, { speed: number; time: number }>> = { bowling: { speed: 5.6, time: 0.45 } };
+/** A dazzle cannot be chained. */
+export const RAY_WAIT = 5;
+
 export const PROJECTILE_SPEED: Partial<Record<AttackKind, number>> = { pizza_bomb: 7.5 };
 
 export type FightEvent =
   | { type: 'windup'; side: 0 | 1; kind: AttackKind }
   | { type: 'hit' | 'block'; side: 0 | 1; kind: AttackKind; damage: number; combo: number; counter: boolean }
-  | { type: 'whiff' | 'shot'; side: 0 | 1; kind: AttackKind }
+  | { type: 'whiff' | 'shot' | 'roll'; side: 0 | 1; kind: AttackKind }
   | { type: 'guardBreak' | 'guardUp' | 'jump' | 'taunt' | 'eat' | 'noMeter'; side: 0 | 1 }
   | { type: 'over'; winner: 0 | 1 | null; reason: 'ko' | 'time' };
 
@@ -68,15 +82,16 @@ export const EAT_SECONDS = 1.3;
 export const EAT_WAIT = 8;
 
 const side = (state: FighterState, setup: SideSetup): Side => ({
-  state, setup, meter: 0, combo: createComboState(), pending: null, pendingSuper: false, windup: 0, buffered: null, tauntWait: 0, eatWait: 0,
+  state, setup, meter: 0, combo: createComboState(), pending: null, pendingSuper: false, windup: 0, buffered: null, tauntWait: 0, eatWait: 0, strikes: 0, dash: null, rayWait: 0,
 });
 
 export function createFight(a: FighterState, b: FighterState, setups: readonly [SideSetup, SideSetup], seconds = 60): Fight {
   return { sides: [side(a, setups[0]), side(b, setups[1])], time: 0, remaining: seconds, over: null, first: 0, shots: [] };
 }
 
-export function kindOf(setup: SideSetup, action: Action): AttackKind | null {
+export function kindOf(setup: SideSetup, action: Action, down = false): AttackKind | null {
   if (action === 'punch' || action === 'kick') return action;
+  if (down && setup.down && action !== 'taunt') return action === 'super' ? setup.down.super : setup.down.signature[Number(action.slice(-1)) - 1];
   if (action === 'super') return 'special';
   if (action === 'taunt') return null;
   const move = setup.signature[Number(action.slice(-1)) - 1];
@@ -85,7 +100,7 @@ export function kindOf(setup: SideSetup, action: Action): AttackKind | null {
 
 const busy = (s: Side): boolean => s.pending !== null || s.state.cooldown > 0 || s.state.stun > 0;
 
-function perform(s: Side, index: 0 | 1, action: Action, events: FightEvent[]): void {
+function perform(s: Side, index: 0 | 1, action: Action, events: FightEvent[], down = false): void {
   if (action === 'taunt') {
     if (!s.state.grounded || s.tauntWait > 0) return;
     s.tauntWait = 5;
@@ -94,7 +109,11 @@ function perform(s: Side, index: 0 | 1, action: Action, events: FightEvent[]): v
     events.push({ type: 'taunt', side: index });
     return;
   }
-  const kind = kindOf(s.setup, action);
+  const kind = kindOf(s.setup, action, down);
+  if (kind === 'bald_ray') {
+    if (s.rayWait > 0) return;
+    s.rayWait = RAY_WAIT;
+  }
   if (!kind) {
     if (!s.state.grounded || s.eatWait > 0) return;
     s.eatWait = EAT_WAIT;
@@ -110,6 +129,7 @@ function perform(s: Side, index: 0 | 1, action: Action, events: FightEvent[]): v
     s.pendingSuper = true;
   }
   s.pending = kind;
+  s.strikes = SEQUENCES[kind]?.hits ?? 1;
   s.windup = getAttackProfile(kind, s.setup.attacks).startup;
   events.push({ type: 'windup', side: index, kind });
 }
@@ -119,6 +139,8 @@ function cancelPending(s: Side): void {
   s.pending = null;
   s.pendingSuper = false;
   s.windup = 0;
+  s.strikes = 0;
+  s.dash = null;
 }
 
 /** Applies a blow from `attacker` (the fighter, or whatever was thrown) and everything that follows. */
@@ -162,14 +184,39 @@ function resolve(fight: Fight, index: 0 | 1, events: FightEvent[]): void {
     events.push({ type: 'shot', side: index, kind });
     return;
   }
+  if (DASHES[kind]) {
+    s.state.cooldown = profile.active + profile.recovery;
+    s.dash = { kind, left: DASHES[kind]!.time, dir: s.state.facing };
+    events.push({ type: 'roll', side: index, kind });
+    return;
+  }
   const combo = canHit(s.state, other.state, kind, attacks) ? registerComboInput(s.combo, kind, fight.time) : 1;
   if (!land(fight, index, s.state, kind, combo, events)) {
     // applyAttack already charged the whiff; an invulnerable target still costs recovery.
     s.state.cooldown = Math.max(0, (s.state.cooldown || getWhiffRecovery(kind, attacks)) - profile.startup);
     events.push({ type: 'whiff', side: index, kind });
-    return;
+  } else s.state.cooldown = Math.max(0, s.state.cooldown - profile.startup);
+  if (kind === 'drill_bore') s.state.knockback = -s.state.facing * 1.6; // the drill kicks back
+  if (--s.strikes > 0) {
+    s.pending = kind;
+    s.windup = SEQUENCES[kind]!.gap;
+    s.state.cooldown = 0;
   }
-  s.state.cooldown = Math.max(0, s.state.cooldown - profile.startup);
+}
+
+function roll(fight: Fight, delta: number, events: FightEvent[]): void {
+  for (const i of [0, 1] as const) {
+    const s = fight.sides[i];
+    const dash = s.dash;
+    if (!dash) continue;
+    if (s.state.stun > 0 || s.state.health <= 0) { s.dash = null; continue; }
+    const { speed } = DASHES[dash.kind]!;
+    s.state.x = Math.max(-5.4, Math.min(5.4, s.state.x + dash.dir * speed * delta));
+    dash.left -= delta;
+    const ball = { ...s.state, facing: dash.dir, cooldown: 0, stun: 0 };
+    if (land(fight, i, ball, dash.kind, 1, events)) s.dash = null;
+    else if (dash.left <= 0) { s.dash = null; events.push({ type: 'whiff', side: i, kind: dash.kind }); }
+  }
 }
 
 function flyShots(fight: Fight, delta: number, events: FightEvent[]): void {
@@ -200,11 +247,13 @@ export function stepFight(fight: Fight, inputs: readonly [FightInput, FightInput
   for (const i of indices) {
     const s = fight.sides[i];
     const input = inputs[i];
-    const guarding = input.guard && s.state.guardMeter > 0 && s.state.stun <= 0 && s.pending === null;
-    if (guarding && !s.state.guarding) events.push({ type: 'guardUp', side: i });
+    // A rolling fighter is committed: no steering, guarding or jumping until it ends.
+    const guarding = input.guard && s.state.guardMeter > 0 && s.state.stun <= 0 && s.pending === null && !s.dash;
+    // Down plus a button is a move choice, not a guard.
+    if (guarding && !s.state.guarding && !input.action) events.push({ type: 'guardUp', side: i });
     s.state.guarding = guarding;
-    moveFighter(s.state, input.move, delta * (s.setup.walk ?? 1) * (guarding ? 0.35 : 1));
-    if (input.jump && s.state.grounded && s.state.stun <= 0 && s.state.health > 0) {
+    if (!s.dash) moveFighter(s.state, input.move, delta * (s.setup.walk ?? 1) * (guarding ? 0.35 : 1));
+    if (input.jump && !s.dash && s.state.grounded && s.state.stun <= 0 && s.state.health > 0) {
       jumpFighter(s.state);
       events.push({ type: 'jump', side: i });
     }
@@ -214,6 +263,7 @@ export function stepFight(fight: Fight, inputs: readonly [FightInput, FightInput
     tickFighter(s.state, delta);
     s.tauntWait = Math.max(0, s.tauntWait - delta);
     s.eatWait = Math.max(0, s.eatWait - delta);
+    s.rayWait = Math.max(0, s.rayWait - delta);
   }
   const [a, b] = fight.sides;
   resolveFighterOverlap(a.state, b.state);
@@ -223,13 +273,13 @@ export function stepFight(fight: Fight, inputs: readonly [FightInput, FightInput
   for (const i of indices) {
     const s = fight.sides[i];
     const input = inputs[i];
-    if (input.action) s.buffered = { action: input.action, ttl: BUFFER_SECONDS };
+    if (input.action) s.buffered = { action: input.action, ttl: BUFFER_SECONDS, down: input.guard };
     else if (s.buffered && (s.buffered.ttl -= delta) <= 0) s.buffered = null;
     if (s.pending && (s.state.stun > 0 || s.state.health <= 0)) cancelPending(s);
     if (s.buffered && !busy(s) && s.state.health > 0) {
-      const { action } = s.buffered;
+      const { action, down } = s.buffered;
       s.buffered = null;
-      perform(s, i, action, events);
+      perform(s, i, action, events, down);
     }
   }
   // A fresh windup starts counting on the next frame.
@@ -240,6 +290,7 @@ export function stepFight(fight: Fight, inputs: readonly [FightInput, FightInput
   if (due(0) && due(1)) fight.first = fight.first ? 0 : 1;
   for (const i of order) if (due(i) && fight.sides[i ? 0 : 1].state.health > 0) resolve(fight, i, events);
   flyShots(fight, delta, events);
+  roll(fight, delta, events);
 
   const koed = a.state.health <= 0 || b.state.health <= 0;
   if (koed || fight.remaining <= 0) {

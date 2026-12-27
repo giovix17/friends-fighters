@@ -1,0 +1,79 @@
+{
+  "character": "enzo",
+  "source": "user-provided sheet",
+  "format": "WebP lossless",
+  "canvas": [
+    538,
+    352
+  ],
+  "idleFigureHeight": 342,
+  "facing": "right",
+  "anchor": "bottom-center",
+  "head": {
+    "x": 0.5056,
+    "top": 0.9744
+  },
+  "poses": {
+    "idle": {
+      "file": "idle.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true
+    },
+    "walk": {
+      "file": "walk.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true
+    },
+    "run": {
+      "file": "run.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true
+    },
+    "punch": {
+      "file": "punch.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true
+    },
+    "kick": {
+      "file": "kick.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true
+    },
+    "drill": {
+      "file": "drill.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true
+    },
+    "special": {
+      "file": "special.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true
+    },
+    "hit": {
+      "file": "hit.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true
+    },
+    "victory": {
+      "file": "victory.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true
+    },
+    "knockdown": {
+      "file": "knockdown.webp",
+      "width": 538,
+      "height": 352,
+      "alpha": true,
+      "sameDrawingAs": "hit.webp"
+    }
+  }
+}

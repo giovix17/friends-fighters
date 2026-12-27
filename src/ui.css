@@ -368,3 +368,16 @@
   #app .round-art { height: 52px; }
 }
 @media (prefers-reduced-motion: reduce) { #app .cutin { animation: none; } }
+
+/* ---------- Enzo: the flash off the head, the second move set, six fighter cards ---------- */
+#app .flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #fffef2 0 25%, #fff6b0cc 60%, #fff6b000); animation: ui-flash .5s ease-out forwards; }
+@keyframes ui-flash { 0% { opacity: 0; } 12% { opacity: .92; } 100% { opacity: 0; } }
+#app .move-hint[data-combo]:not([data-combo=""])::after { content: attr(data-combo); display: block; color: var(--gold); }
+#app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#app .arcade-grid:not(.stage-grid) .arcade-choice img[src*="enzo"] { object-fit: cover; }
+@media (max-width: 720px) { #app .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-height: 520px) and (orientation: landscape) { #app .arcade-panel:has(.arcade-slot-tabs) .arcade-grid:not(.stage-grid) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* Six fighters need a wider panel so that no name is cut. */
+#app .arcade-panel:has(.arcade-slot-tabs) { width: min(980px, 100%); }
+#app .arcade-grid:not(.stage-grid) .choice-caption b { font-size: clamp(12px, 1.5vw, 18px); }
+#app .arcade-grid:not(.stage-grid) .choice-caption small { text-overflow: ellipsis; letter-spacing: .5px; }
