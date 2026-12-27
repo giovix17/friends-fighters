@@ -1,19 +1,37 @@
 # Friends Fighters
-Friends Fighters è un picchiaduro 2.5D giocabile nel browser, realizzato con TypeScript, Three.js e Rapier. La migrazione grafica HD basata su sprite è già integrata in `main`; il branch `feature/roster-stage-selection` aggiunge la selezione data-driven di personaggi e arena.
+
+Picchiaduro 2.5D con sprite HD, personaggi ispirati ad amici veri e arene basate su luoghi reali. Giocabile nel browser, desktop e touch.
+
+**Gioca online:** https://friends-fighters.giovanniaccetta1271.workers.dev
+
+## Cosa c'è
+
+- **6 combattenti selezionabili:** Giovanni, Big Antonio, Albisani, Pasquale, Christian ed Enzo, ognuno con mosse, super e taunt propri.
+- **4 arene:** La Cucina, Piazza delle Ancore, DOP e Prenditempo.
+- **Modalità:** contro la CPU (facile, normale, difficile), torneo contro tre rivali, 2 giocatori sulla stessa tastiera.
+- **Combattimento:** migliore dei tre round, salute 250, round di circa 35 secondi, pugno, calcio, 3 mosse speciali, barra super, guardia con guard-break, contrattacco, combo, salto e buffer degli input.
+- **Interfaccia:** selezione personaggio e arena, menu pausa, schermata finale con rivincita, controlli touch con pulsanti grandi e testi leggibili su telefono.
+
+Le regole di combattimento vivono in `src/fight.ts` e `src/combat.ts`, senza DOM né Three.js: giocatore e CPU usano le stesse regole, e la CPU (`src/cpuBrain.ts`) produce input come un giocatore. La portata di ogni colpo è tarata sulle pose reali degli sprite, così ciò che tocca a schermo colpisce.
 
 ## Stack
-- Vite + TypeScript, Three.js e sprite HD 2.5D.
-- Rapier 3D per world, pavimento, limiti dell'arena e corpi cinematici.
-- Vitest e Playwright Chromium.
-- PostgreSQL locale opzionale tramite Docker Compose ed Express API.
 
-## Avvio
+- TypeScript, Vite, Three.js per la scena 2.5D con sprite HD.
+- Vitest per i test unitari, Playwright per gli e2e.
+- Pubblicazione su Cloudflare Workers: ogni merge su `main` va in produzione automaticamente (Cloudflare Workers Builds).
+- Express e PostgreSQL sono presenti nel repo ma l'API non è usata dal gioco.
+
+Nessun motore fisico: Rapier è stato rimosso perché nessuno ne leggeva il risultato.
+
+## Avvio in locale
+
 ```bash
 npm install
 npm run dev
 ```
 
 ## Controlli
+
 | Azione | Tasti |
 |---|---|
 | Movimento / salto | A-D / W |
@@ -22,22 +40,22 @@ npm run dev
 | Pausa / audio | P / M |
 | Nuovo round | R |
 
-## Selezione
-`src/roster.ts` definisce Giovanni e Big Antonio come disponibili e Albi-Sani come slot non ancora disponibile. `src/stages.ts` definisce La Cucina e Piazza delle Ancore (non ancora disponibile). La selezione distingue gli slot Player e CPU; i personaggi non disponibili non vengono caricati.
-
-I costumi usano le texture sprite disponibili e, dove manca una texture dedicata, un tint materiale esplicitamente segnalato. Non sono presenti asset inventati per personaggi o stage futuri.
+Su telefono si gioca con i controlli touch a schermo.
 
 ## Qualità
-```bash
-npm test
-npm run build
-npx playwright install chromium
-npm run test:e2e
-```
-GitHub Actions esegue test unitari, TypeScript, build Vite e Playwright su main e sul branch di lavoro roster/stage.
 
-## Stato reale
-- Migrazione 2.5D HD sprite già presente su `main`; non è più attivo un workflow GLB/Blender.
-- Arena La Cucina procedurale, HUD, combattimento, controlli tastiera/touch e test automatizzati.
-- Nessun multiplayer online o deployment di produzione; nessun asset per Albi-Sani o Piazza delle Ancore.
-- Rapier mantiene volumi cinematici e limiti del ring; la risoluzione dei colpi resta gestita dalla logica di combattimento.
+```bash
+npm test           # test unitari (Vitest)
+npm run build      # controllo tipi + build Vite
+npm run test:e2e   # test end-to-end (Playwright, richiede la build)
+```
+
+GitHub Actions esegue test unitari, controllo tipi, build e Playwright su ogni pull request verso `main`. Il bilanciamento è misurato con simulazioni CPU contro CPU da entrambi i lati.
+
+## Stato
+
+Il gioco è giocabile dall'inizio al KO ed è in produzione. La roadmap dell'audit di qualità (griglia arene su telefono, pose, profondità, normalizzazione sprite, sincronizzazione impatto, portata per posa, bilanciamento, menu pausa, ombre, controlli touch) è completata e in produzione.
+
+In lavorazione o rimandati: nuovi disegni per Pasquale, Christian ed Enzo nello stile degli altri tre, asset mancanti (alcune pose di corsa e KO), audio di combattimento, multiplayer online.
+
+Documentazione di progetto in italiano: `HANDOFF.md` per lo stato corrente, `docs/audit-qualita.md` per l'audit, `docs/dev-workflow.md` per il flusso di lavoro.
