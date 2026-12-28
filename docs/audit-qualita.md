@@ -3,7 +3,7 @@
 Base: `d6f906f` + audio spento. Browser: Chromium headless, desktop 1280×800, telefono emulato 390×750 e 844×390.
 Legenda: **V** verificato (misura, codice o schermata) · **I** ipotesi. Gravità: C critica, A alta, M media, B bassa.
 
-Aggiornamento: **V2, N1 e U1 corretti** (fase 1), **V1 e V3 corretti** (normalizzazione), **C1 e C2 corretti**, **B1 e B2 corretti** a normale e difficile, **U2, U3, U4 e V6 corretti**. Roadmap 1–10 completata; restano C3, C4, V4, V5, N2, N3, S2, U5 e in parte U6; le voci sotto descrivono lo stato misurato al momento dell’audit.
+Aggiornamento: **V2, N1 e U1 corretti** (fase 1), **V1 e V3 corretti** (normalizzazione), **C1 e C2 corretti**, **B1 e B2 corretti** a normale e difficile, **U2, U3, U4 e V6 corretti**. Roadmap 1–10 completata. Ritocchi successivi: **U6 corretto**, U5 in parte (opzioni ripiegate, GIOCA per primo). Restano C3, C4, V4, V5, V7, N2, N3, S2 e le statistiche in selezione (i valori `stats` del roster non rispecchiano il bilanciamento attuale); le voci sotto descrivono lo stato misurato al momento dell’audit.
 
 ## Perché non sembra ancora un picchiaduro arcade
 1. Il colpo disegnato e il colpo calcolato non coincidono (C1, C2).

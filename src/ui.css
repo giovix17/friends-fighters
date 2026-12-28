@@ -416,3 +416,36 @@
   #app .arcade-panel .arcade-grid:not(.stage-grid) .choice-caption small { display: none; }
   #app .arcade-panel .arcade-grid.stage-grid .choice-caption small { white-space: normal; line-height: 1.2; }
 }
+
+/* ---------- menu options, folded under the play button ---------- */
+#app .arcade-options { width: 100%; }
+#app .arcade-options summary { display: flex; align-items: center; min-height: 44px; font: 800 14px var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--muted, #aeb6c9); cursor: pointer; }
+#app .arcade-options summary::after { content: '▸'; margin-left: 8px; }
+#app .arcade-options[open] summary::after { content: '▾'; }
+
+/* ---------- versus screen: room between the arena label and FIGHT ---------- */
+#app .vs-panel .vs-stage { margin-right: 16px; }
+
+@media (max-height: 520px) and (orientation: landscape) {
+  #app .arcade-panel:has(.arcade-logo) { min-height: 0; }
+  #app .arcade-options { grid-column: 1 / -1; }
+  #app .arcade-options > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }
+  #app .vs-panel .vs-stage { display: none; }
+}
+
+/* ---------- phone held sideways: move buttons get their own strip under the arena ---------- */
+@media (pointer: coarse) and (orientation: landscape) {
+  #app .game-shell:has(#arcade-flow[hidden]) .dock { min-height: 56px; }
+  #app .pad-right { width: 170px; }
+  #app .pad-face { width: 170px; }
+  #app .pad-moves { position: fixed; bottom: calc(4px + env(safe-area-inset-bottom)); left: calc(min(32vh, 150px) + 22px + env(safe-area-inset-left)); right: calc(190px + env(safe-area-inset-right)); width: auto; max-width: none; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #app .pad-moves button { opacity: 1; height: auto; min-height: 48px; }
+}
+
+/* ---------- short laptop screens: the versus panel must keep FIGHT in view ---------- */
+@media (min-height: 521px) and (max-height: 760px) and (min-width: 721px) {
+  #app .vs-panel { padding-block: 12px; }
+  #app .vs-panel .vs-duel { padding: 6px 0; }
+  #app .vs-panel .vs-fighter { min-height: 0; padding-block: 6px; }
+  #app .vs-panel .vs-fighter img { height: 24vh; min-height: 0; }
+}

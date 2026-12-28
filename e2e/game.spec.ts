@@ -110,6 +110,7 @@ test('mute UI is connected and NSFW intro requires explicit consent', async ({ p
  const consentManifest=consentPage.waitForResponse(response => response.url().endsWith('/assets/audio/giovanni/manifest.json'));
  await consentPage.goto('/', { waitUntil: 'domcontentloaded' });
  await consentManifest;
+ await consentPage.locator('.arcade-options summary').click();
  await consentPage.locator('#nsfw-audio').check();
  await enterDefaultFight(consentPage);
  // While fight audio is switched off no voice may be requested, even with consent.

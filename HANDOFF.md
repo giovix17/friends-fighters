@@ -2,11 +2,11 @@
 
 ## 1. Cos'è
 Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di luoghi reali. Browser, desktop e touch; pubblicazione prevista su Cloudflare. Giocabile dall'inizio al KO, roadmap audit 1-10 in produzione. Multiplayer online: non interessa a Giovanni (28/12/2026).
-**`main` è allineato** (`8142e3f`): PR #21–#27 mergiate il 27-28/12/2026 (PR #27 README da Piccitto) e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
+**`main` è allineato**: PR #21–#27, #29 e #31–#33 mergiate il 27-28/12/2026 e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
 
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
-`npm run dev` · `npm test` (346) · `npm run build` (tipi inclusi) · `npm run test:e2e` (30, richiede la build).
+`npm run dev` · `npm test` (360) · `npm run build` (tipi inclusi) · `npm run test:e2e` (44, richiede la build).
 Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza attendere la CI; la CI (`ci.yml`) non pubblica. Ogni push su altri branch crea anteprime Cloudflare e Vercel.
 
 ## 3. Architettura
@@ -82,7 +82,7 @@ Slot futuri non selezionabili: non presenti.
 - Suite completa prima di una PR (`docs/dev-workflow.md`).
 
 ## 9. Roadmap
-Punti 1–10 in produzione: **roadmap dell’audit completata**. Bacheca condivisa Piccitto/Claude Code: issue #28. Restano le voci minori dell’audit (C3, C4, V4, V5, N2, N3, S2, U5, parte di U6) e i nuovi disegni (punto 11).
+Punti 1–10 in produzione: **roadmap dell’audit completata**. Bacheca condivisa Piccitto/Claude Code: issue #28. Ritocchi minori (orizzontale, VS, U5 in parte, U6) in produzione (PR #31). Restano C3, C4, V4, V5, V7, N2, N3, S2, le statistiche in selezione (U5) e i nuovi disegni (punto 11).
 ★ = adatto a un prompt singolo. Ordine dall'audit (`docs/audit-qualita.md`, fasi 1–6).
 1. ✔ Griglia arene telefono (fatto).
 2. ✔ Posa d’attacco visibile in movimento (fatto).
@@ -97,7 +97,7 @@ Punti 1–10 in produzione: **roadmap dell’audit completata**. Bacheca condivi
 11. Nuovi disegni di Pasquale, Christian, Enzo nello stile di Giovanni — asset; serve l'arte (chi la produce: da definire). Dopo: rifare scale e portate.
 
 ## 10. Collaborazione
-Piccitto e Claude Code lavorano in parallelo (issue #28): Claude codice pesante e asset, Piccitto compiti indipendenti, documenti, test, revisione. Entrambi possono branch/push/PR; merge con sì esplicito di Giovanni (pubblica in produzione). Piccitto ha mergiato la PR #27 con autorizzazione di Giovanni.
+Piccitto e Claude Code lavorano in parallelo (issue #28): Claude codice pesante e asset, Piccitto compiti indipendenti, documenti, test, revisione. Entrambi possono branch/push/PR; Claude può fare il merge delle PR con CI verde e senza conflitti (pubblica in produzione). Piccitto ha mergiato la PR #27 con autorizzazione di Giovanni.
 **Prompt ideale**: obiettivo in una frase · voce dell'audit o del roadmap · cosa è escluso · criteri di completamento · branch · se il push è autorizzato da Giovanni.
 **Mai chiedere**: deploy o push senza sì di Giovanni; indebolire test o hook; segreti; modificare sprite originali o `main`; usare Vercel.
 **A fine sessione** Claude aggiorna `HANDOFF.md`, `docs/decisions.md`, `docs/known-issues.md`.
