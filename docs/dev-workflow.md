@@ -21,7 +21,7 @@ Per modifiche alla sola documentazione, i passi 6-8 sono `NON ESEGUITO (solo doc
 
 ## Autorizzazioni
 
-Servono un sì esplicito, uno per volta: **commit**, **push**, **apertura PR**, **merge**, **deploy**.
+Servono un sì esplicito, uno per volta: **commit**, **push**, **apertura PR**, **deploy**. Il **merge** di una PR ha un sì permanente (28/12/2026): solo con CI verde e senza conflitti, e va riferito.
 
 - **Un push non è neutro**: crea un'anteprima Vercel e una con Cloudflare Workers Builds. Dillo quando chiedi il permesso; se le anteprime non sono ammesse, fermati al commit.
 - **Il merge su `main` pubblica** in produzione. `main` non è protetta: nulla lo impedisce lato GitHub.
@@ -78,7 +78,7 @@ Oltre ai vincoli di `CLAUDE.md`: niente lavoro fuori scope (un problema trovato 
 |---|---|
 | Inizio sessione | Annota i file già modificati |
 | Prima di una modifica | Blocca asset e segreti; chiede conferma per CI, deploy, protezioni e file già modificati |
-| Prima di un comando | Blocca deploy, merge, push verso `main`; chiede conferma per push, git distruttivo e dipendenze |
+| Prima di un comando | Blocca deploy, push verso `main` e ogni merge che non sia di una PR (o con `--admin`, `--auto`); chiede conferma per push, git distruttivo e dipendenze |
 | Prima di `git commit` | Blocca artefatti, segreti, conflitti ed errori di tipo |
 | Agenti limitati | `qa-engineer`: ispezione e test; `senior-code-reviewer`: ispezione |
 | Connettori | Blocca deploy, merge e variabili d'ambiente; su Cloudflare, Vercel, Netlify e Render lascia leggere e chiede conferma per il resto |

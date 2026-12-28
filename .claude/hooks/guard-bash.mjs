@@ -68,8 +68,14 @@ if (has(/\b(wrangler(@\S+)?\s+(deploy|publish|rollback|delete|preview|versions\s
   || segments.some((s) => /(^|\s)vercel(@\S+)?(\s|$)/.test(s) && !/\s(--version|-v|--help|-h)(\s|$)/.test(s)
     && (/\s--prod\b/.test(s) || /^(npx\s+(-\S+\s+)*)?vercel(@\S+)?$/.test(withoutOptions(s)))))
   decide('deny', 'Deploy non consentito da Claude Code.');
-if (has(/\bgh\s+pr\s+merge\b|\bgh\s+api\b.*\/(merge|merges|auto_merge)\b/))
-  decide('deny', 'Il merge lo fa il proprietario.');
+// The owner lets Claude merge pull requests (28/12/2026). Merging past the protections (--admin), arming
+// auto-merge and merging branches without a pull request stay the owner's.
+const pullMerge = /\brepos\/[^/\s'"]+\/[^/\s'"]+\/pulls\/\d+\/merge(?=['"\s]|$)/;
+const forbiddenMerge = (s) => (/\bgh\s+pr\s+merge\b/.test(withoutOptions(s)) && /\s--(admin|auto)\b/.test(s))
+  // Only the path of a pull request is set aside: anything else that merges, in the same call, still counts.
+  || (/(^|\s)gh\s+api\s/.test(withoutOptions(s)) && /\/(merge|merges|auto_merge)\b/.test(s.replace(pullMerge, '')));
+if (segments.some(forbiddenMerge))
+  decide('deny', 'Questo merge lo fa il proprietario: solo il merge di una PR, senza --admin né --auto.');
 // Options are read from the full command, the subcommand from the one without them.
 const pushes = segments.flatMap((s, i) => (/(^|\s)git\s+(push|send-pack)\b/.test(bare[i]) ? [s] : []));
 if (pushes.some((p) => /(\s|:|\+|(refs\/)?heads\/)main(\s|:|$)|\s--(all|mirror|branches)\b/.test(p)) || (pushes.length && branch() === 'main'))
@@ -93,7 +99,9 @@ if (graphql.length && /mergePullRequest|enablePullRequestAutoMerge|mergeBranch|u
   decide('deny', 'Merge e modifiche ai branch tramite GraphQL: non consentiti.');
 if (graphql.length && (/\bmutation\b|query=@|\s--input\b/.test(raw)))
   decide('ask', 'Scrive sul repository remoto tramite GraphQL.');
-const apiWrites = apiCalls.filter((s) => !graphql.includes(s) && (method(s, 'POST|PUT|PATCH|DELETE')
+// Merging a pull request needs no confirmation: the merge rule above has already judged it.
+const mergesPull = (s) => pullMerge.test(s) && method(s, 'PUT');
+const apiWrites = apiCalls.filter((s) => !graphql.includes(s) && !mergesPull(s) && (method(s, 'POST|PUT|PATCH|DELETE')
   || (/\s(-[a-zA-Z]*[fF]|--field|--raw-field|--input)/.test(s) && !method(s, 'GET'))));
 if (has(/\bgh\s+repo\s+delete\b/) || apiWrites.some((s) => method(s, 'DELETE') && /(^|\s)['"]?\/?repos\/[^/\s'"]+\/[^/\s'"]+['"]?(\s|$)/.test(s)))
   decide('deny', 'Cancellazione del repository: non consentita.');
