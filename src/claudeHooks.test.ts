@@ -24,9 +24,33 @@ afterAll(() => {
   rmSync(`${gitDir}/claude-preexisting-${session}.json`, { force: true });
 });
 
+// The owner lets Claude merge pull requests (28/12/2026). Nothing else that changes main was opened.
+describe('merging', () => {
+  it.each([
+    'gh pr merge 20', 'gh pr merge 20 --merge', 'gh pr -R o/r merge 20',
+    'gh api -X PUT repos/o/r/pulls/31/merge -f merge_method=merge -f sha=abc',
+    'gh api --method PUT "repos/o/r/pulls/31/merge" -f sha=abc',
+  ])('lets a pull request be merged: %s', (command) => expect(bash(command)).toBe('pass'));
+
+  it.each([
+    'gh pr merge 20 --admin', 'gh pr merge 20 --auto',
+    'gh api -X POST repos/o/r/merges -f base=main -f head=x',
+    'gh api -X POST repos/o/r/merge-upstream -f branch=main',
+    'gh api -X PUT repos/o/r/pulls/31/ccr/auto_merge -f merge_method=squash',
+    "gh api -X POST repos/o/r/merges -f base=main -f head=x -f note='repos/o/r/pulls/1/merge'",
+    'gh api -X PUT repos/o/r/pulls/$n/merge',
+    'git checkout main && git merge topic', 'git push origin HEAD:main',
+  ])('still denies %s', (command) => expect(bash(command)).toBe('deny'));
+
+  it('keeps asking before other writes through the API', () => {
+    expect(bash('gh api -X PUT repos/o/r/pulls/31/merge -f sha=a && gh api -X POST repos/o/r/issues/1/comments -f body=hi')).toBe('ask');
+    expect(bash('gh api -X PATCH repos/o/r/pulls/31 -f state=closed')).toBe('ask');
+  });
+});
+
 describe('shell guard', () => {
   it.each([
-    'git push origin HEAD:main', 'gh pr merge 20', 'npx wrangler deploy', 'npx vercel --prod',
+    'git push origin HEAD:main', 'npx wrangler deploy', 'npx vercel --prod',
     'gh repo delete o/r --yes', 'gh api -X DELETE repos/o/r',
     'gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc',
     'gh api -X PUT repos/o/r/contents/a.txt -f branch=main -f content=x',
