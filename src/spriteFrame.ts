@@ -22,7 +22,7 @@ type Gaps = { usual: number } & Partial<Record<SpritePose, number>>;
 const GAPS: Record<CharacterId, Gaps> = {
   giovanni: { usual: 16, punch: 17, kick: 17, victory: 12 },
   'big-antonio': { usual: 3, kick: 4, special: 4 },
-  // His painted shadow sits above the soles; lying down he floats in the middle of the canvas.
+  // Gaps under the soles; lying down he floats in the middle of the canvas.
   'albi-sani': { usual: 25, walk: 27, run: 30, kick: 26, special: 30, hit: 30, victory: 29, knockdown: 159 },
   pasquale: { usual: 3, walk: 4, run: 4, punch: 2, special: 2, knockdown: 2, victory: 2 },
   christian: { usual: 1, walk: 0, knockdown: 0 },
@@ -49,10 +49,8 @@ export function spriteFrame(id: CharacterId, pose: SpritePose, aspect: number): 
 
 /**
  * The soft patch on the floor under a fighter: as wide as the body, smaller and fainter in the air.
- * Albi-Sani's drawings carry a painted shadow, so the floor adds none until he jumps away from it.
  */
 export function floorShadow(id: CharacterId, { height, lying }: { height: number; lying: boolean }): { radius: number; opacity: number } {
   const radius = ROSTER[id].body * 0.72 * (lying ? 1.5 : 1) * (1 - Math.min(height * 0.2, 0.42));
-  const painted = id === 'albi-sani' && height < 0.05;
-  return { radius, opacity: painted ? 0 : 0.62 - Math.min(height * 0.15, 0.32) };
+  return { radius, opacity: 0.62 - Math.min(height * 0.15, 0.32) };
 }

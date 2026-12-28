@@ -36,6 +36,14 @@ describe('sprite presentation', () => {
     expect([texture.repeat.x, texture.offset.x]).toEqual([1, 0]);
   });
 
+  it('flashes without washing the drawing out, even on pale art', () => {
+    const { node, material } = fighter();
+    for (const blocked of [false, true]) {
+      applyPresentation(node, material, new THREE.Color('#ffffff'), { ...state, flash: 1, blocked });
+      for (const channel of [material.color.r, material.color.g, material.color.b]) expect(channel).toBeLessThanOrEqual(1.8);
+    }
+  });
+
   it('flashes over the costume tint and restores it afterwards', () => {
     const { node, material } = fighter();
     const tint = new THREE.Color('#d5e0ff');

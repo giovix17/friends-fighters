@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CharacterId } from './roster';
 import { getArtworkFacingMultiplier } from './spriteOrientation';
 import { spriteFrame } from './spriteFrame';
+import { erasePaintedShadow } from './paintedShadow';
 export type { CharacterId } from './roster';
 type BasePose = 'idle' | 'walk' | 'run' | 'punch' | 'kick' | 'special' | 'hit' | 'knockdown' | 'victory';
 export type SpritePose = BasePose | 'pizza' | 'spaghetti' | 'drill';
@@ -28,13 +29,17 @@ export function applyPresentation(node: THREE.Object3D, material: THREE.SpriteMa
   if (map) { map.repeat.x = state.mirrored ? -1 : 1; map.offset.x = state.mirrored ? 1 : 0; }
   material.rotation = state.rotation;
   material.color.copy(costumeTint);
-  // Values above 1 brighten the sprite; a block flashes blue instead of white.
+  // A warm pop that keeps the drawing readable (stronger values bleach pale art); a block flashes blue.
   if (state.flash > 0) {
-    material.color.r *= 1 + state.flash * (state.blocked ? 0 : 2.2);
-    material.color.g *= 1 + state.flash * (state.blocked ? 0.8 : 1.6);
-    material.color.b *= 1 + state.flash * (state.blocked ? 2.6 : 1.2);
+    material.color.r *= 1 + state.flash * (state.blocked ? 0 : 0.7);
+    material.color.g *= 1 + state.flash * (state.blocked ? 0.25 : 0.45);
+    material.color.b *= 1 + state.flash * (state.blocked ? 0.7 : 0.25);
   }
 }
+
+/** Fighters are drawn art: their colours must not go through the scene's filmic tone mapping. */
+export const createSpriteMaterial = (map: THREE.Texture): THREE.SpriteMaterial =>
+  new THREE.SpriteMaterial({ map, transparent: true, premultipliedAlpha: false, depthWrite: false, alphaTest: 0.04, toneMapped: false });
 
 export const SPRITE_POSES: SpritePose[] = ['idle', 'walk', 'run', 'punch', 'kick', 'special', 'hit', 'knockdown', 'victory'];
 // Poses that only some fighters have drawn.
@@ -175,6 +180,19 @@ async function loadGiovanniAtlas(): Promise<ImageBitmap | null> {
   return giovanniAtlasPromise;
 }
 
+async function withoutPaintedShadow(bitmap: ImageBitmap, band: number): Promise<ImageBitmap> {
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return bitmap;
+  context.drawImage(bitmap, 0, 0);
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  erasePaintedShadow(image.data, image.width, image.height, band);
+  bitmap.close();
+  return createImageBitmap(image, { premultiplyAlpha: 'none' });
+}
+
 async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: string): Promise<THREE.Texture> {
   if (id === 'giovanni') {
     const atlasBitmap = await loadGiovanniAtlas();
@@ -202,7 +220,9 @@ async function loadPoseTexture(id: CharacterId, pose: SpritePose, costume: strin
       // Fetch first: missing optional art must not emit browser console errors in CI or production.
       const response = await fetch(path);
       if (!response.ok || !response.headers.get('content-type')?.includes('image/')) continue;
-      const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
+      let bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
+      // Lying down his painted shadow runs diagonally, so the strip to clean is taller.
+      if (id === 'albi-sani') bitmap = await withoutPaintedShadow(bitmap, pose === 'knockdown' ? 48 : 32);
       const texture = new THREE.Texture(bitmap);
       // Flip in the UV matrix, not in createImageBitmap: browser ImageBitmap orientation options
       // vary across engines, while a negative repeat is deterministic in WebGL for ImageBitmap sources.
@@ -233,7 +253,7 @@ export async function loadCharacter(id: CharacterId): Promise<LoadedCharacter> {
   await Promise.all(getCharacterPoses(id).map(async (pose) => textures.set(pose, await loadPoseTexture(id, pose, costume))));
   const root = new THREE.Group();
   root.name = `sprite_fighter_${id}`;
-  const material = new THREE.SpriteMaterial({ map: textures.get('idle')!, transparent: true, premultipliedAlpha: false, depthWrite: false, alphaTest: 0.04 });
+  const material = createSpriteMaterial(textures.get('idle')!);
   const sprite = new THREE.Sprite(material);
   sprite.name = `hd_sprite_${id}`;
   sprite.center.set(0.5, 0);

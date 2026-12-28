@@ -38,7 +38,7 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
    backgroundTexture.dispose();
    fallbackBuildings.forEach((object)=>object.visible=false);
    photoModeHide.forEach((object)=>{object.visible=false;});
-   sea.visible=false; shoreline.visible=true;
+   sea.visible=false;
    resolve(true);
   };
   image.onerror=()=>{
@@ -54,7 +54,6 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
  // The WebP is 1774×887 (2:1); the 38×19 backdrop preserves that ratio without stretching.
  // Keep the sea horizontal and behind the playable floor instead of layering a second vertical card over the artwork.
  const sea=new THREE.Mesh(new THREE.PlaneGeometry(58,4),new THREE.MeshBasicMaterial({color:'#3e9fc2',transparent:true,opacity:.18,depthWrite:false}));sea.name='piazza-sea-plane';sea.rotation.x=-Math.PI/2;sea.position.set(0,-.018,-11);group.add(sea);
- const shorelineGeometry=new THREE.BufferGeometry();const shorelinePoints:THREE.Vector3[]=[];for(let i=0;i<=64;i++){const x=-8+i*.25;shorelinePoints.push(new THREE.Vector3(x,.025,Math.sin(i*.42)*.045));}shorelineGeometry.setFromPoints(shorelinePoints);const shorelineMaterial=new THREE.LineBasicMaterial({color:'#b8efff',transparent:true,opacity:.48});const shoreline=new THREE.Line(shorelineGeometry,shorelineMaterial);shoreline.name='piazza-animated-shoreline';group.add(shoreline);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,18),mat('#e7d8b8'));floor.name='piazza-procedural-floor';floor.rotation.x=-Math.PI/2;floor.position.y=-.045;floor.receiveShadow=true;group.add(floor);photoModeHide.push(floor);
  for(let x=-13;x<=13;x+=2){const seam=new THREE.Mesh(new THREE.BoxGeometry(.025,.012,17),mat('#c6b99f'));seam.position.set(x,.012,0);group.add(seam);photoModeHide.push(seam);}
  const colors=['#e9d2b0','#f0dfc7','#d6c6b0','#f2e7d6'];
@@ -71,5 +70,5 @@ export function buildPiazzaDelleAncoreStage(): PiazzaStageRuntime {
  for(const x of [-13,-4.2,4.2,13]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.07,3.2,8),mat('#343d42',.35,.6));pole.position.set(x,1.6,-1.5);group.add(pole);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.19,12,8),new THREE.MeshBasicMaterial({color:'#ffe6a5'}));lamp.position.set(x,3.25,-1.5);group.add(lamp);const glow=new THREE.PointLight(0xffdfa0,1.1,5);glow.position.copy(lamp.position);group.add(glow);photoModeHide.push(pole,lamp,glow);}
  const clouds:THREE.Mesh[]=[];for(let i=0;i<4;i++){const cloud=new THREE.Mesh(new THREE.SphereGeometry(.55,12,8),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.72}));cloud.scale.set(2.1,.42,.3);cloud.position.set(-10+i*6.5,8.3+(i%2)*1.1,-11.8);group.add(cloud);clouds.push(cloud);photoModeHide.push(cloud);}
  const smokeTexture=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1);smokeTexture.needsUpdate=true;
- return {group,stoveSmoke:[],smokeTexture,backgroundLoaded,bounds:{minX:-5.4,maxX:5.4,minZ:-2.2,maxZ:2.2},animate(t){palms.forEach((p,i)=>p.rotation.z=Math.sin(t*.48+i)*.035);clouds.forEach((cloud,i)=>cloud.position.x=-10+((t*(.12+i*.025)+i*6.5)%26));shoreline.position.y=.018+Math.sin(t*1.8)*.008;shoreline.scale.y=1+Math.sin(t*1.3)*.08;}};
+ return {group,stoveSmoke:[],smokeTexture,backgroundLoaded,bounds:{minX:-5.4,maxX:5.4,minZ:-2.2,maxZ:2.2},animate(t){palms.forEach((p,i)=>p.rotation.z=Math.sin(t*.48+i)*.035);clouds.forEach((cloud,i)=>cloud.position.x=-10+((t*(.12+i*.025)+i*6.5)%26));}};
 }

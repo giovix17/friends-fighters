@@ -12,5 +12,7 @@
 | 8 | ~~Albisani batte tutto il roster~~ Risolto dal bilanciamento (punto 7): 44% normale, 56% difficile; facile fuori fascia accettata da Giovanni | `roster.ts` |
 | 9 | Enzo: la tavola non ha la posa a terra (il KO ruota quella del colpito), né disegni per testata, rotolata, raggio e lucidatura: usano pose esistenti inclinate o ruotate ed effetti | `sprites/enzo/` |
 | 10 | Enzo: nessuna fotografia ricevuta, il volto viene dalla tavola | `sprites/enzo/` |
+| 11 | «Albisani sbiadito» è stato riprodotto forzando il lampo del colpo in Chromium; su iPhone vero non è verificato. Il frame rate con la nuova risoluzione non è misurato su telefono | `characterLoader.ts`, `renderQuality.ts` |
+| 12 | Telefono in verticale, Piazza delle Ancore: sotto lo sfondo resta una fascia grigia nella parte bassa dell'arena | `piazzaDelleAncore.ts` |
 
 Audit completo con misure e priorità: `docs/audit-qualita.md`.

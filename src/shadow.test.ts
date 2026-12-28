@@ -12,10 +12,8 @@ describe('floor shadows', () => {
     expect(radius('christian')).toBeGreaterThan(radius('giovanni'));
     for (const id of IDS) expect(radius(id), id).toBeCloseTo(ROSTER[id].body * 0.72, 5);
   });
-  it('are not doubled under Albi-Sani, whose drawings carry their own, until he leaves the floor', () => {
-    expect(floorShadow('albi-sani', standing).opacity).toBe(0);
-    expect(floorShadow('albi-sani', { height: 1, lying: false }).opacity).toBeGreaterThan(0);
-    for (const id of IDS.filter((i) => i !== 'albi-sani')) expect(floorShadow(id, standing).opacity, id).toBeGreaterThan(0);
+  it('are under every fighter, Albi-Sani included now that his painted one is erased', () => {
+    for (const id of IDS) expect(floorShadow(id, standing).opacity, id).toBeGreaterThan(0);
   });
   it('shrink and fade in the air, and stretch under a fighter lying down', () => {
     const high = floorShadow('enzo', { height: 1.3, lying: false }), low = floorShadow('enzo', standing);

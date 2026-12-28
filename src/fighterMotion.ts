@@ -12,15 +12,20 @@ export interface Motion {
   hit: { t: number; weight: Weight; blocked: boolean } | null;
   airborne: boolean;
   landing: number;
+  /** Time left of the settle that follows a change of drawing. */
+  pop: number;
   defeatedFor: number;
 }
 
 const POWER: Record<Weight, number> = { light: 0.7, medium: 1, heavy: 1.4 };
 const HIT_SECONDS: Record<Weight, number> = { light: 0.2, medium: 0.28, heavy: 0.4 };
-const LANDING_SECONDS = 0.14;
+const LANDING_SECONDS = 0.22;
+const POP_SECONDS = 0.09;
 const KO_SECONDS = 0.55;
 
-export const createMotion = (): Motion => ({ clock: 0, attack: null, hit: null, airborne: false, landing: 0, defeatedFor: 0 });
+/** `phase` offsets the idle cycle, so two fighters standing still do not move in step. */
+export const createMotion = (phase = 0): Motion => ({ clock: phase, attack: null, hit: null, airborne: false, landing: 0, pop: 0, defeatedFor: 0 });
+export const changePose = (motion: Motion): void => { motion.pop = POP_SECONDS; };
 
 export const attackWeight = (damage: number): Weight => (damage >= 20 ? 'heavy' : damage >= 11 ? 'medium' : 'light');
 
@@ -73,20 +78,32 @@ export function stepMotion(motion: Motion, delta: number, context: MotionContext
     return pose;
   }
 
-  // Locomotion and stance.
-  const breath = Math.sin(motion.clock * 2.8) * 0.012;
+  // Locomotion and stance. Scaling and leaning turn around the feet, so these never slide them.
+  const breath = Math.sin(motion.clock * 2.8) * 0.018;
   pose.scaleY = 1 + breath;
   pose.scaleX = 1 - breath * 0.6;
+  pose.lean = Math.sin(motion.clock * 1.4) * 0.016;
   if (context.airborne) {
     pose.scaleY = 1.05; pose.scaleX = 0.96; pose.lean = 0.05;
   } else if (context.speed > 0.12) {
     const running = context.speed > 3.2;
-    pose.y = Math.abs(Math.sin(motion.clock * (running ? 14 : 10))) * (running ? 0.11 : 0.06);
-    pose.lean = running ? 0.09 : 0.035;
+    const phase = motion.clock * (running ? 14 : 10);
+    const step = Math.abs(Math.sin(phase));
+    pose.y = step * (running ? 0.11 : 0.06);
+    pose.lean = (running ? 0.09 : 0.035) + Math.sin(phase) * 0.028;
+    // Weight lands on each footfall and stretches at the top of the step.
+    pose.scaleY = 1 + (step - 0.55) * 0.06;
+    pose.scaleX = 1 - (step - 0.55) * 0.04;
   }
   if (motion.landing > 0) {
     const p = motion.landing / LANDING_SECONDS;
-    pose.scaleY = 1 - 0.1 * p; pose.scaleX = 1 + 0.08 * p;
+    const wobble = Math.cos((1 - p) * Math.PI * 1.5) * p; // squash, then a small rebound
+    pose.scaleY = 1 - 0.12 * wobble; pose.scaleX = 1 + 0.09 * wobble;
+  }
+  motion.pop = Math.max(0, motion.pop - dt);
+  if (motion.pop > 0 && !motion.attack && !motion.hit) {
+    const p = motion.pop / POP_SECONDS;
+    pose.scaleY *= 1 - 0.05 * p; pose.scaleX *= 1 + 0.04 * p;
   }
   if (context.guarding) { pose.scaleY *= 0.96; pose.lean = -0.06; pose.x = -0.05; }
 
@@ -122,7 +139,8 @@ export function stepMotion(motion: Motion, delta: number, context: MotionContext
     const rest = (1 - p) ** 2;
     pose.x += -0.34 * k * rest + Math.sin(p * 38) * 0.045 * k * (1 - p);
     pose.lean += -0.18 * k * rest;
-    if (!hit.blocked) { pose.scaleX *= 1 - 0.07 * rest; pose.scaleY *= 1 + 0.03 * rest; }
+    // The body crumples, then springs back past its height before settling.
+    if (!hit.blocked) { pose.scaleX *= 1 - 0.07 * rest; pose.scaleY *= 1 + 0.03 * rest - 0.07 * Math.sin(p * Math.PI * 2) * (1 - p); }
     pose.flash = clamp01(1 - p * 2);
     pose.blocked = hit.blocked;
     if (p >= 1) motion.hit = null;

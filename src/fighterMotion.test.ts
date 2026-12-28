@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attackWeight, cancelAttack, createMotion, reactHit, startAttack, stepMotion, type MotionContext, type Pose } from './fighterMotion';
+import { attackWeight, cancelAttack, changePose, createMotion, reactHit, startAttack, stepMotion, type MotionContext, type Pose } from './fighterMotion';
 
 const still: MotionContext = { speed: 0, airborne: false, guarding: false, defeated: false, victorious: false };
 const timing = { startup: 0.2, active: 0.15, recovery: 0.4 };
@@ -127,5 +127,47 @@ describe('fighter motion', () => {
 
   it('classifies weight from damage', () => {
     expect([attackWeight(7), attackWeight(14), attackWeight(25)]).toEqual(['light', 'medium', 'heavy']);
+  });
+
+  it('sways and settles while standing, without the two fighters moving in step', () => {
+    const a = createMotion(), b = createMotion(1.7);
+    const first = advance(a, 0.7), second = advance(b, 0.7);
+    expect(Math.abs(first.lean)).toBeGreaterThan(0.003);
+    expect(Math.abs(first.lean)).toBeLessThan(0.03);
+    expect(first.lean).not.toBeCloseTo(second.lean, 3);
+    expect(first.x).toBe(0);
+    expect(first.y).toBe(0);
+  });
+
+  it('rocks and stretches with each step', () => {
+    const motion = createMotion();
+    const walking = { ...still, speed: 2 };
+    const frames = Array.from({ length: 40 }, () => stepMotion(motion, 0.02, walking));
+    const spread = (key: 'lean' | 'scaleY') => Math.max(...frames.map((f) => f[key])) - Math.min(...frames.map((f) => f[key]));
+    expect(spread('lean')).toBeGreaterThan(0.03);
+    expect(spread('scaleY')).toBeGreaterThan(0.035);
+    for (const frame of frames) expect(frame.y).toBeGreaterThanOrEqual(0);
+  });
+
+  it('bounces back after landing', () => {
+    const motion = createMotion();
+    stepMotion(motion, 0.01, { ...still, airborne: true });
+    const squash = stepMotion(motion, 0.01, still);
+    expect(squash.scaleY).toBeLessThan(0.92);
+    const frames = Array.from({ length: 25 }, () => stepMotion(motion, 0.01, still));
+    expect(Math.max(...frames.map((f) => f.scaleY))).toBeGreaterThan(1.02);
+  });
+
+  it('pops briefly when the drawing changes, but never during an attack', () => {
+    const settled = advance(createMotion(), 0.3);
+    const motion = createMotion();
+    advance(motion, 0.3);
+    changePose(motion);
+    expect(stepMotion(motion, 0, still).scaleY).toBeLessThan(settled.scaleY - 0.02);
+    expect(advance(motion, 0.15).scaleY).toBeCloseTo(advance(createMotion(), 0.45).scaleY, 3);
+    const attacking = createMotion(), plain = createMotion();
+    startAttack(attacking, timing, 'medium'); startAttack(plain, timing, 'medium');
+    changePose(attacking);
+    expect(stepMotion(attacking, 0.05, still)).toEqual(stepMotion(plain, 0.05, still));
   });
 });
