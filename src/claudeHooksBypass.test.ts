@@ -24,7 +24,7 @@ const lines = (...parts: string[]) => parts.join('\n');
 describe('options between a command and its subcommand', () => {
   it.each([
     'git --no-optional-locks push origin main', 'git -P push origin main', 'git --git-dir .git push origin main',
-    'gh pr -R o/r merge 20', 'npx wrangler -c wrangler.jsonc deploy', 'npx vercel --yes --prod', 'npx vercel --yes', 'npm run-script deploy',
+    'gh pr -R o/r merge 20 --admin', 'npx wrangler -c wrangler.jsonc deploy', 'npx vercel --yes --prod', 'npx vercel --yes', 'npm run-script deploy',
     'git push origin x:heads/main', 'git push --branches origin', 'git send-pack origin HEAD:main',
   ])('denies %s', (command) => expect(bash(command)).toBe('deny'));
 });

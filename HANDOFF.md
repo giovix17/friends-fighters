@@ -71,11 +71,11 @@ Slot futuri non selezionabili: non presenti.
 - Stile: Giovanni, Albisani e Big Antonio vanno bene; **Pasquale, Christian ed Enzo sono da ridisegnare come loro**.
 - Salute 250 e round di circa 35 s: approvati.
 - Stiramento da correggere solo per Albisani e Giovanni, altezza circa 1,75 m. Nota: le misure dell'audit mostrano stiramento solo in Albisani (Giovanni: canvas 0,75 = resa 0,75); per Giovanni intervenire su altezza e piedi, non sul rapporto.
-- Merge della PR #21 autorizzato ed eseguito da Giovanni. Ogni nuovo push, PR, merge o deploy richiede un nuovo sì.
+- Dal 28/12/2026 Claude può fare il merge delle PR (CI verde, nessun conflitto); ogni nuovo push, PR o deploy richiede un sì.
 
 ## 8. Convenzioni
 - UI e documenti in italiano; codice e commit in inglese, conventional commits (`feat:`, `fix:`…).
-- Branch di lavoro; push, PR, merge, deploy solo con sì esplicito di Giovanni. Mai `main`.
+- Branch di lavoro; push, PR e deploy solo con sì esplicito di Giovanni; merge di PR con CI verde (sì permanente). Mai push su `main`.
 - Non toccare asset, sprite, audio, `wrangler.jsonc`, `.github/workflows/` senza richiesta. README aggiornato da Piccitto (PR #27). Non includere modifiche locali altrui.
 - Niente nuove dipendenze senza autorizzazione.
 - Bug: prima un test che fallisce. Visibile: provare in gioco, in movimento, anche su telefono. Mai disattivare test.
@@ -99,7 +99,7 @@ Punti 1–10 in produzione: **roadmap dell’audit completata**. Bacheca condivi
 ## 10. Collaborazione
 Piccitto e Claude Code lavorano in parallelo (issue #28): Claude codice pesante e asset, Piccitto compiti indipendenti, documenti, test, revisione. Entrambi possono branch/push/PR; merge con sì esplicito di Giovanni (pubblica in produzione). Piccitto ha mergiato la PR #27 con autorizzazione di Giovanni.
 **Prompt ideale**: obiettivo in una frase · voce dell'audit o del roadmap · cosa è escluso · criteri di completamento · branch · se il push è autorizzato da Giovanni.
-**Mai chiedere**: merge/deploy/push senza sì di Giovanni; indebolire test o hook; segreti; modificare sprite originali o `main`; usare Vercel.
+**Mai chiedere**: deploy o push senza sì di Giovanni; indebolire test o hook; segreti; modificare sprite originali o `main`; usare Vercel.
 **A fine sessione** Claude aggiorna `HANDOFF.md`, `docs/decisions.md`, `docs/known-issues.md`.
 
 ## 11. Domande per Giovanni

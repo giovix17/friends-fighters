@@ -24,7 +24,7 @@ Picchiaduro 2.5D (sprite HD) nel browser. Vite, TypeScript, Three.js; deploy sta
 - Non toccare asset, sprite, audio, `wrangler.jsonc` o `.github/workflows/` senza richiesta esplicita; per la CI serve anche una motivazione scritta.
 - Modifiche locali non tue (es. di Antigravity): non sovrascriverle, annullarle o includerle in un commit.
 - Niente nuove dipendenze o servizi a pagamento senza autorizzazione.
-- Niente merge su `main` né deploy. Un push crea anteprime (Cloudflare, Vercel): dillo quando lo chiedi.
+- Claude può fare il merge delle PR (sì permanente del proprietario, 28/12/2026) solo con CI verde e senza conflitti, e lo riferisce: il merge su `main` pubblica in produzione. Niente push su `main`, niente comandi di deploy. Un push crea anteprime (Cloudflare, Vercel): dillo quando lo chiedi.
 - Riporta solo risultati di comandi eseguiti davvero.
 
 ## Git e test
