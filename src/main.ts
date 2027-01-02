@@ -1204,6 +1204,8 @@ stick.addEventListener('pointerdown', (event) => {
 stick.addEventListener('pointermove', (event) => { if (event.pointerId === stickPointer) moveStick(event); });
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) stick.addEventListener(type, releaseStick);
 document.querySelector('.touch-pad')!.addEventListener('contextmenu', (event) => event.preventDefault());
+// Safari on iPhone can still zoom a page through its own gesture events.
+document.addEventListener('gesturestart', (event) => event.preventDefault());
 
 function animate() {
   animationFrameId = requestAnimationFrame(animate);

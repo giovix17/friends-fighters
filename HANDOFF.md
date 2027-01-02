@@ -2,12 +2,12 @@
 
 ## 1. Cos'è
 Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di luoghi reali. Browser, desktop e touch; pubblicazione prevista su Cloudflare. Giocabile dall'inizio al KO, roadmap audit 1-10 in produzione. Multiplayer online: non interessa a Giovanni (28/12/2026).
-**Branch `fix/phone-playtest-feeling`** (issue #30, parte Claude Code): Albisani non più sbiancato, righe bianche ai piedi tolte, micro-animazioni, effetti d'impatto ridotti, sprite più nitidi su telefono. In PR, non ancora in produzione. Selezione e schermata VS: Piccitto, su file separati.
+**Branch `fix/phone-playtest-feeling`** (issue #30, parte Claude Code): Albisani non più sbiancato, righe bianche ai piedi tolte, micro-animazioni, effetti d'impatto ridotti, sprite più nitidi su telefono, zoom da tocchi ripetuti bloccato. In PR, non ancora in produzione. Selezione e schermata VS: Piccitto, su file separati.
 **`main` è allineato**: PR #21–#27, #29 e #31–#33 mergiate il 27-28/12/2026 e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
 
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
-`npm run dev` · `npm test` (372) · `npm run build` (tipi inclusi) · `npm run test:e2e` (44, richiede la build).
+`npm run dev` · `npm test` (372) · `npm run build` (tipi inclusi) · `npm run test:e2e` (45, richiede la build).
 Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza attendere la CI; la CI (`ci.yml`) non pubblica. Ogni push su altri branch crea anteprime Cloudflare e Vercel.
 
 ## 3. Architettura
