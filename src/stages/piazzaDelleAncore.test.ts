@@ -29,4 +29,12 @@ describe('Piazza delle Ancore stage builder', () => {
     expect(sea.position.z).toBeLessThan(-9);
     stage.smokeTexture.dispose();
   });
+
+  it('draws no thin line across the floor where the fighters stand', () => {
+    const stage = buildPiazzaDelleAncoreStage();
+    const lines: string[] = [];
+    stage.group.traverse((object) => { if (object instanceof THREE.Line) lines.push(object.name); });
+    expect(lines).toEqual([]);
+    stage.smokeTexture.dispose();
+  });
 });

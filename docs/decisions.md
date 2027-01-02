@@ -35,6 +35,10 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - Comandi touch: blocco `.touch-pad` separato dal vecchio CSS; compare con `pointer: coarse` o sotto i 720px.
 - Anteprima Cloudflare: `wrangler preview` richiede `"previews": {}` in `wrangler.jsonc`. Indirizzo stabile per branch: `<branch-con-trattini>-friends-fighters.<account>.workers.dev`.
 
+- 28/12/2026 (feedback telefono, issue #30): gli sprite restano fuori dal tone mapping della scena (`toneMapped: false`), così mostrano i colori del disegno; il lampo del colpo è limitato a ×1,7. Effetti d'impatto: un lampo e poche scie, massimo 0,3 s; le mosse firma durano al più 0,45 s. Risoluzione: fino a 2 pixel per pixel CSS anche su telefono (prima 1,35).
+
+- 02/01/2027: su telefono la pagina non si zooma (`touch-action: pan-x pan-y` sulla pagina, `gesturestart` annullato per Safari): due pollici sui comandi venivano letti come pizzico. Lo zoom per ingrandire i testi si perde, accettato per un gioco.
+
 ## Lezioni (errori già pagati)
 - Chi pubblica si verifica dai controlli del commit, non dai file del repository: `main` lo pubblica Cloudflare Workers Builds, non il workflow.
 - Ciò che copre il combattimento va fuori dall’arena, non spostato con le coordinate: la fine round sta nella `.dock` sotto. L’ombra di un elemento posizionato si disegna sopra chi lo segue.
@@ -43,3 +47,6 @@ Memoria del progetto: si legge quando serve capire un perché, non a ogni sessio
 - Un caricamento asincrono non deve toccare lo stato dell'interfaccia (la scelta finiva sulla CPU): provare anche subito dopo l'apertura, con rete lenta.
 - Un 404 in console può nascondere un ripiego silenzioso: con `vite preview` un file mancante risponde 200 `text/html`, controlla il `content-type`.
 - Sprite Three.js: la scala negativa non specchia; si specchia con le UV.
+- Un moltiplicatore di colore alto (×3) sbianca i disegni chiari: pelle, capelli e scarpe di Albisani diventavano bianchi, i jeans celesti.
+- Una «riga bianca ai piedi» aveva due cause: la linea `piazza-animated-shoreline` disegnata alla profondità dei combattenti e l'ombra dipinta di Albisani. Guardare ogni arena prima di fermarsi alla prima causa.
+- Il pizzico sintetico di Chromium headless non zooma: un test sullo zoom deve inviare due tocchi veri (`Input.dispatchTouchEvent`), altrimenti passa sempre.

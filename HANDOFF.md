@@ -1,12 +1,13 @@
-# HANDOFF Friends Fighters — 27/12/2026
+# HANDOFF Friends Fighters — 28/12/2026
 
 ## 1. Cos'è
 Picchiaduro 2.5D arcade (sprite HD) con personaggi ispirati ad amici, arene di luoghi reali. Browser, desktop e touch; pubblicazione prevista su Cloudflare. Giocabile dall'inizio al KO, roadmap audit 1-10 in produzione. Multiplayer online: non interessa a Giovanni (28/12/2026).
+**Branch `fix/phone-playtest-feeling`** (issue #30, parte Claude Code): Albisani non più sbiancato, righe bianche ai piedi tolte, micro-animazioni, effetti d'impatto ridotti, sprite più nitidi su telefono, zoom da tocchi ripetuti bloccato. In PR, non ancora in produzione. Selezione e schermata VS: Piccitto, su file separati.
 **`main` è allineato**: PR #21–#27, #29 e #31–#33 mergiate il 27-28/12/2026 e pubblicate in produzione, https://friends-fighters.giovanniaccetta1271.workers.dev. Il lavoro nuovo parte da `main` su un branch dedicato. PR #20 chiusa senza merge (superata); PR #10 ancora aperta.
 
 ## 2. Stack e comandi
 TypeScript ~5.9, Vite ^7.2, Three.js ^0.182, Vitest ^4.0, Playwright ^1.56, Wrangler ^4.177; Node 22 in CI. Express ^5.1 + pg ^8.16: API non usata dal gioco. Niente React, niente motore fisico.
-`npm run dev` · `npm test` (360) · `npm run build` (tipi inclusi) · `npm run test:e2e` (44, richiede la build).
+`npm run dev` · `npm test` (372) · `npm run build` (tipi inclusi) · `npm run test:e2e` (45, richiede la build).
 Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza attendere la CI; la CI (`ci.yml`) non pubblica. Ogni push su altri branch crea anteprime Cloudflare e Vercel.
 
 ## 3. Architettura
@@ -14,6 +15,7 @@ Deploy: solo Cloudflare Workers Builds, che pubblica `main` a ogni push senza at
 - `src/cpuBrain.ts`: CPU, produce input come un giocatore (`easy/normal/hard`).
 - `src/main.ts`: solo presentazione (input, eventi, scena, effetti, HUD, menu). Monolitico, righe lunghissime.
 - `src/spriteFrame.ts`: dimensioni e linea dei piedi di ogni disegno.
+- `src/impactFx.ts` (misure degli effetti), `paintedShadow.ts`, `renderQuality.ts`: pura presentazione, senza DOM né Three.
 - `src/characterLoader.ts`, `fighterMotion.ts`, `signatureMoves.ts`, `spriteOrientation.ts`: sprite e pose.
 - `src/roster.ts`, `stages.ts`, `stages/`: registri data-driven. `selection.ts`, `uiFlow.ts`: schermate.
 - `src/synth.ts` (audio generato), `audio.ts` (voci MP3), `audioConfig.ts` (interruttore).
@@ -46,7 +48,7 @@ Dettagli e misure: `docs/audit-qualita.md`.
 |---|---|---|---|
 | Giovanni | atlante 4×2 | ok | niente KO a terra; pugno con scarpe bianche |
 | Big Antonio | WebP+SVG | ok | run = walk |
-| Albisani (`albi-sani`) | WebP | ok | ombra dipinta; `power` 0,79 |
+| Albisani (`albi-sani`) | WebP | ok | ombra dipinta cancellata al caricamento (`paintedShadow.ts`); `power` 0,79 |
 | Pasquale | WebP | ok | valori di Giovanni; run = walk |
 | Christian | WebP | ok | vittoria = guardia; Mangiata cut-in |
 | Enzo | WebP | ok | 10 mosse; pose pelata adattate |
@@ -92,7 +94,7 @@ Punti 1–10 in produzione: **roadmap dell’audit completata**. Bacheca condivi
 6. ✔ Portata per posa: `reach` e `body` in `roster.ts`, `combatSetup()`; scarto massimo 0,18 (`e2e/reach.spec.ts`). Scie escluse.
 7. ✔ Salute 250 (`MAX_HEALTH`), danni ×0,8 (`DAMAGE_SCALE`) per `power` del personaggio; round ~32–36 s, vittorie 35–65% a normale e difficile (`src/balance.test.ts`).
 8. ✔ Menu pausa: riprendi, ricomincia round, selezione, menu (`#pause-menu`, `leaveMatch`). Il pulsante ↻ è stato tolto (R riavvia il match da tastiera).
-9. ✔ Ombre sfumate legate al corpo (`floorShadow` in `spriteFrame.ts`); Albisani a terra usa solo la sua ombra dipinta.
+9. ✔ Ombre sfumate legate al corpo (`floorShadow` in `spriteFrame.ts`), uguali per tutti (l'ombra dipinta di Albisani è cancellata al caricamento).
 10. ✔ Su touch: bersagli ≥44 px e testi ≥11 px (`e2e/ui.spec.ts`).
 11. Nuovi disegni di Pasquale, Christian, Enzo nello stile di Giovanni — asset; serve l'arte (chi la produce: da definire). Dopo: rifare scale e portate.
 
